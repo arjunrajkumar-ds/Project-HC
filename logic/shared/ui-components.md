@@ -106,3 +106,13 @@ The home calendar strip (`_week_board.html`), redesigned (D27).
 | Day glyph | `training`: a mini pillar pair (two small rings in the slot groups' colours, filled once that slot has a set, D60) · `recovery`: one dashed green ring, `REC` · `cardio`: an orange dot · rest: a faint dot |
 | Header counters | Sessions n / target · recovery n (separate, D16) · streak |
 | **Coverage grid** | One row per cycle group, one column per day. A dot marks a day that group's clock was reset. The line between dots is solid when the gap is within the threshold and dashed red when it went over. |
+
+## Cockpit skin (D65–D67)
+
+The same session as classic, laid out as instruments. `/train?ui=cockpit` sets the `train_ui` cookie, and `?ui=classic` clears it. Files: `templates/train_cockpit.html` (extends `train.html`), `static/js/train_cockpit.js`, `static/css/train_cockpit.css`. The core (`_train_core.html`) is shared and the skin only wraps its renderers (`renderAll`, `renderCard`, `openExercise`, `logSet`, `cyFinished`, `renderPicker`).
+
+- **Dashboard (the hub):** header (date · cycle, the groups, LIVE · sets), **W-01 cycle clocks** (one arc per group: hours since its last T1, notches at the threshold, `#1/#2` for today's slots), **W-02 skeleton** (the real pillars + triangle, with **Up next** under it), **W-03 accumulation sequencer** (tally cells per lift in the flow, "+N passes today"), **W-04 recorder tape** (the last 14 sessions as blocks on a time axis, today's sets as ticks, a NOW line), **W-05 function bus** (movement patterns, sets this week, recency).
+- **The deck:** the exercise card lives in a bottom sheet. Opening an exercise raises it; dragging the grabber or the card head drops it to a pill above the footer. Springs: open at response .4 (damping .86 after a flick, 1 otherwise), close at .3 critically damped; velocity handoff and momentum projection; rubber-band past the top; a flick or 45 % travel closes it.
+- **Channels (D65):** a strip above the card: a tab per channel (role, short name, today's sets as dots, ✓ when logged this round), `+ CH`, and the round counter.
+- **Staircase (D67):** above the rung row in the deck; the tally row is hidden there.
+- **Colour:** cockpit re-points the theme tokens (`--accent` #8fd0ff ice blue for state, `--gilt` gold for earned only); group colours as everywhere else.

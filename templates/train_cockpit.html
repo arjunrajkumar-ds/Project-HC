@@ -1,0 +1,99 @@
+{% extends 'train.html' %}
+{#- train_cockpit.html — the Cockpit skin of /train (docs/PLAN-cockpit-train.md).
+
+    Behind the train_ui cookie: /train?ui=cockpit turns it on, ?ui=classic off.
+    Everything train.html runs is reused as is (the shared core, the card, the
+    picker, every sheet, Muay Thai, the receipt, Dusk). Only the layout block
+    is replaced, keeping every element id those scripts use, and
+    train_cockpit.js adds the dashboard widgets, the deck drawer, the
+    staircase and the superset channels on top. -#}
+{% block body_class %}pandora ck{% endblock %}
+
+{% block extra_css %}{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/train_cockpit.css') }}">
+{% endblock %}
+
+{% block train_main %}
+<div class="ck-dash" id="ck-dash">
+
+  <header class="ck-hd">
+    <div class="ck-hd-t">
+      <span class="ck-hd-k" id="ck-hd-k">Train</span>
+      <span class="ck-hd-h" id="ck-hd-h">Train</span>
+    </div>
+    <button type="button" class="tr-pill hidden" id="fajin-cta" onclick="openFajinList()">
+      <span class="fj-dot"></span> Fa Jin</button>
+    <button type="button" class="ck-hd-st idle" id="summary-cta" onclick="openSummary()" aria-label="Session summary">
+      <span class="led"></span><span id="ck-hd-stt">PLAN</span></button>
+  </header>
+  <div class="ck-status" id="lw-status">—</div>
+
+  <!-- Date header: amend a past day (the composer at /train/past enters one). -->
+  <div class="date-head" id="date-head"></div>
+  <div class="backdate-banner hidden" id="backdate-banner"></div>
+
+  <!-- W-01 · the four 48 h cycle clocks -->
+  <section class="ck-w ck-clocks" id="ck-clocks" hidden></section>
+
+  <!-- W-02 · session skeleton: the real Twin Pillars + goal triangle, and Up next -->
+  <section class="ck-w ck-hero" id="ck-hero" hidden>
+    <div class="ck-w-h"><span class="dot" id="ck-hero-dot"></span>Session skeleton<span class="id">W-02</span><span class="sp"></span><span id="ck-hero-ph"></span></div>
+    <div id="pillars-root" class="hidden"></div>
+    <div id="ck-upnext"></div>
+  </section>
+
+  <!-- Start / plan views (40 h cycle) render here -->
+  <div id="cov-root"></div>
+
+  <!-- The session hub sits here; an open exercise moves #card-root into the deck -->
+  <div id="ck-hub-slot"><div id="card-root"></div></div>
+
+  <!-- W-03 · accumulation sequencer, W-04 · recorder tape, W-05 · pattern bus -->
+  <section class="ck-w ck-acc" id="ck-acc" hidden></section>
+  <section class="ck-w ck-tape" id="ck-tape" hidden></section>
+  <section class="ck-w ck-bus" id="ck-bus" hidden></section>
+
+  <div class="ck-links">
+    <a href="/train/past">Log a past workout →</a>
+    <a href="/exercise-db">Manage databank →</a>
+    <a href="/train?ui=classic">Classic view</a>
+  </div>
+</div>
+
+<!-- The control deck: the logger as a drawer over the dashboard -->
+<div class="ck-scrim" id="ck-scrim"></div>
+<section class="ck-deck" id="ck-deck" aria-label="Logger" hidden>
+  <div class="ck-grab" id="ck-grab" aria-hidden="true"><i></i></div>
+  <div class="ck-chs" id="ck-chs"></div>
+  <div class="ck-deck-body" id="ck-deck-body"></div>
+</section>
+<div class="ck-pill" id="ck-pill">
+  <button type="button" class="go" id="ck-pill-go" onclick="ckDeck(true)" aria-label="Back to the logger"></button>
+  <button type="button" class="hub" onclick="ckHub()" aria-label="Close the exercise, back to the session hub">HUB</button>
+</div>
+
+<!-- Fixed footer: rest countdown above the action bar (ids shared with classic) -->
+<div class="tr-foot">
+  <div class="inner">
+    <div class="rest-bar" id="rest-bar">
+      <span class="rest-fill" id="rest-fill"></span>
+      <span class="rest-k">Rest</span>
+      <span class="rest-t" id="rest-time">0:00</span>
+      <span class="rest-sp">
+        <button type="button" onclick="bumpRest(-15)">&minus;15</button>
+        <button type="button" onclick="bumpRest(15)">+15</button>
+        <button type="button" id="rest-skip" onclick="stopRest()">Skip</button>
+      </span>
+    </div>
+    <div class="abar">
+      <button type="button" class="act" id="tf-act" onclick="openPicker()">&#8981; Change exercise</button>
+      <button type="button" class="act cardio" id="cardio-btn" onclick="openPicker('cardio')">Cardio</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block train_after %}
+<script>const RECENT = {{ recent_sessions | tojson }};   // W-04: the last 14 sessions before today</script>
+<script src="{{ url_for('static', filename='js/train_cockpit.js') }}"></script>
+{% endblock %}

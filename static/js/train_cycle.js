@@ -788,6 +788,11 @@ function flowSteps(p){
     if(id) out.push({key: k, id, tri: k, label: 'Standing goal · '+LBL[PART[k]]}); });
   return out;
 }
+// Read-only views of the flow for other skins (cockpit: Up next, deck staircase).
+window.cyNextStep = from => { const p = P(); return p ? nextStep(p, from || null) : null; };
+window.cyStepFor = id => { const p = P(); return p && id ? stepFor(p, id) : null; };
+window.cyPhase2Open = () => !!P() && phase2Open();
+window.cyFlowSteps = () => { const p = P(); return p ? flowSteps(p) : []; };
 window.cyStepClosed = id => { const p = P(); if(!p) return false; const st = stepFor(p, id); return !!(st && skState().closed.has(st.key)); };
 const phase2Open = () => { const s = skState(); return s.closed.has('t1a') && s.closed.has('t1b'); };
 function stepFor(p, id){
@@ -942,8 +947,11 @@ window.cyTriCentre = () => { const p = P(); if(!p) return;
   CURRENT = null; PREFILL = null; if(!phase2Open()) skSheetOpen('t2', 't2'); else renderAll(); };
 
 // ── Card: rung track, suggestion, clinch preview, mastery (D31, D32) ────────
-function cardTrackData(e){
-  const t = PREFILL && PREFILL.track; if(!t || t.kind !== 'ladder') return null;
+function cardTrackData(e){ return trackWith(e, PREFILL && PREFILL.track); }
+// Any ladder track (the card's, or a batch one for the cockpit's sequencer)
+// plus the passes today's working sets at its weight add.
+function trackWith(e, t){
+  if(!t || t.kind !== 'ladder') return null;
   const tt = t.tracking_type, mine = setsFor(e.id).filter(working), pairs = t.rung_pairs || rungs(t.tier, tt);
   const atW = mine.filter(s => wk(s.weight_kg) === wk(t.weight));
   const add = atW.length ? dayPasses(t.tier, tt, atW.map(s => val(s, tt))) : pairs.map(() => 0);
@@ -963,6 +971,9 @@ function clinchFor(e, tt){
   const gained = next.map((x, i) => x && !before[i] ? i : -1).filter(i => i >= 0);
   return gained.length ? {idx: gained, top: d.rungs[gained[gained.length - 1]]} : null;
 }
+window.cyTrackData = e => cardTrackData(e);
+window.cyTrackWith = (e, t) => trackWith(e, t);
+window.cyClinchFor = (e, tt) => clinchFor(e, tt);
 window.cyCardTrack = function(e, tt){
   const t = PREFILL && PREFILL.track;
   if(t && t.kind === 'count') return '<div class="cy-ct"><div class="cy-ct-h"><span>FA JIN · PRIMER</span><span>'+setsFor(e.id).length+' / '+t.target+' sets</span></div></div>';

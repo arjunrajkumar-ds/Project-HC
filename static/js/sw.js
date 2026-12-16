@@ -11,9 +11,12 @@
 
    Browsers only allow service workers over https (or localhost): via ngrok it
    works; on plain http over the LAN it simply never registers. */
-const V = 'gt-train-v1', PAGE = '/train';
+const V = 'gt-train-v2', PAGE = '/train';
+// v2: the cockpit skin (train_cockpit.*). /train serves either skin from the
+// train_ui cookie at the same URL, so the kept page is whichever was used last.
 const STATIC_PRECACHE = ['/static/js/train_cycle.js', '/static/css/train_cycle.css',
-                         '/static/js/name_match.js', '/static/js/train_past.js'];
+                         '/static/js/name_match.js', '/static/js/train_past.js',
+                         '/static/js/train_cockpit.js', '/static/css/train_cockpit.css'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

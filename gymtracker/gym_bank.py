@@ -1233,6 +1233,48 @@ def _checklist_for_muscle(mg, logged_functions):
     return checklist
 
 
+def get_recent_sessions(limit=14, before=None):
+    """The last `limit` sessions before the training day (today, or `before`),
+    newest first, for the cockpit's recorder tape (docs/PLAN-cockpit-train.md
+    §6). Each: id, day, kind, sets, mins, vol (working weight x reps),
+    t1 [{g, name, n, top}] and blocks, the runs of one exercise in log order
+    [{name, g, phase, n, ts}] with ts the local HH:MM of the run's first set."""
+    conn = _gym_db()
+    day_rhs, params = _day_sql(before)
+    rows = conn.execute(
+        "SELECT s.id, s.kind, {d} AS day FROM gym_sessions s "
+        "WHERE {d} < {today} AND EXISTS (SELECT 1 FROM gym_progression p WHERE p.session_id = s.id) "
+        "ORDER BY s.performed_at DESC, s.id DESC LIMIT ?".format(
+            d=_training_day('s.performed_at'), today=day_rhs),
+        (*params, int(limit))).fetchall()
+    out = []
+    for s in rows:
+        ps = [dict(r) for r in conn.execute(
+            "SELECT p.phase, p.weight_kg AS w, p.reps AS r, e.name, e.muscle_group AS g, e.tier, "
+            "strftime('%H:%M', p.recorded_at, 'localtime') AS ts, julianday(p.recorded_at) AS jd "
+            "FROM gym_progression p JOIN gym_exercises e ON e.id = p.exercise_id "
+            "WHERE p.session_id = ? ORDER BY p.recorded_at, p.id", (s['id'],))]
+        if not ps:
+            continue
+        t1 = []
+        for ph in ('t1a', 't1b'):
+            x = [p for p in ps if p['phase'] == ph]
+            if x:
+                t1.append({'g': x[0]['g'], 'name': x[0]['name'], 'n': len(x),
+                           'top': max((p['w'] or 0) for p in x)})
+        blocks = []
+        for p in ps:
+            if blocks and blocks[-1]['name'] == p['name']:
+                blocks[-1]['n'] += 1
+            else:
+                blocks.append({'name': p['name'], 'g': p['g'], 'phase': p['phase'], 'n': 1, 'ts': p['ts']})
+        out.append({'id': s['id'], 'day': s['day'], 'kind': s['kind'], 'sets': len(ps),
+                    'mins': int(round((ps[-1]['jd'] - ps[0]['jd']) * 1440)),
+                    'vol': int(round(sum((p['w'] or 0) * (p['r'] or 0) for p in ps if p['phase'] != 'warm'))),
+                    't1': t1, 'blocks': blocks})
+    return out
+
+
 def get_live_session_state(day=None):
     """Return a day's live-session state for rehydrate.
 

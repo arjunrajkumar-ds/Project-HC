@@ -5,14 +5,14 @@ import re as _re
 import secrets as _secrets
 from urllib.parse import quote as _urlquote
 from datetime import date as date_type, timedelta
-from flask import Flask, render_template, request, redirect, url_for, session, abort
+from flask import Flask, render_template, request, redirect, url_for, session, abort, make_response
 from datetime import datetime as _datetime
 from .database import init_db, get_db, get_session_cardio, get_cardio_choices, log_cardio_session, get_muscle_group_activity, bank_scope_for_profile, get_fatigue_state, get_sessions_with_headlines, get_session_detail_with_progression, get_macro_goals, set_macro_goals, sync_food_log_from_library, get_food_log, add_food_entry, log_food_entry, delete_food_entry, get_pending_foods, define_food_item, delete_food_item, get_food_history, get_recent_foods, get_food_suggestions, get_food_library, get_food_components, get_food_component_mode, save_food_components, save_food_components_pct, get_profiles, _parse_qty_name, _parse_gram_prefix, _food_key, log_food_reconciliation, get_food_reconciliations, log_body_weight, get_body_weight, get_body_weight_history, get_pilates_session, get_mission_progress, clear_mission_stage, get_exercise_tallies, bump_exercise_tally, ack_exercise_tally, get_crew_status, get_food_types, create_food_type, update_food_type, delete_food_type, count_foods_with_type, get_distinct_source_names, enrich_log_entries, get_goal_foods, add_food_goal, update_food_goal, delete_food_goal, get_weekly_goal_progress, get_workout_engine, set_workout_engine, get_profile_capabilities, has_capability, grant_capability, revoke_capability, nicotine_bump, nicotine_undo, get_nicotine_today, get_nicotine_week
 from .swim_routes import bp as swim_bp
 from .pilates_routes import bp as pilates_bp
 from .database import TIER_BOUNDS
 from .energy import KJ_PER_KCAL
-from .gym_bank import get_last_gym_session, get_last_session_multisource, get_week_activity_days, get_weight_rep_day_groups, get_gym_bank, get_gym_bank_grouped, get_gym_exercise, gym_add_exercise, gym_update_exercise, gym_set_enabled, gym_archive_exercise, gym_unarchive_exercise, gym_delete_exercise, gym_reorder_function, get_gym_functions, gym_add_function, log_gym_set, get_today_tally, undo_last_today, get_or_create_today_gym_session, get_exercise_prefill, get_live_session_state, training_today, is_today_session_finished, apply_session_rollover, get_exercise_recency, get_e1rm_bests, get_previous_session_sets, delete_gym_set, end_gym_session, _valid_training_day, TRACKING_TYPES, TRACKING_FIELDS, PROGRESSION_FIELD_LABELS, TIER_LABELS
+from .gym_bank import get_last_gym_session, get_last_session_multisource, get_week_activity_days, get_weight_rep_day_groups, get_gym_bank, get_gym_bank_grouped, get_gym_exercise, gym_add_exercise, gym_update_exercise, gym_set_enabled, gym_archive_exercise, gym_unarchive_exercise, gym_delete_exercise, gym_reorder_function, get_gym_functions, gym_add_function, log_gym_set, get_today_tally, undo_last_today, get_or_create_today_gym_session, get_exercise_prefill, get_live_session_state, get_recent_sessions, training_today, is_today_session_finished, apply_session_rollover, get_exercise_recency, get_e1rm_bests, get_previous_session_sets, delete_gym_set, end_gym_session, _valid_training_day, TRACKING_TYPES, TRACKING_FIELDS, PROGRESSION_FIELD_LABELS, TIER_LABELS
 app = Flask(__name__,
             template_folder=_os.path.join(_os.path.dirname(_os.path.dirname(__file__)), 'templates'),
             static_folder=_os.path.join(_os.path.dirname(_os.path.dirname(__file__)), 'static'))
@@ -1964,10 +1964,21 @@ def train():
     taxonomy = {'primary': _GYM_PRIMARY_MUSCLES,
                 'constant': _GYM_CONSTANT_MUSCLES,
                 'coverage': _GYM_COVERAGE_ORDER}
-    return render_template('train.html', bank=bank, live=live, fajin=fajin,
-                           taxonomy=taxonomy, coverage=coverage,
-                           total_enabled=total_enabled,
-                           actual_today=training_today())   # R1: the 4 AM training day, as every server path uses
+    # Cockpit UI (docs/PLAN-cockpit-train.md §1): ?ui=cockpit sets the cookie,
+    # ?ui=classic clears it. Same URL either way, so sw.js keeps one copy.
+    ui = request.args.get('ui')
+    cockpit = ui == 'cockpit' or (ui != 'classic' and request.cookies.get('train_ui') == 'cockpit')
+    resp = make_response(render_template(
+        'train_cockpit.html' if cockpit else 'train.html',
+        bank=bank, live=live, fajin=fajin, taxonomy=taxonomy, coverage=coverage,
+        total_enabled=total_enabled,
+        recent_sessions=get_recent_sessions() if cockpit else [],
+        actual_today=training_today()))   # R1: the 4 AM training day, as every server path uses
+    if ui == 'cockpit':
+        resp.set_cookie('train_ui', 'cockpit', max_age=400 * 86400, samesite='Lax', secure=request.is_secure)
+    elif ui == 'classic':
+        resp.delete_cookie('train_ui')
+    return resp
 
 
 @app.route('/api/gym/exercise/<int:exercise_id>', methods=['POST'])
@@ -2285,6 +2296,32 @@ def api_gym_live_session():
     raw_date = request.args.get('date', '').strip()
     day = _valid_training_day(raw_date) if raw_date else None
     return get_live_session_state(day)
+
+
+@app.route('/api/gym/tracks')
+def api_gym_tracks():
+    """Rung tracks for several exercises at once (?ids=1,2,3, at most 12), for
+    the cockpit's accumulation sequencer: one request on gym Wi-Fi instead of
+    one per row. Same exercise_track() as the prefill, counting the day's
+    working sets, with the same ?date= contract (docs/PLAN-cockpit-train.md §6)."""
+    from .accumulation import exercise_track
+    try:
+        ids = list(dict.fromkeys(int(x) for x in request.args.get('ids', '').split(',') if x.strip()))[:12]
+    except ValueError:
+        return {'ok': False, 'error': 'ids must be numbers'}, 400
+    raw_date = request.args.get('date', '').strip()
+    before = _valid_training_day(raw_date) if raw_date else None
+    if raw_date and before is None:
+        return {'ok': False, 'error': 'Invalid or future date'}, 400
+    sets = get_live_session_state(before).get('sets') or []
+    tracks = {}
+    for i in ids:
+        ex = get_gym_exercise(i)
+        if not ex:
+            continue
+        today = [s for s in sets if s['exercise_id'] == i and s.get('phase') not in ('warm', None)]
+        tracks[str(i)] = exercise_track(ex, today, before_day=before, prefer_next=True)
+    return {'ok': True, 'tracks': tracks}
 
 
 @app.route('/api/gym/exercise/<int:exercise_id>/prefill')
