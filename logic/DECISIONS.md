@@ -1,0 +1,122 @@
+# Decision log
+
+Every rule in `logic/` traces back to a decision here. All of these were made on **3 Nov 2026**, while designing the 40-hour cycle with the wireframe at `docs/wireframes/train-phase-bar.html`. Add new decisions at the bottom, and supersede old ones rather than editing them in place.
+
+Scope: **S** = shared (every program), **C** = `cycle` only.
+
+## Session shape
+
+| # | Scope | Decision | Why / note |
+|---|---|---|---|
+| D1 | C | A session runs **Warm-up → Fa Jin → T1 #1 + T1 #2 → supporting T2 → standing goals (bonus)**. | Matches how Arjun actually trains: a T2/T3 to warm up, Fa Jin, then the T1s. |
+| D2 | C | Phases are assigned by **log order**, not by tier alone. A T2/T3 set logged before the first T1 set is a **warm-up**. | The old tier-only rule (`_stage_for`) ticked T1 as done after a warm-up T2. Replaying session #26 showed this. |
+| D3 | C | Warm-up suggestions come from the **day's two T1 groups** (a T2/T3 to prime them). | Warm-ups prime the T1s. |
+| D4 | C | **Both** T1 slots are required. The recommendations for them come from the 40-hour cycle. | Completing T1s is the engine's priority. |
+| D5 | C | The cycle tracks **chest, back, legs, shoulders**: the four groups with T1 lifts. | |
+| D6 | C | **Only T1 sets** reset a group's clock. | |
+| D7 | C | The clock is **strict 40 hours** of wall time (not training days). | Accepted knowingly: at 2 T1s a session, staying "clean" needs a session at least every 20 h. **Superseded by D55 (48 h).** |
+| D8 | C | **Fa Jin** is always part of the session but skippable: **one per T1**, priming that T1's muscle. | |
+| D9 | S | The tracker **only reflects what's logged**. There's no Next button and no manual advancing. | |
+| D10 | C | After the T1s, the picker shows **only supporting T2s from the day's groups**. Anything else needs a **search**. Any chest/back/legs T2/T3 logged after a T1 still counts as T2. | |
+| D11 | C | A shoulders T2 on a shoulders-T1 day is a **supporting T2**. | |
+| D12 | C | A supporting T2 is **required to Finish**. Any T2 counts. | |
+| D13 | S | A phase is **done when it gets one rung pass** (the same test standing goals use). | Unifies completion. |
+| D14 | C | **Standing goals**: a rung pass on **any T2/T3** in shoulders, arms or core. Shoulders is **covered by the shoulder T1** when shoulders is a T1 group. Standing goals never block Finish. | Function-by-function rows are dropped. They move to a future "Missions" feature. |
+| D15 | S | Lead-in sets aren't logged and never count toward accumulation. | |
+| D16 | S | A session with **no T1** is **active recovery**. It has its own counter and doesn't count toward the workouts target. | |
+| D17 | S | Logged sets are **always shown in chronological order**. No view regroups them. | The old ∑ sheet grouped sets by muscle. |
+
+## Set accumulation
+
+| # | Scope | Decision | Why / note |
+|---|---|---|---|
+| D18 | S | **Every exercise has an accumulation schema** (by tier and tracking type). | |
+| D19 | S | Rungs are ordered **by volume** (total reps), with ties going to fewer sets first. | Previously sets-first, so 3×5 (15) came before 4×3 (12). |
+| D20 | S | Mastery = **5 passes** on a rung at a weight. | Already the case in code (`T = 5`). **T1 amended by D40.** |
+| D21 | S | **Fa Jin has no ladder.** It's a set count, done at 2. | Fa Jin is a primer, not a progression lift. |
+
+## UI
+
+| # | Scope | Decision |
+|---|---|---|
+| D22 | C | The T1 cycle is drawn as **four clocks** (not the diamond). |
+| D23 | S | The session tracker is **Twin Pillars**, with high-fidelity animation. It replaces the chevron bar. |
+| D24 | S | Rung progress uses **tally marks** (4 vertical strokes + a horizontal strike for the 5th). No sun/moon icons. |
+| D25 | S | The receipt puts each **T1's rung track inside its box at the top**. |
+| D26 | S | No flavour names: missions and goals use **plain group names**. |
+| D27 | S | The home week board gets a visual redesign. Active recovery has its own tile and counter. |
+| D28 | S | Programs (`cycle`, `ppl`) are **user-switchable** and reuse the shared assets. |
+
+## Closed 3 Nov 2026, 15:30
+
+| # | Scope | Decision |
+|---|---|---|
+| D29 (O1) | S | **Time-tracked** exercises use **3–6 sets × 30 / 45 / 60 s** (12 rungs, volume order by total seconds). |
+| D30 (O2) | S | **Active-recovery** sets count toward accumulation as working sets. They'll usually fill rungs at lighter weights. No clock resets, no goals. |
+| D31 (O3) | S | When a weight is **mastered**, play the mastery animation and offer **+5 kg / +10 kg**. The choice becomes the exercise's next working weight. |
+| D32 | S | **Rung suggestion on select:** opening an exercise shows its rung track at the working weight, with a suggested rung (and a stretch rung) that pre-fill the targets. |
+| D33 (O4) | S | Back-dated sets keep `day 12:00:00` and are ordered by `id`. No change. **Superseded by D56 (2 PM + n s).** |
+| D34 (O5) | S | Filing stays as is. Weighted Dips under chest *Fly* is intentional (biomechanically a fly). Functions only matter to the future Missions feature. |
+| D36 | S | **One finish moment.** "Session complete" shows the stats, then every exercise's rung track replaying today's passes, with MASTERED tags and the +5 / +10 kg choice. The old recap sheet is only a fallback. |
+| D37 | S | **Logging survives a dropped connection.** Each set is saved on the phone first and shown at once, then synced in order. A `client_id` makes retries idempotent, and `client_ts` keeps when the set was lifted, including across the 4 AM rollover. Finish waits until the queue is empty. |
+| D38 | S | Warm-up sets never bank passes in **any** view, including the home accumulation panel (`get_weight_rep_day_groups`). |
+| D39 | S | **T1 scheme tightened to 3–4 sets × 4–6 reps** (6 rungs: 3×4 3×5 4×4 3×6 4×5 4×6). History shows 5-set heavy days almost never happen (1 of 32) and reps mostly land at 5–6, so the old 5-set and 3-rep rungs were dead weight. Past passes re-derive from raw sets automatically. |
+| D40 | S | **T1 mastery = 3 passes**; T2/T3 stay at 5. Each T1 lift comes round about every 3 weeks, so 5 passes per rung per weight took months. The tally draws T−1 strokes, then the strike. |
+| D35 | S | Motion and aesthetics follow [shared/motion-and-aesthetics.md](shared/motion-and-aesthetics.md): a tiered reward ladder, gold only for earned progress, and rarer events get bigger moments. |
+
+## Closed 3 Nov 2026, 19:37
+
+| # | Scope | Decision |
+|---|---|---|
+| D41 | S | **T1 ramp-ups are warm-ups.** A light T1 set (under 90% of the lift's recent top weight, or over 6 reps below it) before real work that day is tagged `warm`: it fills no slot, resets no clock and banks no pass. A light set with nothing after it is a light day and counts. Receipt can flip any T1 set. See classification R3a. |
+| D42 | S | **Stay on a T1 until it masters a rung.** The plan screen suggests the group's focus lift (most recently worked) until its last session masters a rung, then the least-recent other lift. |
+| D43 | S | **Tiers re-sorted: compound or main lift = T1, barbell or dumbbell alike.** DB Bench, DB Incline, DB Shoulder Press and DB Row → T1; DB Lateral Raise (heavy) → T2; Cable Bicep Curl / Tricep Pushdown → arms. Lat Pulldown stays T3, BB Hip Thrust and Weighted Dips stay T1. `migrations/migrate_tier_resort.py` (backup + re-stamp). |
+
+## Closed 3 Nov 2026, 20:04
+
+| # | Scope | Decision |
+|---|---|---|
+| D44 (O6) | P | **Fatigue blend.** The recommendation ranks `min(hours/40, 3) × fresh²`. Close scores (within 0.15) go to whoever has waited longest, a round-robin that follows real history; this replaces the fixed chest → back → legs order sketched in the wireframe. The clock display stays strict. |
+| D45 | S | **Load is effort-scaled and has a whole-body part.** Deposits scale 0.6–1.2× by reps in reserve, from each lift's recent e1RM. Heavy compounds add systemic load (48 h drain), which trims every group's freshness by up to 30%. |
+| D46 | S | **Check-ins.** "How does it feel?" on a group: sore +15% / fresh −15% to its drain time, one per group per day, clamped to 0.5–2×. |
+| D47 | S | **Recovery learns from performance.** At finish, each T1 lift's e1RM is compared with its last 3 sessions at a comparable weight (≥ 95% of their top weight). Under 93% while modelled ready → +5% drain; ≥ 98% while modelled loaded → −5%. Replaced, never stacked, on re-stamp. |
+| D48 | S | **Spike flags.** A group's direct work in the last 7 days against its 4-week weekly average: ≥ 1.5× (or a return after a layoff) shows "↑ big week". Information only. |
+| D49 | S | Fatigue lives in `logic/shared/fatigue.md`: shared by programs, so PPL reuses it. |
+
+## 5 Nov 2026
+
+| # | Scope | Decision |
+|---|---|---|
+| D50 | S | **Patchy-signal resilience.** The plan, Fa Jin skips and check-ins queue offline like sets and apply at once; queued sets fill the pillars; exercise history is kept on the phone and shown instantly; the icon font no longer blocks the first paint. See session-model § Logging when the connection drops. |
+| D51 | P | **Plan skeleton (Concept A, Twin spines), hollow with no suggestions.** It replaces the start and plan screens: ① T1 group → ② T1 lift → ③ Fa Jin, each node opening only its own list. After Start the same skeleton is the session hub. The plan now stores the Fa Jin picked (`plan.fj`) and skips. |
+| D52 | P | **Goal triangle** right of the Twin Pillars: SH / AR / CO corners, locked until both T1s pass, then glowing and tappable to pick a goal exercise. The **centre is the finish gate** and lights with an animation when T1 · T1 · T2 are met; the outline traces gold when all three goals are met. It replaces the gate chip and the standing-goals strip. |
+| D53 | S | **Finished** on the exercise card closes it and returns to the hub. Nothing is ended. |
+| D54 | S | **`/train` opens with no signal** via a service worker over https (ngrok). The kept page restores the newest saved state, or starts today empty if it is from an earlier day. |
+
+## 7 Nov 2026
+
+| # | Scope | Decision |
+|---|---|---|
+| D55 | C | **The cycle is 48 hours, and the hours are config, not the name.** `CYCLE_HOURS = 48` (supersedes **D7**'s 40). Four groups at 2 T1s a session now needs a session every **24 h** to keep every clock filling, instead of 20 — achievable, where 20 never was. The program key becomes the neutral `cycle` (`gymtracker/programs/cycle.py`, `logic/programs/cycle/`) so the next change to the number renames nothing; `programs.LEGACY_KEYS` keeps `'cycle_40h'` resolving for rows, cached pages and service-worker copies written before the rename, and `migrations/migrate_cycle_48h.py` re-stamps the 28 stored values. The home week board's coverage bands redraw for past weeks, since each T1 set now covers 48 h — a re-measurement, not rewritten history. |
+| D56 | S | **Back-dated sets carry `day 14:00:00 + n seconds`**, n being the set's index in the session (supersedes **D33**, and closes its open item **O4**). 2 PM is a plausible session time, so the clock reads closer to the truth; noon was chosen only because it cannot misfile the day, and 14:00 − `ROLLOVER_HOUR` is still the same day. The `+ n` makes chronological order hold by construction rather than by `id` tie-break — D17 makes order part of the logic, so it should not rest on insertion luck. |
+| D57 | S | **Past sessions are entered through a composer, not by navigating the date header.** A full-screen sheet where **the text is the document** and the receipt is a pure render of it: typing and the tap spine both produce lines in one buffer, so there are no merge rules. Tapping uses a **single** spine (① group → ② exercise → ③ sets × reps @ weight), not the twin T1 spine — the twin spine encodes a planning constraint for a session you are about to do, and `classify()` derives slots, phases and ramp-ups from the logged order anyway. The client posts **structured lines, not text**, to `/api/gym/session/backfill`, so the preview cannot drift from what is saved. The date header stays for amending a past day (one set, a phase flip, a correction). Cardio keeps the text grammar it will get later; the composer is lifts only. |
+| D58a | S | **A back-fill can retroactively reclassify a later session, and that is intended.** Re-stamping re-runs D41 ramp detection, whose reference is the lift's heaviest recent set (`t1_refs`, last 3 days of that lift). Back-filling a session HEAVIER than one that followed it therefore turns the later day's T1 work into `warm` — losing it a clock reset and a rung pass. Observed while testing: a fictional 95 kg squat back-filled under a real 80 kg day flipped all three 80 kg sets to `warm`. On truthful data this is correct (80 after 95 really is a light day); it only bites when a back-fill is wrong, and the fix is to correct the back-fill. Worth knowing before wondering where a pass went. |
+| D58b | S | **Open question on D41's "nothing after it" escape.** `ramp_ids()` treats a light T1 set as a ramp-up when EITHER a heavier set of the same lift OR *any* working set of another T1 lift follows it that day. So light squats followed by a heavy bench make the squats warm-ups — for a lift they did not prime. D41's wording ("a light set with nothing after it is a light day and counts") reads as being about the same lift. Not changed here; flagged for a decision. |
+| D58 | S | **A back-fill re-stamps every later session.** `gym_recovery_events` (D47) is the one piece of persisted derived state: each event is computed from the fatigue model as it stood at that session, so inserting a session into the past makes every later event stale. `learn_from_session()` already replaces its own `(session_id, group)` row, so re-stamping is idempotent; at 28 sessions and 184 sets the whole pass is well under a second. |
+
+## 12 Nov 2026
+
+From the 10 Nov session (#29): BB OHP got 2 sets, then T2s and standing goals were hidden ("locked out"), and the pullups, logged with no warm-up, showed as warm-ups once OHP landed.
+
+| # | Scope | Decision |
+|---|---|---|
+| D59 | S | **Every T1 set is a working set; D41 ramp-up detection is retired** (closes **D58b** and makes **D58a** moot). T1 lead-in sets aren't recorded; warm-ups are T2/T3 work before a T1. A T1 set is `warm` only when marked on the receipt. On 10 Nov D41 used a 20 kg reference from 14 Sep, so the 15 kg pullups became ramp-ups the moment another T1 (OHP) followed. The sets D41 had already stamped `warm` (6 sets, 29–30 Oct) are frozen as receipt overrides once, on first start-up (`gym_meta.d59_t1_warm_frozen`), so no past day changes. `ramp_ids()` stays as a pure function, unused. |
+| D60 | P | **The day's goal is a T1 set in each of the two groups plus 3 sets of a supporting T2; passes are the bonus** (supersedes the pass-based gate of D13 for completion; passes still drive the rung tracks and the gold halo). A T1 slot is *done* with one set; the supporting T2 and each standing goal need `SUPPORT_SETS = 3` sets of one exercise. **Slots belong to the plan's groups**, not to the first lift logged, so logging T1 #2 first doesn't swap the rings; an unplanned group takes the first planned slot with no sets. The picker opens T2s and goals once both T1 groups have a set, and always ends with *All exercises*. Rings: the middle band grows hollow → outline (1) → filled (2) → *n* equal sections; the inner primer and outer gold pass halo run the other way; pillar 2 mirrors pillar 1. The triangle's centre is the supporting T2, filling from the light outer level to the solid innermost on the 3rd set, re-splitting for a 4th or 5th. Pillars re-render only when their state changes, which fixes the rings redrawing differently while clicking around. |
+| D61 | P | **A guided flow with a second planning phase.** ✓ Finished closes a step (`plan.closed`: `pr1 pr2 t1a t1b t2 sh ar co`) and moves on: primer → T1 #1 → (primer 2) → T1 #2 → **plan ②** (the supporting T2 at the centre, required; SH / AR / CO corners, bonus; `plan.p2`) → T2 → planned goals → hub. Between steps the card folds into the ring it fed and the next one rises. Phase 2 opens when Finished has been tapped on both T1s. The ③ node is now the **primer**: a Fa Jin or a same-group T2/T3; a T2/T3 primer logged before its group's T1 is a warm-up (R4b), even after the other T1 has started. |
+
+## 18 Nov 2026
+
+| # | Scope | Decision |
+|---|---|---|
+| D62 | S | **Muay Thai gets its own screen behind the Cardio button** (`docs/PLAN-muay-thai-logger.md`). The Cardio sheet shows one **Muay Thai** door rather than listing drills flat. The screen has two areas, each a cardio function: **Conditioning** (`muay_thai`; drills logged inline, reps or kg × reps) and **Bagwork** (`muay_thai_bag`; **Freeflow** + a combo list). Each combo is a plain `time` exercise, so a round is one set with `duration_s`. Adding a combo means adding an exercise in the databank, no code. The round timer counts **down from 5:00** (length adjustable, remembered per device), cues at zero, then **counts up** as overtime until Stop. It logs the time actually worked (paused time excluded). It then opens a rest countdown (1:00 default) with *next round*: same combo or pick another. Everything stays `muscle_group = 'cardio'`, so phase, fatigue, session kind and cardio minutes are untouched. `3 Minute Bagwork` was renamed **Freeflow**, keeping its 2 logged rounds. |
+| D63 | S | **The past-session composer takes cardio** (amends **D57**, which kept it lifts only). Machine cardio has its own line form, `Name - [Nx]DURATION [DIST m/km] [@ setting]`, where duration is `mm:ss` or `20min` (`20m` means metres), e.g. `Rowing - 2x2:00 500m @ 1:50` or `Treadmill - 30min @ incline 5`. Timed work also accepts minutes (`1 2 3 - 3x5:00`). In the tap spine, Cardio lists the machines with Muay Thai behind one button, as on `/train` (D62). The Muay Thai list is split into Conditioning and Bagwork; bagwork asks for rounds × minutes per round, and machines ask for sets × minutes plus distance and setting where the exercise takes them. `/api/gym/session/backfill` now writes `distance_m` and `setting` for cardio and loads them back. |

@@ -3,6 +3,8 @@
 {% block body_class %}pandora{% endblock %}
 
 {% block extra_css %}
+<style>.trow.pending{opacity:.62}.trow.pending .cu::after{content:' ⟳';color:var(--accent)}.trow.pending.failed{opacity:1}.trow.pending.failed .cu{color:var(--red,#c97064)}.trow.pending.failed .cu::after{content:' ⚠ tap to retry'}.ob-q{color:var(--accent);white-space:nowrap}.ob-q.bad{color:var(--red,#c97064)}</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/train_cycle.css') }}">
 <style>
 /* ── /train — the live session surface ───────────────────────────────────────
    Rebuilt around the session rather than the exercise bank. Two instruments:
@@ -320,6 +322,12 @@
 
 /* The one guardrail against logging to the wrong day: a persistent strip while
    a past day is selected, so a back-dated set is never entered by accident. */
+.past-link { text-align:center; margin:-4px 0 11px; }
+.past-link a { font-family:var(--font-mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase;
+               color:var(--dim); text-decoration:none; border:1px dashed var(--border);
+               border-radius:var(--radius-pill); padding:6px 14px; display:inline-block;
+               -webkit-tap-highlight-color:transparent; }
+.past-link a:active { border-color:var(--accent); color:var(--accent); }
 .backdate-banner { display:flex; align-items:center; gap:7px; margin-bottom:11px;
                    padding:9px 11px; border-radius:var(--radius-md);
                    border:1px solid rgba(212,138,58,.45); background:rgba(212,138,58,.09);
@@ -485,6 +493,166 @@ body.sheet-lock { overflow:hidden; }
 .sheet-panel::before { content:""; display:block; width:38px; height:4px; border-radius:2px;
     background:var(--border); margin:-4px auto 10px; }
 @media (prefers-reduced-motion: reduce) { .log-btn.saved { animation:none; } }
+
+/* ── Selection flow (2026-10-27): start tiles → group view → card ───────── */
+.tf-sg { display:flex; gap:6px; align-items:center; background:var(--panel); border:1px solid var(--border);
+    border-radius:999px; padding:6px 8px; margin-bottom:12px; }
+.tf-sg .lb { font-family:var(--font-mono); font-size:9.5px; color:var(--dim); text-transform:uppercase;
+    letter-spacing:.1em; margin-right:auto; padding-left:4px; }
+.tf-chip { font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+    border:1px solid var(--g); color:var(--g); background:none; border-radius:999px; padding:0 11px;
+    min-height:36px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-chip.done { background:color-mix(in srgb, var(--g) 22%, transparent); }
+.tf-chip.done::before { content:"\2713  "; }
+.tf-sec { font-family:var(--font-mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--dim); margin:4px 2px 9px; }
+.tf-tiles { display:flex; flex-direction:column; gap:9px; margin-bottom:12px; }
+.tf-tile { display:flex; align-items:center; gap:10px; width:100%; text-align:left; min-height:68px;
+    background:var(--panel); border:1px solid var(--border); border-left:4px solid var(--g);
+    border-radius:var(--radius-lg); padding:14px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-tile:active { transform:scale(.99); }
+.tf-tile.sug { box-shadow:0 0 0 1px var(--accent) inset; }
+.tf-tile.cur { background:var(--panel-soft); }
+.tf-tile .n { font-family:var(--font-mono); font-size:14px; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--g); }
+.tf-tile .m { font-family:var(--font-mono); font-size:10px; color:var(--dim); margin-top:3px; }
+.tf-tile .r { margin-left:auto; text-align:right; font-family:var(--font-mono); font-size:10px; color:var(--dim); }
+.tf-badge { display:inline-block; font-family:var(--font-mono); font-size:8.5px; font-weight:700; color:#15161a;
+    background:var(--accent); border-radius:3px; padding:2px 5px; letter-spacing:.08em; margin-bottom:4px; }
+.tf-gh { display:flex; align-items:center; gap:9px; margin-bottom:10px; }
+.tf-back { width:40px; height:40px; flex:none; border-radius:999px; border:1px solid var(--border);
+    background:var(--panel); color:var(--dim); font-size:18px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-gh .n { font-family:var(--font-mono); font-size:15px; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--g); }
+.tf-gh .prog { margin-left:auto; font-family:var(--font-mono); font-size:11px; color:var(--dim); }
+.tf-gh .prog.all { color:var(--green); }
+.tf-fb { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-lg);
+    margin-bottom:9px; overflow:hidden; }
+.tf-fb .h { display:flex; align-items:center; gap:8px; padding:11px 12px; font-family:var(--font-mono);
+    font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-strong); }
+.tf-fb .h .s { margin-left:auto; font-size:10px; color:var(--dim); }
+.tf-fb.done .h { color:var(--dim); }
+.tf-fb.done .h .s { color:var(--green); }
+.tf-ex { display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:none; border:0;
+    border-top:1px solid var(--border); padding:11px 12px; min-height:48px; font-family:var(--font-sans);
+    font-size:13.5px; color:var(--text); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-ex:active { background:var(--panel-soft); }
+.tf-ex.start { background:var(--panel-soft); color:var(--text-strong); }
+.tf-ex .d { margin-left:auto; font-family:var(--font-mono); font-size:10px; color:var(--dim); flex:none; }
+.tf-ex .d.cold { color:#cc8f55; }
+.tf-ex .d.live { color:var(--green); }
+.tf-st { font-family:var(--font-mono); font-size:8.5px; font-weight:700; color:#15161a; background:var(--accent);
+    border-radius:3px; padding:2px 5px; letter-spacing:.06em; flex:none; }
+.tf-pills { display:flex; gap:6px; overflow-x:auto; margin:0 -2px 12px; padding:0 2px 2px; scrollbar-width:none; }
+.tf-pills::-webkit-scrollbar { display:none; }
+.tf-pill { flex:none; font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.05em;
+    border:1px solid var(--border); background:none; color:var(--text); border-radius:999px; padding:0 13px;
+    min-height:38px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-pill.on { border-color:var(--g); color:var(--g); }
+.tf-pill.done { color:var(--dim); }
+.tf-pill.done::before { content:"\2713  "; color:var(--green); }
+.tf-next { display:flex; align-items:center; gap:10px; width:100%; text-align:left; margin-top:10px;
+    background:color-mix(in srgb, var(--accent) 10%, transparent);
+    border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius:var(--radius-lg);
+    padding:11px 12px; min-height:56px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tf-next .t1 { font-family:var(--font-mono); font-size:9.5px; color:var(--accent); letter-spacing:.12em; text-transform:uppercase; }
+.tf-next .t2 { font-size:13.5px; color:var(--text-strong); margin-top:2px; }
+.tf-next .go { margin-left:auto; font-family:var(--font-mono); font-size:10.5px; color:var(--accent);
+    border:1px solid var(--accent); border-radius:999px; padding:7px 11px; flex:none; }
+.tf-alldone { text-align:center; font-family:var(--font-mono); font-size:10.5px; color:var(--green);
+    letter-spacing:.08em; text-transform:uppercase; padding:12px; }
+#card-root.tf-hide { display:none; }
+
+/* ── Muay Thai (docs/PLAN-muay-thai-logger.md) ──────────────────────────── */
+.mt-door { display:flex; align-items:center; gap:12px; width:100%; text-align:left; cursor:pointer;
+           background:rgba(209,73,91,.08); border:1px solid rgba(209,73,91,.38); border-radius:var(--radius-md);
+           padding:14px 14px; margin:4px 0 6px; min-height:60px; -webkit-tap-highlight-color:transparent; }
+.mt-door:active { background:rgba(209,73,91,.16); }
+.mt-door .mdn { font-size:15px; font-weight:600; color:var(--text-strong); display:block; }
+.mt-door .mds { font-family:var(--font-mono); font-size:7.5px; letter-spacing:.09em; text-transform:uppercase;
+                color:var(--dimmer); display:block; margin-top:3px; }
+.mt-door .mdm { margin-left:auto; font-family:var(--font-mono); font-size:9px; color:var(--dimmer); flex:none; }
+.mt-door .mdm.live { color:var(--green); }
+.mt-door .mdc { font-family:var(--font-mono); font-size:15px; color:#d1495b; flex:none; }
+
+#mt-panel { min-height:70vh; }
+.mt-today { font-family:var(--font-mono); font-size:9px; color:var(--dim); margin:-4px 0 4px; }
+.mt-today em { font-style:normal; color:var(--text-strong); }
+.mt-sect { display:flex; align-items:baseline; gap:8px; font-family:var(--font-mono); font-size:8px;
+           letter-spacing:.16em; text-transform:uppercase; color:#d1495b; margin:18px 0 4px; }
+.mt-sect .ms { margin-left:auto; letter-spacing:.06em; color:var(--dimmer); }
+.mt-drill { border-top:1px solid var(--border); }
+.mt-drill > .pick { border-top:0; }
+.mt-drill.open > .pick .pn { color:var(--text-strong); font-weight:600; }
+.mt-drill .chev { font-family:var(--font-mono); font-size:11px; color:var(--dimmer); flex:none; margin-left:8px;
+                  transition:transform .15s; }
+.mt-drill.open .chev { transform:rotate(90deg); }
+.mt-body { padding:0 2px 12px; }
+.mt-sets { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 4px; }
+.mt-chip { display:inline-flex; align-items:center; gap:2px; background:var(--panel-soft); border:1px solid var(--border);
+           border-radius:999px; font-family:var(--font-mono); font-size:10.5px; color:var(--text-strong);
+           font-variant-numeric:tabular-nums; padding:0 0 0 10px; }
+.mt-chip.pending { opacity:.6; }
+.mt-chip .n { color:var(--dimmer); font-size:8.5px; margin-right:4px; }
+.mt-chip button { background:none; border:0; color:var(--dimmer); font-size:12px; min-width:34px; min-height:34px;
+                  cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mt-prev { font-family:var(--font-mono); font-size:8px; letter-spacing:.06em; color:var(--dimmer); margin:2px 0 0; }
+.mt-row { display:flex; gap:8px; margin-top:10px; }
+.mt-row .log-btn { margin-top:0; }
+.mt-row .log-btn.sec { flex:0 0 auto; width:auto; padding-inline:14px; }
+.mt-free { display:flex; align-items:center; gap:12px; width:100%; text-align:left; cursor:pointer;
+           background:var(--text-strong); color:#0d0e10; border:0; border-radius:var(--radius-md);
+           padding:15px 16px; margin:6px 0 4px; -webkit-tap-highlight-color:transparent; }
+.mt-free:active { opacity:.88; }
+.mt-free .fn { font-family:var(--font-mono); font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; }
+.mt-free .fm { margin-left:auto; font-family:var(--font-mono); font-size:9px; opacity:.65; }
+.mt-play { font-size:12px; color:#d1495b; flex:none; margin-left:8px; }
+.mt-manage { display:block; text-align:center; font-family:var(--font-mono); font-size:9px; letter-spacing:.06em;
+             color:var(--dim); text-decoration:none; padding:16px 0 4px; }
+
+/* Round timer: full screen, above the sheets, below the toast. */
+.mt-timer { display:none; position:fixed; inset:0; z-index:250; background:var(--bg);
+            padding:calc(14px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.mt-timer.on { display:flex; }
+.mt-timer .mtw { display:flex; flex-direction:column; width:100%; max-width:520px; margin:0 auto; min-height:100%; }
+.mt-top { display:flex; align-items:center; gap:8px; }
+.mt-top .mk { font-family:var(--font-mono); font-size:8.5px; letter-spacing:.16em; text-transform:uppercase; color:#d1495b; }
+.mt-top .sheet-close { margin-left:auto; }
+.mt-combo { font-family:var(--font-sans); font-size:clamp(30px, 10vw, 46px); font-weight:700; letter-spacing:-.02em;
+            line-height:1.08; color:var(--text-strong); text-align:center; margin:4vh 0 0; overflow-wrap:anywhere; }
+.mt-round { font-family:var(--font-mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase;
+            color:var(--dim); text-align:center; margin-top:8px; }
+.mt-clock { font-family:var(--font-mono); font-size:clamp(76px, 27vw, 128px); font-weight:700; text-align:center;
+            color:var(--text-strong); font-variant-numeric:tabular-nums; letter-spacing:-.04em; line-height:1; margin:5vh 0 0; }
+.mt-clock.over { color:var(--accent); }
+.mt-clock.rest { color:var(--green); }
+.mt-clock.paused { opacity:.45; }
+.mt-clock.fire { animation:durFire .5s ease-in-out 3; }
+.mt-state { font-family:var(--font-mono); font-size:9px; letter-spacing:.18em; text-transform:uppercase;
+            color:var(--dimmer); text-align:center; margin-top:10px; min-height:14px; }
+.mt-state.over { color:var(--accent); }
+.mt-len { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:16px; }
+.mt-len button { width:52px; height:44px; border:1px solid var(--border); border-radius:var(--radius-sm); background:none;
+                 color:var(--muted); font-family:var(--font-mono); font-size:12px; cursor:pointer; }
+.mt-len span { font-family:var(--font-mono); font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim);
+               min-width:96px; text-align:center; }
+.mt-sp { flex:1; min-height:16px; }
+.mt-ctl { display:flex; gap:8px; }
+.mt-ctl .log-btn { margin-top:0; padding:19px; font-size:12px; }
+.mt-ctl .log-btn.sec { flex:0 0 34%; }
+.mt-ctl .log-btn.go { background:#d1495b; color:#fff; }
+.mt-discard { display:block; margin:10px auto 0; background:none; border:0; color:var(--dimmer); font-family:var(--font-mono);
+              font-size:9px; letter-spacing:.1em; text-transform:uppercase; padding:10px 14px; min-height:40px; cursor:pointer; }
+.mt-discard.armed { color:var(--red); }
+.mt-logged { text-align:center; font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+             color:var(--green); margin-top:3vh; }
+.mt-next-k { font-family:var(--font-mono); font-size:8px; letter-spacing:.16em; text-transform:uppercase;
+             color:var(--dimmer); margin:4vh 0 6px; }
+.mt-pills { display:flex; flex-wrap:wrap; gap:7px; }
+.mt-pill { background:none; border:1px solid var(--border); border-radius:999px; color:var(--muted); cursor:pointer;
+           font-family:var(--font-sans); font-size:13px; padding:10px 14px; min-height:42px; -webkit-tap-highlight-color:transparent; }
+.mt-pill.on { border-color:#d1495b; color:var(--text-strong); background:rgba(209,73,91,.12); }
+.mt-pill .same { font-family:var(--font-mono); font-size:8px; letter-spacing:.1em; text-transform:uppercase; color:#d1495b; margin-left:6px; }
 </style>
 {% endblock %}
 
@@ -504,11 +672,13 @@ body.sheet-lock { overflow:hidden; }
   <!-- Stage bar (Feature 01): pinned Warm-up -> T1 -> T2(opt) -> T3 chevrons.
        Sits above the date header + back-date banner (HANDOFF §4.3). Built once
        by makeStageBar() and updated in place so transitions animate. -->
-  <div id="stage-root"></div>
+  <div id="pillars-root" class="hidden"></div>
 
-  <!-- Date header: log for a previous training day. Hidden-cost on today
-       (renders "Today", › disabled); stepping back reveals the banner below. -->
+  <!-- Date header: step back to AMEND a past day (delete a set, flip a phase,
+       fix a number). ENTERING a past session goes through the composer below
+       (D57) — this header is the surgical tool, not the front door. -->
   <div class="date-head" id="date-head"></div>
+  <div class="past-link"><a href="/train/past">Log a past workout →</a></div>
   <div class="backdate-banner hidden" id="backdate-banner"></div>
 
   <!-- Coverage strip: all six lifting groups, standing goals first -->
@@ -534,7 +704,7 @@ body.sheet-lock { overflow:hidden; }
       </span>
     </div>
     <div class="abar">
-      <button type="button" class="act" onclick="openPicker()">&#8981; Change exercise</button>
+      <button type="button" class="act" id="tf-act" onclick="openPicker()">&#8981; Change exercise</button>
       <button type="button" class="act cardio" id="cardio-btn" onclick="openPicker('cardio')">Cardio</button>
     </div>
   </div>
@@ -556,9 +726,17 @@ body.sheet-lock { overflow:hidden; }
 <div class="sheet" id="recap-sheet" onclick="if(event.target===this)closeRecap()">
   <div class="sheet-panel" id="recap-panel"></div>
 </div>
+<!-- Muay Thai screen + round timer (docs/PLAN-muay-thai-logger.md). -->
+<div class="sheet" id="mt-sheet" onclick="if(event.target===this)closeMuayThai()">
+  <div class="sheet-panel" id="mt-panel"></div>
+</div>
+<div class="mt-timer" id="mt-timer"><div class="mtw" id="mt-timer-body"></div></div>
 
 <div class="toast" id="toast"></div>
 
+<!-- 40-hour-cycle UI (Twin Pillars, start/plan, rung track, receipt). Loaded first;
+     it only reads this page's globals at call time. -->
+<script src="{{ url_for('static', filename='js/train_cycle.js') }}"></script>
 <script>
 // ── Server-provided data ──────────────────────────────────────────────────
 const BANK     = {{ bank | tojson }};      // muscle -> function -> exercises (tier != 4)
@@ -566,6 +744,32 @@ const COVERAGE = {{ coverage | tojson }};  // the six lifting groups, ordered, w
 const FAJIN    = {{ fajin | tojson }};     // tier-4, reached contextually or from the pill
 let   LIVE     = {{ live | tojson }};      // the day's rehydrated session
 const ACTUAL_TODAY = {{ actual_today | tojson }}; // ISO 'YYYY-MM-DD' real today, for clamping
+// Opened from the phone's kept copy (service worker, no signal): restore the
+// newest saved state for today, or start today empty if the copy is older (D54).
+const LIVE_KEY = 'train_live_v1';
+function liveSnapshot(d){ try { if(d && Array.isArray(d.sets) && (typeof LOG_DATE === 'undefined' || !LOG_DATE))
+    localStorage.setItem(LIVE_KEY, JSON.stringify({day: ACTUAL_TODAY, at: Date.now(), live: d})); } catch(e){} }
+(function swRestore(){
+    const root = document.documentElement; if(root.dataset.swCache !== '1') return;
+    let snap = null; try { snap = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); } catch(e){}
+    if(snap && snap.day === ACTUAL_TODAY && snap.live){ LIVE = snap.live; return; }
+    if(root.dataset.swFrom === ACTUAL_TODAY) return;
+    const base = (snap && snap.live) || LIVE, p = base.program ? JSON.parse(JSON.stringify(base.program)) : null;
+    if(p){                                   // a new training day: nothing logged, nothing planned
+        const gone = snap ? (Date.now() - snap.at) / 36e5 : 24;
+        Object.keys(p.clock.hours || {}).forEach(g => { if(p.clock.hours[g] != null) p.clock.hours[g] += gone; });
+        const groups = (p.recommend && p.recommend.groups) || [];
+        p.has_plan = false; p.plan = null; p.groups = groups.slice(); p.tags = []; p.kind = null; p.stage = 'pre'; p.active = null;
+        p.slots = (p.slots || []).map((sl, i) => { const g = groups[i] || sl.group, id = (p.recommend.lifts || {})[g];
+            return Object.assign({}, sl, {group: g, exercise_id: id, planned: true, q: 0, done: false, sets: 0, best: null, track: null}); });
+        p.fajin = (p.fajin || []).map(f => Object.assign({}, f, {sets: 0, done: false, skipped: false, chosen: false}));
+        p.t2 = {done: false, what: null, by_group: {}, other: 0, sets: 0};
+        Object.keys(p.goals || {}).forEach(k => { p.goals[k] = Object.assign({}, p.goals[k], {ok: false, via: null, what: null}); });
+        p.gate = {ready: false, missing: ['T1 #1', 'T1 #2', 'T2']}; p.warm = {sets: 0, done: false, provisional: false};
+        if(p.fatigue && p.fatigue.groups) Object.values(p.fatigue.groups).forEach(f => { f.session = 0; });
+    }
+    LIVE = Object.assign({}, base, {session_id: null, sets: [], program: p});
+})();
 
 const MG_COLORS = {chest:'#e07a7a',shoulders:'#d4a574',back:'#6b93c9',legs:'#7fb069',
                    core:'#a785c2',arms:'#6bb0a8',cardio:'#c97064',stability:'#8a8a8a',muay_thai:'#d1495b'};
@@ -666,12 +870,13 @@ function renderDateHeader(){
 // that leaves the UI frozen mid-save.
 const API_TIMEOUT_MS = 15000;
 async function apiFetch(url, opts){
+    opts = Object.assign({}, opts); const ms = opts.timeout || API_TIMEOUT_MS; delete opts.timeout;
     const ctl = ('AbortController' in window) ? new AbortController() : null;
-    const timer = ctl ? setTimeout(()=>ctl.abort(), API_TIMEOUT_MS) : null;
+    const timer = ctl ? setTimeout(()=>ctl.abort(), ms) : null;
     try {
         const res = await fetch(url, Object.assign({}, opts, ctl?{signal:ctl.signal}:{}));
-        let data={}; try { data = await res.json(); } catch(e){}
-        return { ok:res.ok, status:res.status, data, offline:false };
+        let data={}, json=true; try { data = await res.json(); } catch(e){ json=false; }
+        return { ok:res.ok, status:res.status, data, offline:false, redirected:!!res.redirected, json };
     } catch(e){
         return { ok:false, status:0, data:{}, offline:true };
     } finally { if(timer) clearTimeout(timer); }
@@ -683,7 +888,7 @@ async function apiPost(url, body) {
         body:JSON.stringify(body||{})
     });
 }
-async function apiGet(url){ return apiFetch(url, {method:'GET'}); }
+async function apiGet(url, o){ return apiFetch(url, {method:'GET', timeout: o && o.timeout}); }
 
 // Every value below is interpolated into innerHTML. Exercise names, function
 // labels and machine settings are all free text the user types in the
@@ -834,7 +1039,9 @@ function renderStatus(){
     if(lift) bits.push('<em>'+lift+'</em> set'+(lift===1?'':'s'));
     if(v>0)  bits.push('<em>'+vol+'</em> kg');
     if(cSecs) bits.push('<em>'+Math.round(cSecs/60)+'</em> min cardio');
-    el.innerHTML = bits.join(' · ') || '—';
+    el.innerHTML = (bits.join(' · ') || '—')
+        + (OB.some(i => !i.failed) ? ' · <span class="ob-q" title="Saved on this phone, waiting to sync">⟳ '+OB.filter(i => !i.failed).length+' queued</span>' : '')
+        + (OB.some(i => i.failed) ? ' · <span class="ob-q bad">⚠ '+OB.filter(i => i.failed).length+' failed</span>' : '');
 }
 
 // ── Render: coverage strip ────────────────────────────────────────────────
@@ -920,6 +1127,8 @@ function renderCard(){
     const e = curEx();
     document.getElementById('cardio-btn').classList.toggle('on', isCardio());
     if(!e){
+        // 40-hour cycle: no exercise open = the session hub (the plan skeleton, live).
+        if(window.cyHub && LIVE.program && VIEW === 'card' && (LIVE.program.has_plan || (LIVE.sets||[]).length)){ root.innerHTML = cyHub(); return; }
         root.innerHTML = '<section class="card"><div class="xname">No exercise selected</div>'
             + '<div class="xmeta"><span class="tag">Pick one to start logging</span></div>'
             + '<button type="button" class="log-btn" onclick="openPicker()">Choose exercise</button></section>';
@@ -972,8 +1181,10 @@ function renderCard(){
           + '<button type="button" class="swap" onclick="openPicker()">Swap</button></div>'
         + '<h2 class="xname">'+esc(e.name)+'</h2>'
         + '<div class="xmeta">'+tags.join('')+'</div>'
+        + (window.cyCardTrack ? cyCardTrack(e, tt) : '')
         + renderSetTable(e, tt)
         + renderInputs(e, tt, keep)
+        + ((window.cyFinishedBtn && tt!=='weight_reps' && tt!=='reps') ? cyFinishedBtn(e, false) : '')
         + renderFajinRow(e)
         + '</section>';
 
@@ -1029,10 +1240,12 @@ function renderSetTable(e, tt){
     const rows = mine.map((s,i) => {
         const p = prev.sets[(s.n||i+1)-1];
         const isPr = (i === prIdx);
-        return '<div class="trow'+(isPr?' pr':'')+'">'
-            + '<button type="button" class="sn" onclick="editSet('+s.id+')">'+(s.n||i+1)+'</button>'
-            + '<button type="button" class="pv" onclick="editSet('+s.id+')">'+(p?esc(setLabel(Object.assign({tracking_type:tt},p))):'&ndash;')+'</button>'
-            + '<button type="button" class="cu" onclick="editSet('+s.id+')">'+esc(setLabel(s))
+        const bad = s.pending && OB.some(it => it.tmp === s.id && it.failed);
+        const tap = bad ? 'obRetry('+s.id+')' : 'editSet('+s.id+')';
+        return '<div class="trow'+(isPr?' pr':'')+(s.pending?' pending':'')+(bad?' failed':'')+'">'
+            + '<button type="button" class="sn" onclick="'+tap+'">'+(s.n||i+1)+'</button>'
+            + '<button type="button" class="pv" onclick="'+tap+'">'+(p?esc(setLabel(Object.assign({tracking_type:tt},p))):'&ndash;')+'</button>'
+            + '<button type="button" class="cu" onclick="'+tap+'">'+esc(setLabel(s))
               + (isPr?'<span class="prb">PR</span>':'')+'</button>'
             + '<button type="button" class="x" onclick="removeSet('+s.id+','+e.id+')" aria-label="Remove set">&#10005;</button>'
             + '</div>';
@@ -1106,8 +1319,9 @@ function logButton(e,tt){
     const same = (prev && (tt==='weight_reps' || tt==='reps'))
         ? '<button type="button" class="same-btn" onclick="sameAsLast('+e.id+')">&#8634; Same as last &middot; '
           + esc(setLabel(prev)) + '</button>' : '';
-    return same + '<button type="button" class="log-btn" id="log-tick" onclick="logSet('+e.id+',\''+jsStr(tt)+'\')">'
-        + 'Log set '+n+'</button>';
+    const log = '<button type="button" class="log-btn" id="log-tick" onclick="logSet('+e.id+',\''+jsStr(tt)+'\')">'
+        + 'Log set '+n+(window.cyClinchLabel ? cyClinchLabel(e,tt) : '')+'</button>';
+    return same + (window.cyFinishedBtn ? '<div class="cy-logrow">'+log+cyFinishedBtn(e, true)+'</div>' : log);
 }
 
 // The Fa Jin offer: one row, under the logger, ignorable. It replaces the
@@ -1130,7 +1344,7 @@ function renderFajinRow(e){
         + '<span class="fp">&rsaquo;</span></button>';
 }
 
-function renderAll(){ renderStatus(); renderCoverage(); renderCard(); updateFajinPill(); renderStage(); }
+function renderAll(){ renderStatus(); renderCoverage(); renderCard(); updateFajinPill(); renderStage(); if(window.mtRefresh) mtRefresh(); }
 
 // ── Steppers ──────────────────────────────────────────────────────────────
 // Per-field stepping rules. Reps, distance and the target are integers (reps
@@ -1267,16 +1481,167 @@ function logTimedManual(id,tt){ const s=manualDuration(); if(s===null) return; l
 function logCardioManual(id){ const s=manualDuration(); if(s===null) return; logSet(id, 'cardio', {duration_s:s}); }
 
 // ── Logging ───────────────────────────────────────────────────────────────
-let logInFlight = false;
+// ── Resilient logging: an offline outbox ─────────────────────────────────
+// A set is written to localStorage FIRST, shown at once (optimistic row, rest
+// timer, haptic), then sent in order. `client_id` makes every send idempotent
+// (a retry after a dropped response is a no-op server-side) and `client_ts`
+// keeps the moment it was lifted, so a set synced later still lands in the
+// right place in the chronology, and on the right training day. Gym Wi-Fi
+// dropping mid-set can no longer lose a set or log it twice.
+const OB_KEY = 'train_outbox_v1';
+let OB = obLoad(), obFlushing = false, obTimer = null, obBackoff = 2000;
+let obInFlight = null, obGen = 0, obPromise = null, obAuthWarned = false;
+// Every replacement of LIVE by server state goes through here, so sets still
+// in the outbox are never dropped from the screen.
+function setLive(d){ LIVE = d; if(LIVE && !Array.isArray(LIVE.muscles)) LIVE.muscles = []; liveSnapshot(d); obMerge(); }
+let logInFlight = false;      // kept: other code reads it (resync guard)
+function obLoad(){ try { const v = JSON.parse(localStorage.getItem(OB_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch(e){ return []; } }
+// Two tabs share one queue: saving merges what another tab stored (minus what
+// this tab already sent or removed), so neither overwrites the other's sets.
+const obDropped = new Set();
+const obKey = i => i && (i.qid || (i.body && i.body.client_id));
+const obIsSet = i => !i.kind || i.kind === 'set';
+function obAdopt(){
+    const have = new Set(OB.map(obKey)); let n = 0;
+    obLoad().forEach(i => { const c = obKey(i);
+        if(c && !have.has(c) && !obDropped.has(c)){ OB.push(i); n++; } });
+    if(n) OB.sort((a, b) => ((a.ts || a.body.client_ts || 0) - (b.ts || b.body.client_ts || 0)));
+    return n;
+}
+// Not just sets: the plan, Fa Jin skips and check-ins queue the same way, in
+// order, so nothing on the Train screen waits on the network. `key` coalesces:
+// a newer plan replaces a queued older one rather than both being sent.
+function obQueue(kind, url, body, key){
+    if(key) OB.filter(i => i.key === key && i !== obInFlight).forEach(i => obDrop(i));
+    const item = { qid: obUuid(), kind, url, key: key || null, day: curDayIso(), body, ts: Date.now() };
+    OB.push(item); obSave(); obMerge(); renderStatus(); obFlush();
+    return item;
+}
+function obSave(){ obAdopt(); try { localStorage.setItem(OB_KEY, JSON.stringify(OB)); } catch(e){} }
+window.addEventListener('storage', e => { if(e.key === OB_KEY && obAdopt()){ obMerge(); renderAll(); obSchedule(); } });
+const OB_MAX_TRIES = 4;     // a set the server keeps erroring on stops blocking the queue
+function obRetry(tmp){ const it = OB.find(i => i.tmp === tmp); if(!it) return; it.failed = false; it.tries = 0; obSave(); renderAll(); obFlush(); }
+function obUuid(){ try { return crypto.randomUUID().replace(/-/g, ''); } catch(e){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 14); } }
+function obPendingSet(item){
+    const b = item.body, e = EX_BY_ID[b.exercise_id] || {};
+    const anyT1 = (LIVE.sets || []).some(s => s.phase === 't1a' || s.phase === 't1b');
+    const ph = e.muscle_group === 'cardio' ? null : (e.tier === 1 ? 't1a' : (e.tier === 4 ? 'fj1' : (anyT1 ? 't2' : 'warm')));
+    return { id: item.tmp, pending: true, exercise_id: b.exercise_id, exercise_name: e.name, muscle_group: e.muscle_group,
+             function: e.function, tier: e.tier, tracking_type: e.tracking_type || 'weight_reps',
+             weight_kg: b.weight_kg == null ? null : b.weight_kg, reps: b.reps == null ? null : b.reps,
+             duration_s: b.duration_s == null ? null : b.duration_s, distance_m: b.distance_m == null ? null : b.distance_m,
+             setting: b.setting == null ? null : b.setting, phase: ph,
+             recorded_at: new Date(b.client_ts).toISOString().slice(0, 19).replace('T', ' ') };
+}
+// Re-attach still-queued sets after LIVE is replaced by server state.
+function obMerge(){
+    if(!LIVE || !Array.isArray(LIVE.sets)) return;
+    const day = curDayIso(), have = new Set(LIVE.sets.map(s => s.id));
+    OB.filter(i => obIsSet(i) && i.day === day && !have.has(i.tmp)).forEach(i => {
+        const ps = obPendingSet(i); ps.n = setsFor(ps.exercise_id).length + 1; LIVE.sets.push(ps); });
+    // Queued plan / skip / check-in: show them as if they had already synced.
+    if(window.cyLocalApply) OB.filter(i => !obIsSet(i) && i.day === day).forEach(i => cyLocalApply(i));
+    if(window.cyLocalPending) cyLocalPending();
+}
+function obSchedule(){ clearTimeout(obTimer); if(OB.some(i => !i.failed)) obTimer = setTimeout(obFlush, obBackoff); }
+// One flush at a time; callers that arrive mid-flush wait for the same run
+// (the loop picks up anything queued meanwhile), so they see the real outcome.
+function obFlush(){ if(!obPromise) obPromise = obFlushRun().finally(() => { obPromise = null; }); return obPromise; }
+const obDrop = item => { const k = obKey(item); if(k) obDropped.add(k); OB = OB.filter(i => i !== item); obSave(); };
+async function obFlushRun(){
+    if(!OB.some(i => !i.failed)) return;
+    obFlushing = true; logInFlight = true;
+    let synced = false, otherDay = false, touched = false;
+    try {
+        for(;;){
+            const item = OB.find(i => !i.failed); if(!item) break;
+            obInFlight = item;
+            const r = await apiPost(item.url || '/api/gym/log-set', item.body);
+            obInFlight = null;
+            if(r.ok && r.data && r.data.ok && !obIsSet(item)){
+                obDrop(item); synced = true; obBackoff = 2000; obGen++; obAuthWarned = false;
+                if(item.day === curDayIso() && r.data.workout_so_far) setLive(r.data.workout_so_far);
+                continue;
+            }
+            if(r.ok && r.data && r.data.ok){
+                obDrop(item); synced = true; obBackoff = 2000; obGen++; obAuthWarned = false;
+                if(item.cancelled){                             // removed while it was being sent
+                    const del = {set_id: r.data.id}; if(r.data.day && r.data.day !== ACTUAL_TODAY) del.date = r.data.day;
+                    const d = await apiPost('/api/gym/set/delete', del);
+                    if(d.ok && d.data.ok && (r.data.day || ACTUAL_TODAY) === curDayIso()) setLive(d.data.workout_so_far);
+                    continue;
+                }
+                if(item.body.exercise_id === CURRENT) touched = true;
+                if((r.data.day || ACTUAL_TODAY) === curDayIso()) setLive(r.data.workout_so_far); else otherDay = true;
+                continue;
+            }
+            // Signed out / CSRF / a login redirect: the server never saw it. Keep it.
+            const authLost = r.redirected || r.status === 401 || r.status === 403 || (r.ok && !r.json);
+            if(authLost){
+                if(!obAuthWarned){ obAuthWarned = true; toast('Signed out · ' + OB.length + ' set' + (OB.length > 1 ? 's are' : ' is') + ' kept on this phone. Sign in again to sync.'); }
+                obBackoff = 30000; break;
+            }
+            if(r.offline || r.status === 0){ obBackoff = Math.min(obBackoff * 2, 30000); break; }   // no connection: everything waits
+            if(r.status >= 500){                                // the server erred on THIS set
+                item.tries = (item.tries || 0) + 1;
+                if(item.tries >= OB_MAX_TRIES){ item.failed = true; obSave(); renderAll();
+                    toast('A set keeps failing to save · tap it to retry, or ✕ to remove it'); continue; }
+                obSave(); obBackoff = Math.min(obBackoff * 2, 30000); break;
+            }
+            obDrop(item);                                       // the server will never take it: say so
+            if(obIsSet(item)) LIVE.sets = (LIVE.sets || []).filter(s => s.id !== item.tmp);
+            renderAll();
+            toast((obIsSet(item) ? 'A set' : item.kind === 'plan' ? 'The plan' : 'A change') + ' could not be saved: ' + saveErr(r));
+        }
+    } finally { obFlushing = false; logInFlight = false; obInFlight = null; }
+    if(otherDay) await resyncLive();
+    obMerge(); renderStatus();
+    if(synced) renderAll();
+    if(touched || (synced && CURRENT && (!PREFILL || PREFILL._cached))) refreshPrefill();
+    if(synced && window.cyPrefetchTracks) cyPrefetchTracks(true);
+    obSchedule();
+}
+// The card's rung track is keyed to a weight on the server; after a set syncs,
+// refetch it so a first-ever weight (or a new one) shows up on the card.
+async function refreshPrefill(){
+    const id = CURRENT; if(!id) return;
+    const r = await apiGet(withDate('/api/gym/exercise/'+id+'/prefill'), {timeout: PF_TIMEOUT_MS});
+    if(!(r.ok && r.data.ok)) return;
+    pfPut(id, r.data);
+    if(CURRENT !== id) return;
+    if(PREFILL && !PREFILL._cached){ PREFILL.track = r.data.track; renderCard(); }
+    else { PREFILL = r.data; delete PF_FAIL[id]; renderAll(); }
+}
+// ── Exercise history cache: the card and the plan screen never wait on Wi-Fi ──
+// Every prefill that arrives is kept on the phone (newest 80 exercises). Opening
+// an exercise shows the kept copy at once, then swaps in the fresh one.
+const PF_KEY = 'train_prefill_v1', PF_TIMEOUT_MS = 8000, PF_FAIL = {};
+function pfLoad(){ try { return JSON.parse(localStorage.getItem(PF_KEY) || '{}') || {}; } catch(e){ return {}; } }
+function pfGet(id){ const c = pfLoad()[id]; return c && c.data ? c : null; }
+function pfPut(id, data){
+    try { const m = pfLoad(); m[id] = { at: Date.now(), day: curDayIso(), data };
+        const ks = Object.keys(m); if(ks.length > 80) ks.sort((a, b) => m[a].at - m[b].at).slice(0, ks.length - 80).forEach(k => delete m[k]);
+        localStorage.setItem(PF_KEY, JSON.stringify(m)); } catch(e){}
+}
+window.pfGet = pfGet; window.pfPut = pfPut; window.PF_FAIL = PF_FAIL;
+window.addEventListener('online', () => { obBackoff = 1000; obFlush(); refillOffline(); });
+
+let logLock = false;
 async function logSet(id, tt, extra){
-    if(logInFlight) return;          // a double tap must not log twice (REVIEW §1.3)
+    if(logLock) return;              // a double tap must not log twice (REVIEW §1.3)
+    logLock = true; setTimeout(() => { logLock = false; }, 350);
     extra = extra || {};
-    const btn=document.getElementById('log-tick');
-    const body=dateBody({ exercise_id:id, successful:true });
-    if(tt==='weight_reps' || tt==='weight_time'){ body.weight_kg = parseFloat((document.getElementById('ws-w')||{}).value)||0; }
+    // extra.inline: logged from somewhere other than the card (the Muay Thai
+    // screen). Its numbers arrive in `extra`, and the card's Log button and
+    // duration timer are not touched — they belong to whatever is current.
+    const inline = !!extra.inline;
+    const btn = inline ? null : document.getElementById('log-tick');
+    const body = dateBody({ exercise_id: id, successful: true });
+    if(tt==='weight_reps' || tt==='weight_time'){ body.weight_kg = extra.weight_kg!=null ? (parseFloat(extra.weight_kg)||0)
+        : parseFloat((document.getElementById('ws-w')||{}).value)||0; }
     if(tt==='weight_reps' || tt==='reps'){
-        body.reps = parseInt((document.getElementById('ws-r')||{}).value)||0;
-        if(body.reps<=0){ toast('Enter reps'); return; }
+        body.reps = extra.reps!=null ? (parseInt(extra.reps)||0) : parseInt((document.getElementById('ws-r')||{}).value)||0;
+        if(body.reps<=0){ toast('Enter reps'); logLock = false; return; }
     }
     if(extra.duration_s!=null){ body.duration_s=extra.duration_s; }
     if(tt==='cardio'){
@@ -1284,35 +1649,21 @@ async function logSet(id, tt, extra){
         if(dEl && dEl.value) body.distance_m=parseInt(dEl.value)||0;
         if(sEl && sEl.value) body.setting=sEl.value.trim();
     }
+    body.client_id = obUuid(); body.client_ts = Date.now();
+    const item = { kind: 'set', tmp: -(Date.now() * 1000 + Math.floor(Math.random() * 1000)), day: curDayIso(), body };
+    OB.push(item); obSave();
 
-    const label = btn ? btn.textContent : '';
-    if(btn){ btn.classList.remove('failed','saved'); btn.classList.add('saving');
-             btn.textContent='Saving…'; btn.disabled=true; }
-    logInFlight = true;
-    let r;
-    try { r = await apiPost('/api/gym/log-set', body); }
-    finally { logInFlight = false; if(btn) btn.disabled=false; }
-
-    if(r.ok && r.data.ok){
-        LIVE = r.data.workout_so_far;
-        if(btn){ btn.classList.remove('saving'); btn.classList.add('saved'); btn.textContent='✓ Saved'; }
-        try { if(navigator.vibrate) navigator.vibrate(18); } catch(_){}
-        const e = EX_BY_ID[id];
-        // Cardio is continuous work, not sets with rest between them.
-        if(e && e.muscle_group!=='cardio') startRest(e.rest_s || 90);
-        durReset();
-        setTimeout(()=>{ if(CURRENT===id) renderAll(); }, 550);
-        renderStatus(); renderCoverage();
-    } else {
-        // Explicit failed state + retry — the set is not dropped from intent.
-        // A 4xx means the server will never accept this set, so don't dress it
-        // up as a retry; only a network drop or a 5xx is worth tapping again.
-        const retryable = r.offline || r.status===0 || r.status>=500;
-        if(btn){ btn.classList.remove('saving'); btn.classList.add('failed');
-            btn.textContent = retryable ? '✕ Failed — tap to retry' : '✕ ' + saveErr(r);
-            if(retryable) btn.onclick=()=>{ btn.textContent=label; logSet(id,tt,extra); }; }
-        toast(saveErr(r));
-    }
+    // Optimistic: the set exists the moment you tap.
+    const ps = obPendingSet(item); ps.n = setsFor(id).length + 1; LIVE.sets.push(ps); if(window.cyLocalPending) cyLocalPending();
+    if(btn){ btn.classList.remove('failed','saving'); btn.classList.add('saved'); btn.textContent='✓ Logged'; }
+    try { if(navigator.vibrate) navigator.vibrate(18); } catch(_){}
+    const e = EX_BY_ID[id];
+    if(e && e.muscle_group!=='cardio') startRest(e.rest_s || 90);   // cardio is continuous, no rest
+    if(!inline) durReset();
+    renderStatus(); renderCoverage(); if(inline && window.mtRefresh) mtRefresh();
+    setTimeout(()=>{ if(CURRENT===id) renderAll(); }, 550);
+    await obFlush();
+    if(OB.includes(item) && !item.failed && !obAuthWarned) toast('Saved on this phone · syncing when the connection is back');
 }
 
 // Tapping a logged row loads its numbers back into the steppers, so correcting
@@ -1333,6 +1684,13 @@ function editSet(setId){
 // actually works rather than a dialog. Same double-tap discipline as logSet.
 let removeInFlight=false;
 async function removeSet(setId, exId){
+    if(setId < 0){                                  // still in the outbox: drop it locally
+        const it = OB.find(i => i.tmp === setId);
+        if(it && it === obInFlight){ it.cancelled = true; obSave(); }   // being sent: delete once it lands
+        else if(it) obDrop(it);
+        LIVE.sets = (LIVE.sets || []).filter(s => s.id !== setId);
+        renderAll(); toast('Set removed (it had not synced yet).'); return;
+    }
     if(removeInFlight) return;
     const s=(LIVE.sets||[]).find(x=>x.id===setId);
     removeInFlight = true;
@@ -1341,7 +1699,7 @@ async function removeSet(setId, exId){
     finally { removeInFlight = false; }
 
     if(r.ok && r.data.ok){
-        LIVE=r.data.workout_so_far;
+        setLive(r.data.workout_so_far);
         renderAll();
         if(!r.data.removed){ toast('That set was already gone.'); return; }
         if(s) toast('Set removed.', {label:'Undo', fn:()=>relogSet(s)});
@@ -1361,7 +1719,7 @@ async function relogSet(s){
     if(s.distance_m) body.distance_m=s.distance_m;
     if(s.setting) body.setting=s.setting;
     const r=await apiPost('/api/gym/log-set', body);
-    if(r.ok && r.data.ok){ LIVE=r.data.workout_so_far; renderAll(); toast('Set restored.'); }
+    if(r.ok && r.data.ok){ setLive(r.data.workout_so_far); renderAll(); toast('Set restored.'); }
     else toast(saveErr(r));
 }
 
@@ -1369,12 +1727,15 @@ async function relogSet(s){
 async function openExercise(id){
     const e = EX_BY_ID[id]; if(!e) return;
     CURRENT = id; PREFILL = null; durReset(); durMode='endure';
+    const kept = pfGet(id);
+    if(kept) PREFILL = Object.assign({}, kept.data, { _cached: kept.day });   // instant, from the phone
     closePicker(); closeFajin();
     renderAll();
-    const r = await apiGet(withDate('/api/gym/exercise/'+id+'/prefill'));
-    // A failed prefill degrades to the bank's own tracking_type with no
-    // reference values rather than blocking the logger.
-    if(r.ok && r.data.ok && CURRENT===id){ PREFILL = r.data; renderAll(); }
+    const r = await apiGet(withDate('/api/gym/exercise/'+id+'/prefill'), {timeout: PF_TIMEOUT_MS});
+    // A failed prefill degrades to the kept copy, or to the bank's own
+    // tracking_type with no reference values, rather than blocking the logger.
+    if(r.ok && r.data.ok){ pfPut(id, r.data); if(CURRENT===id){ PREFILL = r.data; delete PF_FAIL[id]; renderAll(); } }
+    else if(CURRENT===id){ PF_FAIL[id] = true; renderAll(); }
 }
 
 // ── Picker sheet: search, continue, recent, browse ────────────────────────
@@ -1433,8 +1794,12 @@ function pickResults(){
     if(PICK_BROWSE){
         const g = BANK.find(x=>x.key===PICK_BROWSE);
         if(!g) return '<div class="empty-note">Nothing in that group.</div>';
+        // Cardio: the Muay Thai functions collapse into one door to their own
+        // screen (mtDoor), instead of listing every drill and combo flat.
+        const mtHere = PICK_SCOPE==='cardio' && g.key==='cardio';
         return (PICK_SCOPE==='cardio' ? '' : '<button type="button" class="back-btn" onclick="setBrowse(null)">&lsaquo; All groups</button>')
-            + g.functions.map(fn => '<div class="sect">'+esc(fn.label)+'</div>'
+            + (mtHere ? mtDoor() : '')
+            + g.functions.filter(fn => !(mtHere && isMtFn(fn.key))).map(fn => '<div class="sect">'+esc(fn.label)+'</div>'
                 + fn.exercises.map(x=>{ const e=EX_BY_ID[x.id], d=exDays(e);
                     return pickRow(e, dayLabel(d), d===0?' live':((d===null||d>=7)?' stale':'')); }).join('')).join('');
     }
@@ -1527,6 +1892,9 @@ function openSummary(){
 }
 function armFinish(){ finishArmed=true; renderSummary(); }
 function renderSummary(){
+    // The receipt (logic/shared/ui-components.md § Receipt): chronological lines,
+    // T1 rung tracks in the slot boxes, gate row, overrides.
+    if(window.cyReceiptHTML){ document.getElementById('sum-panel').innerHTML = cyReceiptHTML(finishArmed); return; }
     const sets=LIVE.sets||[], v=volume();
     const byG={};
     sets.forEach(s=>{ const k=s.muscle_group||'other';
@@ -1569,18 +1937,24 @@ function renderSummary(){
 function closeSummary(){ finishArmed=false; document.getElementById('sum-sheet').classList.remove('on'); }
 async function finishSession(){
     finishArmed=false;
+    if(OB.length){ await obFlush(); }
+    const bad = OB.filter(i => i.failed).length, waiting = OB.length - bad;
+    if(bad){ toast(bad+' set'+(bad>1?'s':'')+' failed to save · retry or remove '+(bad>1?'them':'it')+' first'); renderSummary(); return; }
+    if(waiting){ toast(waiting+' set'+(waiting>1?'s are':' is')+' still syncing · finish once you are back online'); renderSummary(); return; }
     // dateBody: a back-dated day finishes THAT day's session, not today's.
     const r=await apiPost('/api/gym/session/finish', dateBody({}));
     if(r.ok && r.data.ok){
         closeSummary(); stopRest();
-        LIVE = r.data.workout_so_far || LIVE;
+        if(r.data.workout_so_far) setLive(r.data.workout_so_far);
         renderAll();                                 // stage bar → finished (plays the complete wave)
         // The finish recap (Feature 02): animate the day's banked passes. A
         // cardio-only finish has an empty delta, so just toast. Both entry
         // points (summary sheet + stage bar Finish) land here.
         const delta = (r.data.accumulation_delta || []);
-        if(delta.length){ openRecap(delta, r.data.day); }
-        else { toast('Session finished.'); }
+        const after = () => { if(delta.length){ openRecap(delta, r.data.day); } else { toast('Session finished.'); } };
+        // One finish moment: Dusk now carries the passes banked (the old recap
+        // sheet is the fallback only).
+        if(window.cyDusk) cyDusk(r.data, null); else after();
     } else { toast(r.offline ? 'No connection — not finished' : (r.data.error||'Could not finish the session')); }
 }
 
@@ -1591,21 +1965,28 @@ async function finishSession(){
 // counts silently drift from the database.
 let resyncing = false;
 async function resyncLive(){
-    if(resyncing || logInFlight) return;
+    if(resyncing || obFlushing) return;
     resyncing = true;
+    const gen = obGen;
     try {
         const r = await apiGet(withDate('/api/gym/live-session'));
+        // A flush that landed while this GET was in flight is newer: keep it.
+        if(gen !== obGen || obFlushing) return;
         if(r.ok && r.data && Array.isArray(r.data.sets)){
-            LIVE = r.data;
-            if(!Array.isArray(LIVE.muscles)) LIVE.muscles = [];
+            setLive(r.data);
             STAGE_SILENT = true; renderAll(); STAGE_SILENT = false;   // resync must not animate (§4.3)
         }
     } finally { resyncing = false; }
 }
+async function onReturn(){ obBackoff = 1000; await obFlush(); resyncLive(); refillOffline(); }
+function refillOffline(){
+    if(CURRENT && (!PREFILL || PREFILL._cached)) refreshPrefill();
+    if(window.cyPrefetchTracks) cyPrefetchTracks(true);
+}
 document.addEventListener('visibilitychange', ()=>{
-    if(document.visibilityState==='visible') resyncLive();
+    if(document.visibilityState==='visible') onReturn();
 });
-window.addEventListener('pageshow', e=>{ if(e.persisted) resyncLive(); });
+window.addEventListener('pageshow', e=>{ if(e.persisted) onReturn(); });
 
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1731,6 +2112,8 @@ function makeStageBar(){
 }
 
 function renderStage(){
+    // Twin Pillars replace the chevron stage bar (logic/shared/ui-components.md).
+    if(window.cyRenderPillars) return cyRenderPillars();
     if(!STAGE_NODES){ makeStageBar(); if(!STAGE_NODES) return; }
     const manual = readStageManual();
     const S = stageState(LIVE.sets || [], manual, LIVE.finished);
@@ -1966,12 +2349,202 @@ function closeRecap(){
     document.getElementById('recap-sheet').classList.remove('on');
 }
 
+// ── Selection flow: start tiles → group view → exercise card ──────────────
+// A thin layer over the existing card/picker/logging code. VIEW decides what
+// the top of the page shows; logging still goes through openExercise/logSet.
+// DAY_GROUP (today's chosen primary group) is remembered per training day in
+// sessionStorage, so a refresh mid-session lands back where you were.
+let VIEW = 'card';            // 'start' | 'group' | 'card'
+let DAY_GROUP = null;         // primary muscle key chosen for the day
+const TF_KEY = 'train_day_group';
+function tfPrimary(){ return COVERAGE.filter(g=>!g.every_session && BANK.some(x=>x.key===g.key)); }
+function tfStanding(){ return COVERAGE.filter(g=>g.every_session && BANK.some(x=>x.key===g.key)); }
+function tfBank(key){ return BANK.find(x=>x.key===key); }
+function tfReadGroup(){
+    try { const r = JSON.parse(sessionStorage.getItem(TF_KEY)||'null');
+          return (r && r.day===curDayIso() && tfBank(r.key)) ? r.key : null; } catch(_){ return null; }
+}
+function tfWriteGroup(key){
+    try { if(key) sessionStorage.setItem(TF_KEY, JSON.stringify({day:curDayIso(), key}));
+          else sessionStorage.removeItem(TF_KEY); } catch(_){}
+}
+function tfDays(d){ return (d===null||d===undefined) ? Infinity : d; }
+// The exercise to start a function on: the one gone longest without (never = coldest).
+function tfStartEx(fn){
+    if(!fn || !fn.exercises || !fn.exercises.length) return null;
+    return fn.exercises.slice().sort((a,b)=>tfDays(exDays(b))-tfDays(exDays(a)))[0];
+}
+function tfFnDone(gk, fk){ return fnSetCount(gk, fk) > 0; }
+function tfGroupProgress(gk){
+    const g = tfBank(gk); if(!g) return {done:0,total:0};
+    return { done: g.functions.filter(f=>tfFnDone(gk,f.key)).length, total: g.functions.length };
+}
+function tfSuggested(){
+    const prim = tfPrimary(); if(!prim.length) return null;
+    return prim.slice().sort((a,b)=>tfDays(b.days_since)-tfDays(a.days_since))[0].key;
+}
+
+function tfStandingStrip(){
+    const chips = tfStanding().map(g =>
+        '<button type="button" class="tf-chip'+(groupSetCount(g.key)?' done':'')+'" style="--g:'+mgColor(g.key)+'" '
+        + 'onclick="tfOpenStanding(\''+jsStr(g.key)+'\')">'+esc(g.label)+'</button>').join('');
+    return chips ? '<div class="tf-sg"><span class="lb">Every session</span>'+chips+'</div>' : '';
+}
+function tfStartView(){
+    const sug = tfSuggested();
+    const tiles = tfPrimary().map(g => {
+        const bg = tfBank(g.key), nEx = bg.functions.reduce((a,f)=>a+f.exercises.length,0);
+        const pr = tfGroupProgress(g.key), live = groupSetCount(g.key);
+        const right = (g.key===sug && !live ? '<span class="tf-badge">SUGGESTED</span><br>' : '')
+            + (live ? pr.done+'/'+pr.total+' done' : 'last '+dayLabel(g.days_since));
+        return '<button type="button" class="tf-tile'+(g.key===sug?' sug':'')+(g.key===DAY_GROUP?' cur':'')+'" '
+            + 'style="--g:'+mgColor(g.key)+'" onclick="tfPickGroup(\''+jsStr(g.key)+'\')">'
+            + '<span><span class="n">'+esc(g.label)+'</span><br><span class="m">'+bg.functions.length
+            + ' function'+(bg.functions.length===1?'':'s')+' · '+nEx+' exercise'+(nEx===1?'':'s')+'</span></span>'
+            + '<span class="r">'+right+'</span></button>';
+    }).join('');
+    return tfStandingStrip()
+        + '<div class="tf-sec">'+(DAY_GROUP ? 'Switch group' : 'What are you training?')+'</div>'
+        + '<div class="tf-tiles">'+tiles+'</div>';
+}
+function tfGroupHead(gk, backFn){
+    const g = tfBank(gk); const pr = tfGroupProgress(gk);
+    return '<div class="tf-gh" style="--g:'+mgColor(gk)+'">'
+        + '<button type="button" class="tf-back" aria-label="Back" onclick="'+backFn+'">&lsaquo;</button>'
+        + '<span class="n">'+esc(g ? g.label : gk)+'</span>'
+        + '<span class="prog'+(pr.total && pr.done===pr.total?' all':'')+'">'+pr.done+' / '+pr.total
+        + (pr.total && pr.done===pr.total ? ' ✓' : ' functions')+'</span></div>';
+}
+function tfFunctionBlocks(gk){
+    const g = tfBank(gk); if(!g) return '';
+    return g.functions.map(fn => {
+        const hit = fnSetCount(gk, fn.key), st = tfStartEx(fn);
+        const rows = (hit ? fn.exercises.filter(e=>setsFor(e.id).length) : fn.exercises).map(e => {
+            const d = exDays(e), live = setsFor(e.id).length, isStart = !hit && st && e.id===st.id;
+            const dcls = live ? ' live' : (tfDays(d)>=7 ? ' cold' : '');
+            return '<button type="button" class="tf-ex'+(isStart?' start':'')+'" onclick="openExercise('+e.id+')">'
+                + '<span>'+esc(e.name)+'</span>'+(isStart?'<span class="tf-st">START</span>':'')
+                + '<span class="d'+dcls+'">'+(live ? live+' set'+(live>1?'s':'') : dayLabel(d))+'</span></button>';
+        }).join('');
+        return '<div class="tf-fb'+(hit?' done':'')+'"><div class="h">'+(hit?'✓':'○')+' '+esc(fn.label)
+            + '<span class="s">'+(hit ? hit+' set'+(hit>1?'s':'') : 'todo')+'</span></div>'+rows+'</div>';
+    }).join('');
+}
+function tfGroupView(){
+    const pr = tfGroupProgress(DAY_GROUP);
+    return tfStandingStrip() + tfGroupHead(DAY_GROUP, 'tfShowStart()') + tfFunctionBlocks(DAY_GROUP)
+        + (pr.total && pr.done===pr.total ? '<div class="tf-alldone">All '+pr.total+' functions hit · standing goals or finish</div>' : '');
+}
+function tfCardHead(){
+    const e = curEx(); if(!e) return tfStandingStrip();
+    const gk = e.muscle_group, g = tfBank(gk); if(!g) return tfStandingStrip();
+    const pills = g.functions.map(fn =>
+        '<button type="button" class="tf-pill'+(tfFnDone(gk,fn.key)?' done':'')+(fn.key===e.function?' on':'')+'" '
+        + 'onclick="tfJumpFn(\''+jsStr(gk)+'\',\''+jsStr(fn.key)+'\')">'+esc(fn.label)+'</button>').join('');
+    return tfStandingStrip() + tfGroupHead(gk, 'tfShowGroup(\''+jsStr(gk)+'\')')
+        + '<div class="tf-pills" style="--g:'+mgColor(gk)+'">'+pills+'</div>';
+}
+// "Next function" nudge: once the current function has a set, point at the next
+// unhit function in the same group and its START exercise.
+function tfNextNudge(){
+    const e = curEx(); if(!e || e.is_fajin || e.muscle_group==='cardio') return '';
+    const gk = e.muscle_group, g = tfBank(gk); if(!g || !tfFnDone(gk, e.function)) return '';
+    const i = g.functions.findIndex(f=>f.key===e.function);
+    const order = g.functions.slice(i+1).concat(g.functions.slice(0, Math.max(i,0)));
+    const nf = order.find(f=>!tfFnDone(gk,f.key)); if(!nf) return '';
+    const st = tfStartEx(nf); if(!st) return '';
+    const cur = (g.functions[i]||{}).label || '';
+    return '<button type="button" class="tf-next" onclick="openExercise('+st.id+')">'
+        + '<span><span class="t1">'+esc(cur)+' ✓ · next function</span><br>'
+        + '<span class="t2">'+esc(nf.label)+' → '+esc(st.name)+'</span></span><span class="go">GO &rsaquo;</span></button>';
+}
+
+// Navigation
+function tfPickGroup(key){ DAY_GROUP = key; tfWriteGroup(key); VIEW = 'group'; renderAll(); window.scrollTo(0,0); }
+function tfShowStart(){ VIEW = 'start'; renderAll(); window.scrollTo(0,0); }
+function tfShowGroup(key){
+    if(key && tfPrimary().some(g=>g.key===key)){ DAY_GROUP = key; tfWriteGroup(key); }
+    if(!DAY_GROUP){ tfShowStart(); return; }
+    VIEW = 'group'; renderAll(); window.scrollTo(0,0);
+}
+function tfJumpFn(gk, fk){
+    const g = tfBank(gk), fn = g && g.functions.find(f=>f.key===fk); if(!fn) return;
+    const live = fn.exercises.find(e=>setsFor(e.id).length);
+    const target = live || tfStartEx(fn); if(target) openExercise(target.id);
+}
+function tfOpenStanding(key){
+    // Standing goal → the picker's existing browse view, scoped to that group.
+    openPicker(); PICK_BROWSE = key; renderPicker();
+}
+
+// Hook into the existing renderers.
+const _tfCoverage = renderCoverage, _tfCard = renderCard, _tfOpenEx = openExercise, _tfPickResults = pickResults;
+renderCoverage = function(){
+    const root = document.getElementById('cov-root'), card = document.getElementById('card-root');
+    if(isCardio() && VIEW==='card'){ card.classList.remove('tf-hide'); return _tfCoverage(); }
+    card.classList.toggle('tf-hide', VIEW!=='card');
+    if(VIEW==='group') VIEW = 'plan';
+    // 40-hour cycle: start = pick two T1 groups on the clock, plan = lifts + Fa Jin.
+    // In session the Twin Pillars carry the structure, so the card head is empty.
+    root.innerHTML = VIEW==='start' ? cyStartView() : VIEW==='plan' ? cyPlanView() : '';
+};
+renderCard = function(){
+    _tfCard();
+    return;   // the per-function nudge is superseded by the rung track + pillars
+    const n = tfNextNudge(); if(!n) return;
+    const sec = document.querySelector('#card-root .card');
+    if(sec) sec.insertAdjacentHTML('afterend', n);
+};
+openExercise = function(id){
+    const e = EX_BY_ID[id];
+    if(e && tfPrimary().some(g=>g.key===e.muscle_group) && e.muscle_group!==DAY_GROUP){
+        DAY_GROUP = e.muscle_group; tfWriteGroup(DAY_GROUP);
+    }
+    VIEW = 'card';
+    return _tfOpenEx(id);
+};
+// Picker: with no search/browse, lead with the current function, then the rest
+// of the day's group, then the existing recents/browse list underneath.
+pickResults = function(){
+    const base = _tfPickResults();
+    if(window.cyPickResults) return cyPickResults(base);
+    if(PICK_SCOPE==='cardio' || PICK_Q.trim() || PICK_BROWSE) return base;
+    const e = curEx(), gk = (e && tfBank(e.muscle_group) && e.muscle_group!=='cardio') ? e.muscle_group : DAY_GROUP;
+    const g = gk && tfBank(gk); if(!g) return base;
+    const meta = x => { const d=exDays(x); return [dayLabel(d), d===0?' live':((d===null||d>=7)?' stale':'')]; };
+    const curFn = e && e.muscle_group===gk ? g.functions.find(f=>f.key===e.function) : null;
+    let html = '';
+    if(curFn) html += '<div class="sect">'+esc(g.label)+' · '+esc(curFn.label)+'</div>'
+        + curFn.exercises.map(x=>{ const m=meta(x); return pickRow(x, x.id===CURRENT?'current':m[0], x.id===CURRENT?'':m[1]); }).join('');
+    const others = g.functions.filter(f=>f!==curFn);
+    if(others.length) html += '<div class="sect">'+(curFn?'Other '+esc(g.label)+' functions':esc(g.label))+'</div>'
+        + others.map(f=>f.exercises.map(x=>{ const m=meta(x); return pickRow(x, m[0], m[1]); }).join('')).join('');
+    return html + '<div class="sect">Everything else</div>' + base;
+};
+
+// Starting view: an in-progress session goes straight back to the card;
+// otherwise the page opens on the group tiles instead of a guessed exercise.
+(function tfInit(){
+    DAY_GROUP = tfReadGroup();
+    const lifting = (LIVE.sets||[]).filter(x=>x.muscle_group!=='cardio');
+    if(!DAY_GROUP){
+        const prim = lifting.map(x=>x.muscle_group).filter(k=>tfPrimary().some(g=>g.key===k));
+        if(prim.length){ DAY_GROUP = prim[prim.length-1]; tfWriteGroup(DAY_GROUP); }
+    }
+    // Sets today → straight back to the card. No sets: a saved plan resumes on
+    // the plan screen, otherwise the 40 h start screen.
+    const prog = LIVE.program || {};
+    // With the plan skeleton (D51) a saved plan means the session has started: hub.
+    VIEW = ((LIVE.sets||[]).length || prog.has_plan) ? 'card' : 'start';
+})();
+
 // Load the previous set's numbers into the steppers (one tap for most sets).
 function sameAsLast(id){
     const prev = setsFor(id).slice(-1)[0]; if(!prev) return;
     const w = document.getElementById('ws-w'), r = document.getElementById('ws-r');
     if(w && prev.weight_kg!=null) w.value = fmtW(prev.weight_kg);
     if(r && prev.reps!=null) r.value = prev.reps;
+    if(window.cyUpdateClinch) cyUpdateClinch();
     try { if(navigator.vibrate) navigator.vibrate(10); } catch(_){}
 }
 
@@ -2015,24 +2588,386 @@ function sameAsLast(id){
     });
 })();
 
+// ══════════════════════════════════════════════════════════════════════════
+// Muay Thai (docs/PLAN-muay-thai-logger.md). Cardio → one Muay Thai door →
+// a screen with two areas, each a cardio function:
+//   muay_thai      Conditioning — drills logged inline (reps, or kg × reps)
+//   muay_thai_bag  Bagwork      — Freeflow + combos, each round on a timer
+// Everything logs through logSet(…, {inline:true}), so the outbox, back-dating
+// and undo behave exactly as they do on the card. The combo list is read from
+// the bank: adding a combo in the databank is all it takes.
+// ══════════════════════════════════════════════════════════════════════════
+const MT_COND = 'muay_thai', MT_BAG = 'muay_thai_bag', MT_C = MG_COLORS.muay_thai;
+const MT_KEY = 'train_mt_timer_v1', MT_LEN_KEY = 'train_mt_len', MT_REST_KEY = 'train_mt_rest';
+const MT_DEFAULT_LEN = 300, MT_DEFAULT_REST = 60;
+let MT_DRILL = null;          // conditioning drill expanded on the screen
+const MT_VALS = {};           // id -> {r, w}: inline stepper values, kept across re-renders
+let MT = null;                // the round timer (null = closed)
+let mtTick = null, mtWake = null, mtAudio = null;
+
+function isMtFn(k){ return k === MT_COND || k === MT_BAG; }
+function mtFnOf(s){ const e = EX_BY_ID[s.exercise_id]; return s.function || (e && e.function); }
+function mtList(key){
+    const g = BANK.find(x => x.key === 'cardio'), fn = g && g.functions.find(f => f.key === key);
+    return fn ? fn.exercises.map(x => EX_BY_ID[x.id]).filter(Boolean) : [];
+}
+function mtIsFree(e){ return /^free\s*flow$/i.test((e && e.name || '').trim()); }
+function mtBag(){ const all = mtList(MT_BAG); return all.filter(mtIsFree).concat(all.filter(e => !mtIsFree(e))); }
+function mtSets(key){ return (LIVE.sets || []).filter(s => s.muscle_group === 'cardio' && mtFnOf(s) === key); }
+function mtSecs(sets){ return sets.reduce((a, s) => a + (s.duration_s || 0), 0); }
+function mtRounds(n){ return n + ' round' + (n === 1 ? '' : 's'); }
+function mtToday(){
+    const bag = mtSets(MT_BAG), cond = mtSets(MT_COND), bits = [];
+    if(bag.length) bits.push(mtRounds(bag.length) + ' · ' + fmtDur(mtSecs(bag)));
+    if(cond.length) bits.push(cond.length + ' conditioning set' + (cond.length === 1 ? '' : 's'));
+    return bits.join(' · ');
+}
+
+// ── The door, in the Cardio sheet ─────────────────────────────────────────
+function mtDoor(){
+    const all = mtList(MT_COND).concat(mtList(MT_BAG));
+    if(!all.length) return '';
+    const today = mtToday();
+    const ds = all.map(exDays).filter(d => d !== null && d !== undefined);
+    const meta = today || dayLabel(ds.length ? Math.min.apply(null, ds) : null);
+    return '<button type="button" class="mt-door" onclick="openMuayThai()">'
+        + '<span class="pcol"><span class="mdn">Muay Thai</span>'
+        + '<span class="mds">Conditioning · Bagwork</span></span>'
+        + '<span class="mdm' + (today ? ' live' : '') + '">' + esc(meta) + '</span>'
+        + '<span class="mdc">&rsaquo;</span></button>';
+}
+
+// ── The screen ────────────────────────────────────────────────────────────
+function openMuayThai(){
+    closePicker();
+    renderMT();
+    document.getElementById('mt-sheet').classList.add('on');
+}
+function closeMuayThai(){ document.getElementById('mt-sheet').classList.remove('on'); }
+function mtSheetOpen(){ return document.getElementById('mt-sheet').classList.contains('on'); }
+function mtRefresh(){
+    if(mtSheetOpen()) renderMT();
+    if(PICK_SCOPE === 'cardio' && document.getElementById('pick-sheet').classList.contains('on')){
+        const r = document.getElementById('pick-results'); if(r) r.innerHTML = pickResults();
+    }
+}
+function renderMT(){
+    const panel = document.getElementById('mt-panel'); if(!panel) return;
+    const keepScroll = panel.scrollTop;
+    const today = mtToday();
+    const cond = mtList(MT_COND), bag = mtBag();
+    const free = bag.find(mtIsFree), combos = bag.filter(e => !mtIsFree(e));
+    const bagSets = mtSets(MT_BAG);
+
+    const condRows = cond.map(e => {
+        const mine = setsFor(e.id), open = MT_DRILL === e.id;
+        return '<div class="mt-drill' + (open ? ' open' : '') + '">'
+            + '<button type="button" class="pick" style="--g:' + MT_C + '" onclick="mtToggleDrill(' + e.id + ')">'
+            + '<span class="dot"></span><span class="pcol"><span class="pn">' + esc(e.name) + '</span></span>'
+            + '<span class="pm' + (mine.length ? ' live' : '') + '">'
+            + (mine.length ? mine.length + ' set' + (mine.length === 1 ? '' : 's') : dayLabel(exDays(e))) + '</span>'
+            + '<span class="chev">&rsaquo;</span></button>'
+            + (open ? mtDrillBody(e) : '') + '</div>';
+    }).join('');
+
+    const comboMeta = e => {
+        const mine = setsFor(e.id);
+        return mine.length ? mtRounds(mine.length) + ' · ' + fmtDur(mtSecs(mine)) : dayLabel(exDays(e));
+    };
+    const freeBtn = free
+        ? '<button type="button" class="mt-free" onclick="mtTimerOpen(' + free.id + ')">'
+          + '<span class="fn">&#9654;&ensp;' + esc(free.name) + '</span>'
+          + '<span class="fm">' + esc(comboMeta(free)) + '</span></button>' : '';
+    const comboRows = combos.map(e => {
+        const live = setsFor(e.id).length;
+        return '<button type="button" class="pick" style="--g:' + MT_C + '" onclick="mtTimerOpen(' + e.id + ')">'
+            + '<span class="dot"></span><span class="pcol"><span class="pn">' + esc(e.name) + '</span></span>'
+            + '<span class="pm' + (live ? ' live' : '') + '">' + esc(comboMeta(e)) + '</span>'
+            + '<span class="mt-play">&#9654;</span></button>';
+    }).join('');
+
+    panel.innerHTML = '<div class="sheet-h"><span class="sheet-title">Muay Thai</span>'
+        + '<button type="button" class="sheet-close" style="margin-left:auto" onclick="closeMuayThai()">&#10005;</button></div>'
+        + '<div class="mt-today">' + (today ? 'Today · <em>' + esc(today) + '</em>' : 'Nothing logged yet today') + '</div>'
+        + '<div class="mt-sect">Conditioning<span class="ms">' + (mtSets(MT_COND).length ? mtSets(MT_COND).length + ' sets' : '') + '</span></div>'
+        + (condRows || '<div class="empty-note">No conditioning drills in the databank.</div>')
+        + '<div class="mt-sect">Bagwork<span class="ms">' + (bagSets.length ? mtRounds(bagSets.length) + ' · ' + fmtDur(mtSecs(bagSets)) : '') + '</span></div>'
+        + freeBtn
+        + (combos.length ? '<div class="sect">Combos</div>' + comboRows : '')
+        + '<a class="mt-manage" href="/exercise-db">+ Add combos in the databank (Cardio &rsaquo; MT · Bagwork)</a>';
+    panel.scrollTop = keepScroll;
+}
+
+// Conditioning: inline logger for the expanded drill.
+function mtToggleDrill(id){
+    MT_DRILL = (MT_DRILL === id) ? null : id;
+    if(MT_DRILL) mtPrime(id);
+    renderMT();
+}
+function mtPrime(id){
+    if(MT_VALS[id]) return;
+    const last = setsFor(id).slice(-1)[0];
+    if(last){ MT_VALS[id] = {r: last.reps || 10, w: last.weight_kg || 0}; return; }
+    const kept = pfGet(id), mr = kept && kept.data && kept.data.most_recent;
+    MT_VALS[id] = {r: (mr && mr.reps) || 10, w: (mr && mr.weight_kg) || 0, primed: !!mr};
+    if(!mr){                                     // ask the server once, quietly
+        apiGet(withDate('/api/gym/exercise/' + id + '/prefill'), {timeout: PF_TIMEOUT_MS}).then(r => {
+            if(!(r.ok && r.data && r.data.ok)) return;
+            pfPut(id, r.data);
+            const m = r.data.most_recent, v = MT_VALS[id];
+            if(m && v && !v.touched && !setsFor(id).length){ v.r = m.reps || v.r; v.w = m.weight_kg || v.w; if(MT_DRILL === id) renderMT(); }
+        });
+    }
+}
+function mtDrillBody(e){
+    const tt = e.tracking_type || 'reps', v = MT_VALS[e.id] || {r: 10, w: 0}, mine = setsFor(e.id);
+    if(tt !== 'reps' && tt !== 'weight_reps'){
+        // A timed drill added later rides the round timer; anything else uses the card.
+        const timed = (tt === 'time' || tt === 'weight_time');
+        return '<div class="mt-body">' + mtChips(mine)
+            + '<button type="button" class="log-btn" onclick="' + (timed ? 'mtTimerOpen(' + e.id + ')' : 'mtOnCard(' + e.id + ')') + '">'
+            + (timed ? '&#9654; Start timer' : 'Open logger') + '</button></div>';
+    }
+    const step = (key, label, d, val, mode) => '<div class="stp"><span class="sl">' + label + '</span><div class="sv">'
+        + '<button type="button" onclick="mtBump(' + e.id + ',\'' + key + '\',-' + d + ')">&minus;</button>'
+        + '<input id="mt-' + key + '" type="number" inputmode="' + mode + '" step="any" value="' + esc(fmtW(val)) + '" '
+        + 'oninput="mtSet(' + e.id + ',\'' + key + '\',this.value)">'
+        + '<button type="button" onclick="mtBump(' + e.id + ',\'' + key + '\',' + d + ')">+</button></div></div>';
+    const last = mine.slice(-1)[0];
+    return '<div class="mt-body">' + mtChips(mine)
+        + '<div class="steppers' + (tt === 'weight_reps' ? ' two' : '') + '">'
+        + (tt === 'weight_reps' ? step('w', 'kg', 2, v.w, 'decimal') : '') + step('r', 'reps', 1, v.r, 'numeric') + '</div>'
+        + '<div class="mt-row">'
+        + (last ? '<button type="button" class="log-btn sec" onclick="mtSame(' + e.id + ')">&#8634; Same</button>' : '')
+        + '<button type="button" class="log-btn" onclick="mtLogDrill(' + e.id + ')">Log set ' + (mine.length + 1) + '</button>'
+        + '</div></div>';
+}
+function mtChips(mine){
+    if(!mine.length) return '';
+    return '<div class="mt-sets">' + mine.map((s, i) =>
+        '<span class="mt-chip' + (s.pending ? ' pending' : '') + '"><span class="n">' + (i + 1) + '</span>' + esc(setLabel(s))
+        + '<button type="button" onclick="removeSet(' + s.id + ',' + s.exercise_id + ')" aria-label="Remove set">&#10005;</button></span>'
+    ).join('') + '</div>';
+}
+function mtSet(id, key, raw){ const v = MT_VALS[id] || (MT_VALS[id] = {r: 10, w: 0}); v[key] = parseFloat(raw) || 0; v.touched = true; }
+function mtBump(id, key, d){
+    const v = MT_VALS[id] || (MT_VALS[id] = {r: 10, w: 0});
+    v[key] = Math.max(0, Math.round(((v[key] || 0) + d) * 100) / 100); v.touched = true;
+    const el = document.getElementById('mt-' + key); if(el) el.value = fmtW(v[key]);
+}
+function mtLogDrill(id){
+    const e = EX_BY_ID[id], v = MT_VALS[id] || {}; if(!e) return;
+    const r = parseInt(v.r) || 0;
+    if(r <= 0){ toast('Enter reps'); return; }
+    logSet(id, e.tracking_type || 'reps', {inline: true, reps: r, weight_kg: v.w || 0});
+}
+function mtSame(id){
+    const e = EX_BY_ID[id], last = setsFor(id).slice(-1)[0]; if(!e || !last) return;
+    MT_VALS[id] = {r: last.reps || 0, w: last.weight_kg || 0, touched: true};
+    logSet(id, e.tracking_type || 'reps', {inline: true, reps: last.reps, weight_kg: last.weight_kg || 0});
+}
+function mtOnCard(id){ closeMuayThai(); openExercise(id); }
+
+// ── Round timer ───────────────────────────────────────────────────────────
+// Counts DOWN from the round length (5:00 by default); at zero it cues and
+// keeps counting UP as overtime until Stop. What is logged is the time actually
+// worked: round length + overtime, minus any pause. Built on timestamps, so a
+// locked phone neither drifts nor loses the round, and it survives a reload.
+function mtGetNum(key, dflt, lo, hi){
+    try { const v = parseInt(localStorage.getItem(key)); if(v >= lo && v <= hi) return v; } catch(e){}
+    return dflt;
+}
+function mtPutNum(key, v){ try { localStorage.setItem(key, String(v)); } catch(e){} }
+function mtSave(){ try { if(MT) sessionStorage.setItem(MT_KEY, JSON.stringify(Object.assign({}, MT, {armed: false}))); else sessionStorage.removeItem(MT_KEY); } catch(e){} }
+function mtRestore(){
+    let s = null; try { s = JSON.parse(sessionStorage.getItem(MT_KEY) || 'null'); } catch(e){}
+    if(!s || !EX_BY_ID[s.id] || !s.at || Date.now() - s.at > 4 * 3600e3){ try { sessionStorage.removeItem(MT_KEY); } catch(e){} return; }
+    MT = s; mtShow();
+}
+function mtElapsedS(){ return MT ? Math.floor((MT.acc + (MT.t0 ? Date.now() - MT.t0 : 0)) / 1000) : 0; }
+function mtTimerOpen(id){
+    MT = {id: id, phase: 'ready', len: mtGetNum(MT_LEN_KEY, MT_DEFAULT_LEN, 30, 3600), acc: 0, t0: null, fired: false, at: Date.now()};
+    mtSave(); mtShow();
+}
+function mtShow(){
+    document.getElementById('mt-timer').classList.add('on');
+    document.body.style.overflow = 'hidden';
+    if(MT.phase !== 'ready') mtWakeOn();
+    mtRender(); mtRun();
+}
+function mtTimerClose(){
+    MT = null; mtSave(); clearInterval(mtTick); mtTick = null; mtWakeOff();
+    document.getElementById('mt-timer').classList.remove('on');
+    document.body.style.overflow = '';
+    if(!mtSheetOpen()) openMuayThai(); else renderMT();
+}
+function mtUnlockAudio(){
+    // iOS only plays audio from a context created/resumed inside a tap, so the
+    // context the end-of-round cue uses is made here, on Start.
+    try { if(!mtAudio) mtAudio = new (window.AudioContext || window.webkitAudioContext)();
+          if(mtAudio.state === 'suspended') mtAudio.resume(); } catch(e){}
+}
+function mtBeep(times){
+    try {
+        const ctx = mtAudio; if(!ctx){ beepCue(); return; }
+        for(let i = 0; i < times; i++){
+            const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.32;
+            o.connect(g); g.connect(ctx.destination); o.frequency.value = (i === times - 1) ? 1320 : 880;
+            g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+            o.start(t); o.stop(t + 0.27);
+        }
+    } catch(e){ beepCue(); }
+    try { if(navigator.vibrate) navigator.vibrate([160, 80, 160, 80, 160]); } catch(e){}
+}
+async function mtWakeOn(){
+    try { if('wakeLock' in navigator && !mtWake){ mtWake = await navigator.wakeLock.request('screen');
+          mtWake.addEventListener('release', () => { mtWake = null; }); } } catch(e){}
+}
+function mtWakeOff(){ try { if(mtWake) mtWake.release(); } catch(e){} mtWake = null; }
+document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && MT && MT.phase !== 'ready'){ mtWakeOn(); mtPaint(); }
+});
+function mtRun(){ clearInterval(mtTick); mtTick = setInterval(mtPaint, 200); mtPaint(); }
+
+function mtStart(){
+    if(!MT) return;
+    mtUnlockAudio();
+    if(MT.phase === 'rest'){ MT.id = MT.next || MT.id; }
+    Object.assign(MT, {phase: 'work', acc: 0, t0: Date.now(), fired: false, armed: false, at: Date.now()});
+    mtSave(); mtWakeOn(); mtRender(); mtRun();
+}
+function mtPause(){ if(!MT || !MT.t0) return; MT.acc += Date.now() - MT.t0; MT.t0 = null; mtSave(); mtRender(); }
+function mtResume(){ if(!MT || MT.t0) return; mtUnlockAudio(); MT.t0 = Date.now(); mtSave(); mtRender(); }
+function mtLen(d){
+    if(!MT) return;
+    MT.len = Math.max(30, Math.min(3600, MT.len + d)); mtPutNum(MT_LEN_KEY, MT.len);
+    if(MT.phase === 'work' && MT.len * 1000 > MT.acc + (MT.t0 ? Date.now() - MT.t0 : 0)) MT.fired = false;
+    mtSave(); mtRender();
+}
+function mtRestBump(d){
+    if(!MT || MT.phase !== 'rest') return;
+    MT.restLen = Math.max(15, Math.min(600, (MT.restLen || MT_DEFAULT_REST) + d)); mtPutNum(MT_REST_KEY, MT.restLen);
+    MT.restEnd = Math.max(Date.now(), MT.restEnd + d * 1000); MT.restFired = MT.restEnd <= Date.now();
+    mtSave(); mtRender();
+}
+async function mtStopLog(){
+    if(!MT || MT.phase !== 'work') return;
+    const secs = mtElapsedS(), id = MT.id;
+    if(secs < 1){ toast('Round was under a second — not logged.'); return; }
+    const restLen = mtGetNum(MT_REST_KEY, MT_DEFAULT_REST, 15, 600);
+    Object.assign(MT, {phase: 'rest', acc: 0, t0: null, last: {id: id, secs: secs}, next: id,
+                       restLen: restLen, restEnd: Date.now() + restLen * 1000, restFired: false, armed: false, at: Date.now()});
+    mtSave(); mtRender();
+    await logSet(id, 'time', {inline: true, duration_s: secs});
+    if(MT && MT.phase === 'rest') mtRender();
+}
+function mtDiscard(){
+    if(!MT) return;
+    if(!MT.armed){ MT.armed = true; mtRender(); setTimeout(() => { if(MT && MT.armed){ MT.armed = false; mtRender(); } }, 3000); return; }
+    MT.phase === 'work' && toast('Round discarded.');
+    mtTimerClose();
+}
+function mtPickNext(id){ if(!MT) return; MT.next = id; mtSave(); mtRender(); }
+
+// Full rebuild on state changes; mtPaint() only touches the clock each tick.
+function mtRender(){
+    const root = document.getElementById('mt-timer-body'); if(!root || !MT) return;
+    const e = EX_BY_ID[MT.phase === 'rest' ? (MT.next || MT.id) : MT.id] || {name: '?'};
+    const n = mtSets(MT_BAG).length + 1;          // the session's round count, across every combo
+    const top = '<div class="mt-top"><span class="mk">Muay Thai · Bagwork</span>'
+        + (MT.phase === 'work' ? '' : '<button type="button" class="sheet-close" onclick="mtTimerClose()" aria-label="Close">&#10005;</button>')
+        + '</div>';
+    const lenRow = '<div class="mt-len"><button type="button" onclick="mtLen(-30)">&minus;30</button>'
+        + '<span>Length ' + fmtDur(MT.len) + '</span><button type="button" onclick="mtLen(30)">+30</button></div>';
+    let body = '';
+    if(MT.phase === 'ready'){
+        body = '<div class="mt-combo">' + esc(e.name) + '</div>'
+            + '<div class="mt-round">Round ' + n + '</div>'
+            + '<div class="mt-clock" id="mt-clock">' + fmtDur(MT.len) + '</div>'
+            + '<div class="mt-state" id="mt-state">Ready</div>' + lenRow
+            + '<div class="mt-sp"></div>'
+            + '<div class="mt-ctl"><button type="button" class="log-btn go" onclick="mtStart()">&#9654; Start round</button></div>';
+    } else if(MT.phase === 'work'){
+        const paused = !MT.t0;
+        body = '<div class="mt-combo">' + esc(e.name) + '</div>'
+            + '<div class="mt-round">Round ' + n + '</div>'
+            + '<div class="mt-clock" id="mt-clock">0:00</div>'
+            + '<div class="mt-state" id="mt-state"></div>' + lenRow
+            + '<div class="mt-sp"></div>'
+            + '<div class="mt-ctl">'
+            + '<button type="button" class="log-btn sec" onclick="' + (paused ? 'mtResume()' : 'mtPause()') + '">' + (paused ? 'Resume' : 'Pause') + '</button>'
+            + '<button type="button" class="log-btn" onclick="mtStopLog()">Stop &amp; log</button></div>'
+            + '<button type="button" class="mt-discard' + (MT.armed ? ' armed' : '') + '" onclick="mtDiscard()">'
+            + (MT.armed ? 'Tap again to discard this round' : 'Discard round') + '</button>';
+    } else {
+        const last = MT.last ? EX_BY_ID[MT.last.id] : null;
+        const choices = mtBag();
+        if(last && !choices.some(c => c.id === last.id)) choices.unshift(last);
+        body = '<div class="mt-logged">&#10003; ' + esc(last ? last.name : 'Round') + ' · ' + fmtDur(MT.last ? MT.last.secs : 0) + ' logged</div>'
+            + '<div class="mt-clock rest" id="mt-clock">0:00</div>'
+            + '<div class="mt-state" id="mt-state">Rest</div>'
+            + '<div class="mt-len"><button type="button" onclick="mtRestBump(-15)">&minus;15</button>'
+            + '<span>Rest ' + fmtDur(MT.restLen || MT_DEFAULT_REST) + '</span><button type="button" onclick="mtRestBump(15)">+15</button></div>'
+            + '<div class="mt-next-k">Next round</div>'
+            + '<div class="mt-pills">' + choices.map(c =>
+                '<button type="button" class="mt-pill' + (c.id === MT.next ? ' on' : '') + '" onclick="mtPickNext(' + c.id + ')">'
+                + esc(c.name) + (last && c.id === last.id ? '<span class="same">same</span>' : '') + '</button>').join('') + '</div>'
+            + '<div class="mt-sp"></div>'
+            + '<div class="mt-ctl"><button type="button" class="log-btn sec" onclick="mtTimerClose()">Done</button>'
+            + '<button type="button" class="log-btn go" onclick="mtStart()">&#9654; Round ' + n + '</button></div>';
+    }
+    root.innerHTML = top + body;
+    mtPaint();
+}
+function mtPaint(){
+    if(!MT) return;
+    const c = document.getElementById('mt-clock'), st = document.getElementById('mt-state');
+    if(!c) return;
+    if(MT.phase === 'work'){
+        const remain = MT.len - mtElapsedS(), paused = !MT.t0;
+        c.textContent = remain > 0 ? fmtDur(remain) : '+' + fmtDur(-remain);
+        c.classList.toggle('over', remain <= 0); c.classList.toggle('paused', paused);
+        if(st){ st.textContent = paused ? 'Paused' : (remain > 0 ? 'Work' : 'Overtime · keep going'); st.classList.toggle('over', remain <= 0 && !paused); }
+        if(remain <= 0 && !MT.fired){ MT.fired = true; mtSave(); c.classList.add('fire'); mtBeep(3); }
+    } else if(MT.phase === 'rest'){
+        const left = Math.ceil((MT.restEnd - Date.now()) / 1000);
+        c.textContent = left > 0 ? fmtDur(left) : 'GO';
+        if(st) st.textContent = left > 0 ? 'Rest' : 'Rest over';
+        if(left <= 0 && !MT.restFired){ MT.restFired = true; mtSave(); c.classList.add('fire'); mtBeep(2); }
+    }
+}
+window.mtRefresh = mtRefresh;
+
 // ── Init ──────────────────────────────────────────────────────────────────
 // Open on where the session left off; failing that, on the thing lifted most
 // recently, so the page is never a blank shell waiting for a decision.
 (function init(){
+    mtRestore();                     // a round timer that was running before a reload
     if(!Array.isArray(LIVE.sets)) LIVE.sets = [];
     if(!Array.isArray(LIVE.muscles)) LIVE.muscles = [];
     renderDateHeader();
     let start = LIVE.current_exercise_id;
-    if(!start || !EX_BY_ID[start]){
+    // 40-hour cycle: only reopen what you were logging today; otherwise the hub (D51).
+    if(LIVE.program && !(LIVE.sets || []).some(s => s.exercise_id === start)) start = null;
+    if(LIVE.program && start && window.cyStepClosed && cyStepClosed(start)) start = null;   // Finished was tapped on it (D61): the hub
+    if(!LIVE.program && (!start || !EX_BY_ID[start])){
         const pool = allLoggable().filter(e=>e.muscle_group!=='cardio'
             && e.days_since!==null && e.days_since!==undefined);
         pool.sort((a,b)=>a.days_since-b.days_since);
         start = pool.length ? pool[0].id : null;
     }
     readRest();
+    if(document.documentElement.dataset.swCache !== '1') liveSnapshot(LIVE);   // the server's state, kept for an offline reopen
+    if('serviceWorker' in navigator && window.isSecureContext)
+        navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {});
+    if(document.documentElement.dataset.swCache === '1') setTimeout(() => toast('Offline · opened from this phone. Sets you log sync when you are back online.'), 600);
+    obMerge();                       // sets logged offline before a reload
+    if(VIEW !== 'card' && OB.some(i => i.kind === 'plan' && i.day === curDayIso())) VIEW = 'card';   // a plan saved offline
+    setTimeout(obFlush, 400);
+    setTimeout(() => { if(window.cyPrefetchTracks) cyPrefetchTracks(); }, 1500);   // warm the phone's copy of today's T1 tracks
     makeStageBar();
     STAGE_SILENT = true; renderStage(); STAGE_SILENT = false;   // first paint is a silent baseline (§4.3)
-    if(start) openExercise(start); else renderAll();
+    if(VIEW==='card' && start) openExercise(start); else renderAll();
 })();
 </script>
 {% endblock %}

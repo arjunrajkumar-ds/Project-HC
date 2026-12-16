@@ -120,13 +120,39 @@ def main():
     future = conn.execute("SELECT DATE(?, '+1 day')", (today,)).fetchone()[0]
     conn.close()
 
-    # Today: one set. Yesterday (back-dated, noon-stamped like the real path): two.
+    # Today: one set. Yesterday (back-dated, 2 PM-stamped like the real path): two.
     s_today = gym_bank.get_or_create_today_gym_session()
     t1 = gym_bank.log_gym_set(1, 100, 5, session_id=s_today)
     s_y = gym_bank.get_or_create_today_gym_session(yday)
-    y1 = gym_bank.log_gym_set(1, 90, 5, session_id=s_y, recorded_at=yday + " 12:00:00")
-    y2 = gym_bank.log_gym_set(1, 90, 5, session_id=s_y, recorded_at=yday + " 12:00:00")
+    y1 = gym_bank.log_gym_set(1, 90, 5, session_id=s_y, recorded_at=gym_bank.backdate_stamp(yday, 0))
+    y2 = gym_bank.log_gym_set(1, 90, 5, session_id=s_y, recorded_at=gym_bank.backdate_stamp(yday, 1))
     check("fixture: two distinct sessions", s_today != s_y)
+
+    # D56 (supersedes D33). The stamp has to do two jobs: stay inside the
+    # target training day once ROLLOVER_HOUR is subtracted, and keep the sets
+    # strictly ordered. Order is part of the logic (D17) — classify() reads the
+    # ordered list — so it must not rest on the `id` tie-break.
+    print("\n[stamp] 2 PM + n seconds (D56)")
+    check("the session row is stamped at 2 PM",
+          gym_bank.backdate_stamp(yday) == yday + " 14:00:00")
+    check("each set is one second later",
+          [gym_bank.backdate_stamp(yday, n) for n in (0, 1, 2)]
+          == [yday + " 14:00:00", yday + " 14:00:01", yday + " 14:00:02"])
+    check("a long session keeps rolling into minutes",
+          gym_bank.backdate_stamp(yday, 61) == yday + " 14:01:01")
+    conn = sqlite3.connect(_DB)
+    check("a 2 PM stamp still files on its own training day",
+          conn.execute("SELECT " + gym_bank._training_day('?'),
+                       (gym_bank.backdate_stamp(yday),) * gym_bank._training_day('?').count('?')
+                       ).fetchone()[0] == yday)
+    check("the stamps sort in insertion order",
+          [r[0] for r in conn.execute(
+              "SELECT id FROM gym_progression WHERE session_id = ? ORDER BY recorded_at", (s_y,))]
+          == [y1, y2])
+    check("no back-dated row is left at noon",
+          conn.execute("SELECT COUNT(*) FROM gym_progression WHERE recorded_at LIKE '% 12:00:00'"
+                       ).fetchone()[0] == 0)
+    conn.close()
 
     print("\n[delete] a past day's set, with its date")
     st, r = _call(api_gym_set_delete, {'set_id': y1, 'date': yday})

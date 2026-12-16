@@ -87,6 +87,30 @@
 .wb-stat-val { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--text-strong); margin-top: 6px; line-height: 1; letter-spacing: -0.01em; }
 .wb-stat-val .unit { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--dim); }
 .wb-stat-sub { font-family: var(--font-mono); font-size: 9px; color: var(--dimmer); margin-top: 4px; }
+
+/* ── 40-hour cycle board ── */
+.wbc-counts{display:flex;gap:14px;font-family:var(--font-mono);font-size:10px;color:var(--muted);margin:-6px 0 12px}
+.wbc-counts b{font-family:var(--font-display);font-size:16px;color:var(--text-strong);font-weight:700;margin-right:4px}
+.wbc-counts .rec b{color:var(--green)}
+.wbc-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.wbc-d{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 4px;border-radius:var(--radius-sm)}
+.wbc-d.today{background:rgba(212,165,116,.07);box-shadow:inset 0 0 0 1px rgba(212,165,116,.35)}
+.wbc-g{height:22px;display:flex;align-items:center;justify-content:center}
+.wbc-l{font-family:var(--font-mono);font-size:7px;letter-spacing:.06em;color:var(--dim);height:9px}
+.wbc-l.rec{color:var(--green)}
+.wbc-o{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.wbc-o .msym{font-size:13px;color:#fff}
+.wbc-o.cardio{background:var(--waiting)} .wbc-o.swim{background:var(--blue)} .wbc-o.pilates{background:var(--purple)} .wbc-o.muay_thai{background:var(--red,#d1495b)}
+.wbc-cov{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.wbc-cov-h{display:flex;align-items:baseline;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--dim);margin-bottom:8px}
+.wbc-cov-h b{margin-left:auto;color:var(--red);font-weight:600;letter-spacing:.04em} .wbc-cov-h b.good{color:var(--green)}
+.wbc-row{display:flex;align-items:center;gap:8px;height:16px}
+.wbc-rl{width:62px;flex:none;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.08em;color:var(--c)}
+.wbc-track{flex:1;position:relative;height:12px;background:repeating-linear-gradient(90deg,rgba(201,112,100,.45) 0 3px,transparent 3px 7px) center/100% 1.2px no-repeat}
+.wbc-band{position:absolute;top:4px;height:4px;border-radius:2px;background:var(--c);box-shadow:0 0 6px color-mix(in srgb,var(--c) 45%,transparent)}
+.wbc-dot{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--c);border:2px solid var(--panel-alt)}
+.wbc-now{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--accent);opacity:.6}
+.wbc-axis{display:grid;grid-template-columns:repeat(7,1fr);margin-left:70px;font-family:var(--font-mono);font-size:7px;color:var(--dimmer);text-align:center;margin-top:4px}
 </style>
 
 {%- set icons = {'gym':'exercise','muay_thai':'sports_mma','swim':'pool','pilates':'self_improvement','cardio':'directions_run'} -%}
@@ -99,10 +123,49 @@
             <span class="wb-head-label">This week</span>
             {% if streak.days and streak.days > 0 %}
             <span class="wb-streak"><span class="msym fill">local_fire_department</span>{{ streak.days }}-day streak</span>
-            {% else %}
+            {% elif not week_cycle %}
             <span class="wb-streak" style="color:var(--green);">{{ workouts.done }} / {{ workouts.target }} done</span>
             {% endif %}
         </div>
+        {% if week_cycle %}
+        {# 40-hour cycle board (logic/shared/ui-components.md § Week board): a mini
+           pillar pair per T1 day, active recovery as its own glyph + counter, and the
+           40 h coverage bands per cycle group. Other activities keep their tile. #}
+        <div class="wbc-counts"><span><b>{{ week_cycle.sessions }}</b>/ {{ workouts.target }} sessions</span><span class="rec"><b>{{ week_cycle.recovery }}</b>recovery</span></div>
+        <div class="wbc-days">
+            {% for d in week_days %}
+            {%- set acts = d.activities or [] -%}
+            {%- set cyc = d.cycle -%}
+            {%- set other = ('muay_thai' if 'muay_thai' in acts else ('swim' if 'swim' in acts else ('pilates' if 'pilates' in acts else ('cardio' if 'cardio' in acts else None)))) -%}
+            <div class="wbc-d{% if d.is_today %} today{% endif %}">
+                <span class="wb-day-name{% if d.is_today %} today{% endif %}">{{ d.day_short[:1] }}</span>
+                <span class="wb-day-num{% if not d.is_today and not cyc and not other %} muted{% endif %}">{{ d.day_num }}</span>
+                {% if cyc and cyc.kind == 'training' %}
+                    <span class="wbc-g">{{ cyc.svg | safe }}</span><span class="wbc-l">{{ cyc.label }}</span>
+                {% elif cyc and cyc.kind == 'recovery' %}
+                    <span class="wbc-g"><svg width="44" height="22" viewBox="0 0 44 22" aria-hidden="true"><circle cx="22" cy="11" r="8" fill="rgba(127,176,105,.12)" stroke="#7fb069" stroke-width="2" stroke-dasharray="3 2.5"/></svg></span><span class="wbc-l rec">REC</span>
+                {% elif other %}
+                    <span class="wbc-g"><span class="wbc-o {{ other }}"><span class="msym fill">{{ icons[other] }}</span></span></span><span class="wbc-l"></span>
+                {% else %}
+                    <span class="wbc-g"><svg width="44" height="22" viewBox="0 0 44 22" aria-hidden="true"><circle cx="22" cy="11" r="2" fill="#2a313a"/></svg></span><span class="wbc-l"></span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="wbc-cov">
+            <div class="wbc-cov-h">40 H COVERAGE{% if week_cycle.pct is not none %}<b class="{% if week_cycle.pct >= 70 %}good{% endif %}">{{ week_cycle.pct }}%</b>{% endif %}</div>
+            {% for r in week_cycle.coverage %}
+            <div class="wbc-row" style="--c:{{ {'chest':'#e07a7a','back':'#6b93c9','legs':'#7fb069','shoulders':'#d4a574'}[r.group] }}">
+                <span class="wbc-rl">{{ r.label }}</span>
+                <span class="wbc-track"><i class="wbc-now" style="left:{{ week_cycle.now_pct }}%"></i>
+                    {% for bnd in r.bands %}<i class="wbc-band" style="left:{{ bnd.left }}%;width:{{ bnd.width }}%"></i>{% endfor %}
+                    {% for x in r.dots %}<i class="wbc-dot" style="left:{{ x }}%"></i>{% endfor %}
+                </span>
+            </div>
+            {% endfor %}
+            <div class="wbc-axis">{% for d in week_days %}<span>{{ d.day_short[:1] }}</span>{% endfor %}</div>
+        </div>
+        {% else %}
         <div class="wb-grid">
             {% for d in week_days %}
             {%- set acts = d.activities or [] -%}
@@ -128,6 +191,7 @@
             <span class="wb-legend-item"><span class="wb-legend-dot pilates"></span>Pilates</span>
             <span class="wb-legend-item"><span class="wb-legend-dot muay_thai"></span>Muay Thai</span>
         </div>
+        {% endif %}
         {% endif %}
     </div>
 

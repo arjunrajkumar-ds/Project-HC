@@ -6,7 +6,7 @@ or session_cardio (cardio entries).
 
 Format:
     DD/M/YY
-    Exercise Name - SetsxReps @ Weight
+    Exercise Name - SetsxReps [@ Weight]
     Cardio Name - DURmin @ Speed
     
     DD/M/YY
@@ -24,7 +24,10 @@ Examples:
 
 Rules:
 - Dates are DD/M/YY (2-digit year assumed 2000s)
-- Gym lifts: SetsxReps @ WeightKg → matched to gym_exercises by name
+- Gym lifts: SetsxReps @ WeightKg → matched to gym_exercises by name.
+  `3x5`, `3 x 5` and `3×5` are all accepted, `@ weight` is optional (no weight
+  = bodyweight), and a trailing `kg` is ignored. Timed work (`3x45s`) is NOT
+  handled here — use the composer at /train/past, which writes one row per set
 - Cardio: NUMmin @ Speed (or NUMmin alone) → matched to exercises table (tier 4)
 - Blank lines separate days
 - Exercise names are matched case-insensitively
@@ -34,6 +37,15 @@ Usage:
     python import_history.py history.txt
     
 Or call parse_history(text) / import_history(text) from code.
+
+NOTE ON ROW SHAPE: this importer writes the LEGACY shape — session_id NULL, a
+bare 'YYYY-MM-DD' recorded_at with no time, and `sets = 3` collapsed into ONE
+row. gym_bank carries permanent special cases for it (COALESCE(sets, 1) in the
+accumulation query, the length(recorded_at) <= 10 arm in _training_day(), the
+session_id IS NULL arm in recency). The past-session composer (/train/past,
+D57) writes the modern shape instead: one row per set, in a real session, with
+a full timestamp. Prefer the composer; this stays for bulk backfill from a
+notebook.
 """
 import sqlite3
 import re
@@ -47,8 +59,17 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # Patterns
 DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{2})$')
-LIFT_RE = re.compile(r'^(.+?)\s*-\s*(\d+)x(\d+)\s*@\s*([\d.]+)$')
-CARDIO_RE = re.compile(r'^(.+?)\s*-\s*(\d+)\s*min(?:\s*@\s*([\d.]+))?$')
+# Widened to match the composer's grammar (static/js/train_past.js). The old
+# pattern demanded `3x5` with no spaces and a mandatory `@ weight`, so both
+# `3 x 5` — the way it is written down — and a bodyweight line like
+# `Pull Up - 3x8` failed SILENTLY, landing in the unparseable bucket. An en
+# dash is accepted because phone keyboards produce one, and a `kg` suffix
+# because people write it.
+LIFT_RE = re.compile(
+    r'^(.+?)\s*[-\u2013\u2014]\s*(\d+)\s*[x\u00d7]\s*(\d+)'
+    r'(?:\s*@\s*([\d.]+)\s*(?:kg)?)?$', re.IGNORECASE)
+CARDIO_RE = re.compile(
+    r'^(.+?)\s*[-\u2013\u2014]\s*(\d+)\s*min(?:\s*@\s*([\d.]+))?$', re.IGNORECASE)
 
 
 def parse_date(s):
@@ -94,7 +115,8 @@ def parse_history(text):
                 'name': m.group(1).strip(),
                 'sets': int(m.group(2)),
                 'reps': int(m.group(3)),
-                'weight_kg': float(m.group(4)),
+                # No `@ weight` means bodyweight, not a parse failure.
+                'weight_kg': float(m.group(4)) if m.group(4) else 0.0,
             })
             continue
 

@@ -75,6 +75,10 @@ def _mkdb():
         -- yet; it is in the fixture so the stage-bar / finish-recap work
         -- (docs/HANDOFF-stage-bar-recap-route.md §4, "today counts once
         -- finished") can query it without this suite crashing on a missing table.
+        CREATE TABLE gym_functions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            muscle_group TEXT NOT NULL, key TEXT NOT NULL, label TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0, UNIQUE(muscle_group, key));
         CREATE TABLE gym_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             performed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -115,13 +119,14 @@ def main():
                          "VALUES (?, ?, ?, ?, ?)", (ex, w, sets_col, reps, _utc(when)))
         conn.commit()
 
-    print("\n[ladder] rungs come from TIER_BOUNDS, sets outer / reps inner")
+    print("\n[ladder] rungs are a tier's slice of accumulation.GRID, volume order (D19, D64)")
     t1 = _gym_tier_ladder(1)
-    check("tier 1 is 3-5 sets x 3-5 reps = 9 rungs", len(t1) == 9)
-    check("first rung is 3x3, last is 5x5", t1[0] == (3, 3) and t1[-1] == (5, 5))
-    check("sets is the OUTER loop (3x3, 3x4, 3x5, 4x3 ...)",
-          t1[:4] == [(3, 3), (3, 4), (3, 5), (4, 3)])
-    check("tier 2 is 3-4 x 6-8 = 6 rungs", len(_gym_tier_ladder(2)) == 6)
+    check("tier 1 is sets 3-5 x reps 3-8 = 13 rungs", len(t1) == 13)
+    check("first rung is 3x4, last is 4x8", t1[0] == (3, 4) and t1[-1] == (4, 8))
+    check("volume order, ties to fewer sets (3x4, 3x5, 5x3, 4x4 ...)",
+          t1[:4] == [(3, 4), (3, 5), (5, 3), (4, 4)])
+    check("tier 2 is sets 2-4 x reps 6-12 = 12 rungs", len(_gym_tier_ladder(2)) == 12)
+    check("tier 3 is sets 2-4 x reps 8-12 = 8 rungs", len(_gym_tier_ladder(3)) == 8)
     check("tier 4 (Fa Jin) has no ladder", _gym_tier_ladder(4) == [])
     check("tier 5 (cardio) has no ladder", _gym_tier_ladder(5) == [])
 
@@ -135,9 +140,8 @@ def main():
     k = lambda lbl, w: '%d,%d' % (cols.index(lbl), wi[w])
     check("3x5 @ 60 passed once", d['passes'].get(k('3×5', '60.0 kg')) == 1)
     check("3x4 also passed (5 reps clears a 4-rep demand)", d['passes'].get(k('3×4', '60.0 kg')) == 1)
-    check("3x3 also passed", d['passes'].get(k('3×3', '60.0 kg')) == 1)
-    check("4x3 NOT passed — only three sets were done", k('4×3', '60.0 kg') not in d['passes'])
-    check("5x5 NOT passed", k('5×5', '60.0 kg') not in d['passes'])
+    check("4x4 NOT passed — only three sets were done", k('4×4', '60.0 kg') not in d['passes'])
+    check("3x6 NOT passed — 5 reps", k('3×6', '60.0 kg') not in d['passes'])
 
     print("\n[pass] 5, 5, 4 is not a pass of 3x5 — the whole point of the ladder")
     check("tier 2 ladder starts at 3x6", _gym_tier_ladder(2)[0] == (3, 6))
@@ -191,7 +195,8 @@ def main():
     print("\n[shape] the seed matches the template's contract")
     v = _build_scheme_viz()
     d = v['data']['1']
-    check("threshold defaults to 5", d['T'] == 5)
+    check("threshold defaults to the tier's mastery (T1 = 3, D40)", d['T'] == 3)
+    check("T2 threshold stays 5", v['data']['2']['T'] == 5)
     check("exercises list is ordered by total passes desc",
           v['exercises'] == sorted(v['exercises'],
                                    key=lambda e: -sum(v['data'][e]['passes'].values())))
@@ -261,10 +266,10 @@ def main():
     check("day_reps are today's reps at that weight", sq72['day_reps'] == [5, 5, 5])
     c72 = {c['label']: c for c in sq72['cols']}
     check("3×5@72.5 rose 0 → 1", c72['3×5']['before'] == 0 and c72['3×5']['after'] == 1)
-    check("4×3@72.5 stayed 0 → 0 (3 sets never clears a 4-set rung)",
-          c72['4×3']['before'] == 0 and c72['4×3']['after'] == 0)
-    check("gained counts every rung the day cleared (3×3/3×4/3×5)", sq72['gained'] == 3)
-    check("nothing mastered at the default T=5", sq72['mastered'] == [])
+    check("4×4@72.5 stayed 0 → 0 (3 sets never clears a 4-set rung)",
+          c72['4×4']['before'] == 0 and c72['4×4']['after'] == 0)
+    check("gained counts every rung the day cleared (3×4/3×5)", sq72['gained'] == 2)
+    check("nothing mastered at the default T1 T=3", sq72['mastered'] == [])
     sq60 = dl[1]
     c60 = {c['label']: c for c in sq60['cols']}
     check("Squat 60 already had a pass → 1 → 2", c60['3×5']['before'] == 1 and c60['3×5']['after'] == 2)
@@ -273,9 +278,9 @@ def main():
     dlT = _scheme_delta(live, threshold=1)
     m72 = [it for it in dlT if it['exercise_id'] == 1 and it['weight_kg'] == 72.5][0]
     check("at T=1 a 0→1 rung MASTERS (before < T <= after)",
-          set(m72['mastered']) >= {'3×3', '3×4', '3×5'})
+          set(m72['mastered']) >= {'3×4', '3×5'})
     o60 = [it for it in dlT if it['exercise_id'] == 1 and it['weight_kg'] == 60.0][0]
-    check("gained still counts passes PAST T as overflow (60: 1→2 at T=1)", o60['gained'] == 3)
+    check("gained still counts passes PAST T as overflow (60: 1→2 at T=1)", o60['gained'] == 2)
 
     print("\n[delta] a past day diffs against every OTHER counted day; today never leaks")
     yiso = (today - timedelta(days=1)).isoformat()

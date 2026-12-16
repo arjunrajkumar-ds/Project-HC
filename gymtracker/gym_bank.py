@@ -47,6 +47,23 @@ DB_PATH = os.environ.get('GYMTRACKER_DB') or os.path.join(
 
 ROLLOVER_HOUR = 4  # sessions from a prior day are stamped after ~4:00 AM local
 
+# D56 (supersedes D33). A back-dated set is stamped at 2 PM of its target day,
+# plus one second per set already in that session, so:
+#   * it cannot be misfiled — 14:00 - ROLLOVER_HOUR is still the same day, the
+#     property noon was originally chosen for;
+#   * the cycle clock reads from a plausible session time rather than from
+#     midday, which no session actually starts at;
+#   * chronological order holds by construction. D17 makes order part of the
+#     logic (classify() reads the ordered list), and until now back-dated sets
+#     shared one timestamp and fell back to the `id` tie-break — correct by
+#     insertion luck rather than by design. This closes open item O4.
+BACKDATE_HOUR = 14
+
+
+def backdate_stamp(day, n=0):
+    """'YYYY-MM-DD HH:MM:SS' for the n-th back-dated set of `day` (D56)."""
+    return '%s %02d:%02d:%02d' % (day, BACKDATE_HOUR + n // 3600, (n // 60) % 60, n % 60)
+
 
 def _training_day(col):
     """SQL expression: the training day a stored timestamp column belongs to."""
@@ -509,7 +526,7 @@ def gym_add_function(muscle_group, key, label, sort_order=None):
 
 def log_gym_set(exercise_id, weight_kg, reps, sets=1, successful=True,
                 session_id=None, duration_s=None, distance_m=None, setting=None,
-                recorded_at=None):
+                recorded_at=None, client_id=None):
     """Record one completed set. No auto-suggestion.
     duration_s (seconds) is optional and only meaningful for timed work.
     distance_m (metres) + setting (free-text machine level/resistance) are
@@ -520,10 +537,22 @@ def log_gym_set(exercise_id, weight_kg, reps, sets=1, successful=True,
     recorded_at-grouped view (undo_last_today, get_previous_session_sets, the
     week board, scheme accumulation) buckets by _training_day('recorded_at'),
     so a set left on the UTC-now default would land on today even though its
-    session is back-dated. Stamp it at noon of the target day so the
-    -ROLLOVER_HOUR shift cannot misfile it. None keeps the live-path default."""
+    session is back-dated. Use backdate_stamp(day, n) — 2 PM plus one second
+    per set already in the session (D56) — so the -ROLLOVER_HOUR shift cannot
+    misfile it AND the sets stay strictly ordered. None keeps the live-path
+    default."""
     conn = _gym_db()
-    if recorded_at:
+    if client_id:
+        # Offline outbox (client_id = idempotency key). The column + unique index
+        # come from programs.ensure_schema(), which the API calls first.
+        cur = conn.execute(
+            "INSERT INTO gym_progression (exercise_id, weight_kg, sets, reps, successful, "
+            "session_id, duration_s, distance_m, setting, recorded_at, client_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)",
+            (exercise_id, weight_kg, sets, reps, 1 if successful else 0, session_id,
+             duration_s, distance_m, setting, recorded_at, client_id)
+        )
+    elif recorded_at:
         cur = conn.execute(
             "INSERT INTO gym_progression (exercise_id, weight_kg, sets, reps, successful, "
             "session_id, duration_s, distance_m, setting, recorded_at) "
@@ -541,7 +570,14 @@ def log_gym_set(exercise_id, weight_kg, reps, sets=1, successful=True,
     conn.commit()
     new_id = cur.lastrowid
     conn.close()
+    _restamp(session_id)
     return new_id
+
+
+def _restamp(session_id):
+    """Keep a stamped session's phases in step with its sets (programs § stamping)."""
+    from .programs import restamp_if_stamped
+    restamp_if_stamped(session_id)
 
 
 def get_gym_history(exercise_id, limit=10):
@@ -598,9 +634,11 @@ def undo_last_today(exercise_id, session_id=None, day=None):
     if not row:
         conn.close()
         return False
+    sid = conn.execute("SELECT session_id FROM gym_progression WHERE id = ?", (row['id'],)).fetchone()['session_id']
     conn.execute("DELETE FROM gym_progression WHERE id = ?", (row['id'],))
     conn.commit()
     conn.close()
+    _restamp(sid)
     return True
 
 
@@ -629,6 +667,8 @@ def get_weight_rep_day_groups(max_tier=3, before_today=True):
     where = [
         "e.tracking_type = 'weight_reps'",
         "e.tier BETWEEN 1 AND ?",
+        # Warm-up sets never bank passes (logic/shared/set-accumulation.md § 3).
+        "(p.phase IS NULL OR p.phase != 'warm')",
         "e.is_enabled = 1",
         "e.archived_at IS NULL",
         "p.weight_kg > 0",
@@ -637,6 +677,8 @@ def get_weight_rep_day_groups(max_tier=3, before_today=True):
     if before_today:
         where.append("{day} < {today}".format(day=day_expr, today=TODAY_SQL))
 
+    from . import programs   # ensures the phase column exists (and stamps past sessions)
+    programs.ensure_stamped()
     conn = _gym_db()
     rows = conn.execute(
         "SELECT p.exercise_id AS exercise_id, e.name AS name, e.tier AS tier, "
@@ -671,10 +713,13 @@ def delete_gym_set(set_id, session_id=None):
     if session_id is not None:
         scope = " AND session_id = ?"
         params.append(session_id)
+    own = conn.execute("SELECT session_id FROM gym_progression WHERE id = ?", (set_id,)).fetchone()
     cur = conn.execute("DELETE FROM gym_progression WHERE id = ?" + scope, params)
     conn.commit()
     removed = cur.rowcount > 0
     conn.close()
+    if removed and own:
+        _restamp(own['session_id'])
     return removed
 
 
@@ -729,10 +774,10 @@ def get_or_create_today_gym_session(day=None):
     if row:
         session_id = row['id']
     elif day:
-        # Noon-stamp the back-dated session (see docstring).
+        # Stamp the back-dated session at BACKDATE_HOUR (D56; see docstring).
         cur = conn.execute(
             "INSERT INTO gym_sessions (performed_at, finished) VALUES (?, 0)",
-            (day + " 12:00:00",))
+            (backdate_stamp(day),))
         conn.commit()
         session_id = cur.lastrowid
     else:
@@ -1212,8 +1257,10 @@ def get_live_session_state(day=None):
     ).fetchone()
     if not srow:
         conn.close()
-        return {'session_id': None, 'has_sets': False, 'sets': [],
+        live = {'session_id': None, 'has_sets': False, 'sets': [],
                 'muscles': [], 'current_exercise_id': None, 'finished': False}
+        from . import programs   # local: programs imports gym_bank
+        return programs.attach(live, day)
     session_id = srow['id']
     prog = conn.execute(
         "SELECT id, exercise_id, weight_kg, sets, reps, duration_s, "
@@ -1273,7 +1320,7 @@ def get_live_session_state(day=None):
         })
 
     current_exercise_id = sets[-1]['exercise_id'] if sets else None
-    return {
+    live = {
         'session_id': session_id,
         'has_sets': bool(sets),
         'sets': sets,
@@ -1281,6 +1328,10 @@ def get_live_session_state(day=None):
         'current_exercise_id': current_exercise_id,
         'finished': bool(srow['finished']),  # Feature 01/02 explicit done-state
     }
+    # Program output (logic/programs/cycle): per-set `phase`, Twin Pillars
+    # state, finish gate, standing goals, the cycle clock and the recommendation.
+    from . import programs   # local: programs imports gym_bank
+    return programs.attach(live, day)
 
 
 def is_today_session_finished():

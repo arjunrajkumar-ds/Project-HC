@@ -1,0 +1,67 @@
+{# ── This week — Home v2. Profile-1 only (capability 'gym_panels').
+   Expects home_week = {grid: 7×{date, day_short, day_num, is_today, train?, cal, prot, acts}, range},
+   last_session (shared multi-type), prev_date links via ?date=. #}
+<style>
+.tw-nav { display: flex; align-items: center; gap: 8px; }
+.tw-rng { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.tw-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.tw-legend span { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 9.5px;
+                  letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.tw-legend .tw-st { width: 12px; height: 12px; }
+.tw-grid { display: grid; grid-template-columns: 30px repeat(7, minmax(0,1fr)); gap: 6px; }
+.tw-day { border-radius: 10px; padding: 8px 0 6px; text-align: center; border: 1px solid transparent; text-decoration: none; }
+.tw-day b { display: block; font-size: 12px; font-weight: 500; color: var(--text-strong); }
+.tw-day small { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+.tw-day.today { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tw-day.today b { color: var(--accent); }
+.tw-rl { display: grid; place-items: center; color: var(--dim); } .tw-rl .msym { font-size: 16px; }
+.tw-cell { display: grid; place-items: center; height: 34px; border-radius: 8px; }
+.tw-cell.today { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+.tw-st { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+.tw-st .msym { font-size: 13px; font-variation-settings: 'FILL' 0, 'wght' 700, 'GRAD' 0, 'opsz' 20; }
+.tw-st.hit { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); box-shadow: inset 0 0 0 1.5px var(--green); }
+.tw-st.par { background: color-mix(in srgb, var(--waiting) 20%, transparent); color: var(--waiting); box-shadow: inset 0 0 0 1.5px var(--waiting); }
+.tw-st.mis { background: color-mix(in srgb, var(--red) 20%, transparent); color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+.tw-st.rest { background: var(--panel-soft); color: var(--dim); }
+.tw-st.up { box-shadow: inset 0 0 0 1.5px var(--dimmer); }
+.tw-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center;
+           font-size: 12px; color: var(--muted); min-width: 0; }
+.tw-foot .pill { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+                 color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); padding: 3px 7px; border-radius: var(--radius-sm); flex: none; }
+.tw-foot b { color: var(--text-strong); font-weight: 500; }
+.tw-foot .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-foot a { margin-left: auto; color: var(--accent); font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; flex: none; }
+@media (max-width: 720px) { .tw-grid { grid-template-columns: 22px repeat(7, minmax(0,1fr)); gap: 4px 2px; } .tw-st { width: 17px; height: 17px; } }
+</style>
+{%- set ICON = {'hit': 'check', 'par': 'priority_high', 'mis': 'close', 'rest': 'remove', 'up': ''} -%}
+{%- set g = home_week.grid -%}
+{%- set mon = g[0].date | string -%}
+<section class="hv-card hv-c8">
+  <div class="hv-h">
+    <div class="tw-nav"><h2>This week</h2><span class="tw-rng">{{ home_week.range }}</span></div>
+    {% if not is_today %}<a class="hv-link" href="/">Today</a>{% endif %}
+  </div>
+  <div class="tw-legend">
+    <span><i class="tw-st hit"></i>Hit</span><span><i class="tw-st par"></i>Partial / over</span>
+    <span><i class="tw-st mis"></i>Missed</span><span><i class="tw-st rest"></i>Rest</span><span><i class="tw-st up"></i>Upcoming</span>
+  </div>
+  <div class="tw-grid">
+    <span></span>
+    {% for d in g %}<a class="tw-day{% if d.is_today %} today{% endif %}" href="/?date={{ d.date }}"><b>{{ d.day_short }}</b><small>{{ d.day_num }}</small></a>{% endfor %}
+    {% for row in [('train', 'fitness_center', 'Training'), ('cal', 'local_fire_department', 'Calories'), ('prot', 'egg_alt', 'Protein')] %}
+      {% if row[0] != 'train' or 'train' in g[0] %}
+      <span class="tw-rl" title="{{ row[2] }}"><span class="msym">{{ row[1] }}</span></span>
+      {% for d in g %}{% set s = d[row[0]] %}
+        <div class="tw-cell{% if d.is_today %} today{% endif %}" title="{{ row[2] }} · {{ d.day_short }}"><span class="tw-st {{ s }}">{% if ICON[s] %}<span class="msym">{{ ICON[s] }}</span>{% endif %}</span></div>
+      {% endfor %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if last_session %}
+  <div class="tw-foot">
+    <span class="pill">{{ (last_session.type or 'gym') | replace('_', ' ') }}</span>
+    <span class="txt">Last session: <b>{{ last_session.date }}{% if last_session.total_sets %} · {{ last_session.total_sets }} sets{% endif %}</b></span>
+    {% if last_session.detail_href %}<a href="{{ last_session.detail_href }}">Open →</a>{% endif %}
+  </div>
+  {% endif %}
+</section>

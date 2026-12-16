@@ -1,5 +1,6 @@
 {# ──────────────────────────────────────────────────────────────────────────
-   Day-fill panel — calorie ring + protein bar + meal-coverage dots.
+   Day-fill panel — calorie ring + protein bar + full-width segmented calorie bar
+   with a meal legend (coverage). Top half of the unified food ledger on home.
    The home-page parallel to /train's stage bar: a quiet "the day is filling"
    readout above the meal columns. The hero action is logging; this is LIGHT
    completion only (no streaks, no score). See:
@@ -21,19 +22,19 @@
    only — the sole hardcoded family is the meal palette, defined ONCE in home.html's
    :root (consumed here and by .fl-col), never duplicated here (G1). */
 .df { background: var(--panel); border: 1px solid var(--border);
-      border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 10px; }
-.df-top { display: flex; align-items: center; gap: 14px; }
-.df-ring { flex: none; width: 92px; height: 92px; position: relative; }
-.df-ring svg { width: 92px; height: 92px; transform: rotate(-90deg); display: block; }
-.df-ring .df-track { fill: none; stroke: var(--panel-soft); stroke-width: 8; }
+      border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 10px; }
+.df-top { display: flex; align-items: center; gap: 16px; }
+.df-ring { flex: none; width: 96px; height: 96px; position: relative; }
+.df-ring svg { width: 96px; height: 96px; transform: rotate(-90deg); display: block; }
+.df-ring .df-track { fill: none; stroke: var(--panel-soft); stroke-width: 9; }
 /* arc = calorie progress; the transition IS the ring's slide (removed, not the value,
    under reduced-motion so it snaps to the correct final offset — G8). */
-.df-ring .df-arc { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round;
+.df-ring .df-arc { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round;
     transition: stroke-dashoffset .6s cubic-bezier(.3,.7,.2,1), stroke .3s; }
 .df-ring.over .df-arc { stroke: var(--red); }       /* G3: over-goal is a colour, not a failure */
 .df-ctr { position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 1px; }
-.df-pct { font-family: var(--font-sans); font-size: 20px; font-weight: 700; letter-spacing: -.03em;
+    align-items: center; justify-content: center; gap: 2px; }
+.df-pct { font-family: var(--font-sans); font-size: 21px; font-weight: 700; letter-spacing: -.03em;
     color: var(--text-strong); font-variant-numeric: tabular-nums; line-height: 1; }
 .df-ring.hit .df-pct { color: var(--accent); }
 .df-ring.over .df-pct { color: var(--red); }
@@ -49,57 +50,101 @@
     transition: opacity .3s, transform .4s cubic-bezier(.3,1.7,.5,1); pointer-events: none; }
 .df-tag.in { opacity: 1; transform: none; }
 .df-meta { flex: 1; min-width: 0; }
-.df-k { font-family: var(--font-mono); font-size: 8px; letter-spacing: .17em; text-transform: uppercase;
+.df-k { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .17em; text-transform: uppercase;
     color: var(--muted); margin-bottom: 7px; }
-.df-cal-line { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-strong);
-    font-variant-numeric: tabular-nums; margin-bottom: 10px; }
-.df-cal-line .g { font-weight: 400; color: var(--dim); }
-.df-cal-line .ov { color: var(--red); }
-.df-mrow .df-ml { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 3px; }
+/* Big calorie number — the ONE calorie readout on the panel (the bar row no longer
+   repeats it). "N left" / "+N over" pill sits right-aligned on the same line. */
+.df-cal-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
+.df-cal-line .v { font-family: var(--font-sans); font-size: 24px; font-weight: 700; letter-spacing: -.03em;
+    color: var(--text-strong); font-variant-numeric: tabular-nums; line-height: 1; }
+.df-cal-line .g { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+.df-cal-line .df-left { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--muted);
+    background: var(--panel-soft); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+.df-cal-line .df-left.hit { color: var(--accent); background: var(--accent-soft); }
+.df-cal-line .df-left.ov { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.df-mrow .df-ml { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
 .df-mrow .lbl { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--green); }
 .df-mrow .val { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .df-mrow .val .g { font-size: 9px; font-weight: 400; color: var(--dim); }
 .df-mrow .val .ov { color: var(--red); }
-.df-track2 { height: 6px; background: var(--panel-soft); border-radius: 3px; overflow: hidden; position: relative; }
-.df-fill { height: 100%; border-radius: 3px; width: 0; background: var(--green);
+.df-track2 { height: 8px; background: var(--panel-soft); border-radius: 4px; overflow: hidden; position: relative; }
+.df-fill { height: 100%; border-radius: 4px; width: 0; background: var(--green);
     transition: width .55s cubic-bezier(.3,.7,.2,1), background .3s; }
 .df-fill.over { background: var(--red); }
-/* meal-coverage dots — colour comes from the SHARED meal palette (home.html :root), never a 2nd set (G1) */
-.df-meals { display: flex; gap: 6px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border); }
-.df-meal { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.df-dot { width: 100%; height: 4px; border-radius: 2px; background: var(--panel-soft);
-    transition: background .4s; transform-origin: center; }
-.df-meal.on[data-meal="breakfast"] .df-dot { background: var(--meal-breakfast); }
-.df-meal.on[data-meal="lunch"]     .df-dot { background: var(--meal-lunch); }
-.df-meal.on[data-meal="dinner"]    .df-dot { background: var(--meal-dinner); }
-.df-meal.on[data-meal="snack"]     .df-dot { background: var(--meal-snack); }
-.df-meal.just .df-dot { animation: df-dotpop .5s cubic-bezier(.3,1.6,.5,1); }
-@keyframes df-dotpop { 0% { transform: scaleY(.4); } 50% { transform: scaleY(1.9); } 100% { transform: scaleY(1); } }
-.df-ml2 { font-family: var(--font-mono); font-size: 7px; letter-spacing: .08em; text-transform: uppercase; color: var(--dimmer); }
-.df-meal.on .df-ml2 { color: var(--muted); }
 
-/* ── Segmented calorie bar ───────────────────────────────────────────────
-   Mirrors the protein bar's row (.df-mrow) but the track holds ONE segment per
-   logged food instead of a single fill. Segment widths are proportional to each
-   food's calories vs the calorie goal (same scale as the ring); colour comes from
-   the SHARED meal palette (home.html :root), never a 2nd set (G1). Rebuilt in
-   place by dayFillUpdate() — it lives in #day-fill, above #fl-grid, so it is never
-   innerHTML'd away by flRender (G4). */
-.df-cal-seg-label { color: var(--accent); }
-.df-seg-track { display: flex; height: 6px; background: var(--panel-soft);
-    border-radius: 3px; overflow: hidden; position: relative; }
-.df-seg { height: 100%; min-width: 2px; background: var(--meal-snack);
-    box-shadow: inset -1px 0 0 var(--panel); cursor: default;
-    transition: width .55s cubic-bezier(.3,.7,.2,1), filter .15s; }
-.df-seg:last-child { box-shadow: none; }
-.df-seg[data-meal="breakfast"] { background: var(--meal-breakfast); }
-.df-seg[data-meal="lunch"]     { background: var(--meal-lunch); }
-.df-seg[data-meal="dinner"]    { background: var(--meal-dinner); }
-.df-seg[data-meal="snack"]     { background: var(--meal-snack); }
-.df-seg:hover { filter: brightness(1.18); }
-/* remainder-to-goal filler so the track reads as a goal-scaled bar, not a
-   total-scaled one; inert, no hover card */
-.df-seg-rest { height: 100%; background: transparent; cursor: default; }
+/* ── Segmented calorie bar (full panel width) ────────────────────────────
+   One segment per logged food, grouped by meal. Sizes are flex-grow = kcal, so the
+   2px food gaps / 5px meal gaps (which show the panel through them — the "bold
+   separation") can never push the bar past 100%. Scale = goal (a hatched remainder
+   fills goal − total), or total when over goal / no goal; over goal also draws a
+   goal tick. Colour comes from the SHARED meal palette (home.html :root), never a
+   2nd set (G1). Rebuilt in place by dayFillUpdate() — it lives in #day-fill, above
+   #fl-grid, so it is never innerHTML'd away by flRender (G4). */
+.df-cal { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.df-cal .df-ml { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+.df-cal-seg-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.df-cal-hint { font-family: var(--font-mono); font-size: 9px; color: var(--dimmer); }
+.df-seg-wrap { position: relative; }
+.df-seg-track { display: flex; gap: 5px; height: 16px; position: relative; }
+.df-seg-group { display: flex; gap: 2px; min-width: 0; flex-basis: 0; transition: opacity .15s; }
+.df-seg-group[data-meal="breakfast"] { --seg-col: var(--meal-breakfast); }
+.df-seg-group[data-meal="lunch"]     { --seg-col: var(--meal-lunch); }
+.df-seg-group[data-meal="dinner"]    { --seg-col: var(--meal-dinner); }
+.df-seg-group[data-meal="snack"]     { --seg-col: var(--meal-snack); }
+.df-seg { flex-basis: 0; min-width: 5px; height: 100%; border-radius: 2px; position: relative;
+    background: var(--seg-col, var(--meal-snack)); cursor: pointer; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.18);
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s, opacity .15s, filter .15s; }
+.df-seg-group .df-seg:first-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+.df-seg-group .df-seg:last-child  { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+.df-seg-in { font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: rgba(10,11,13,.78);
+    white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.df-seg-in.hide { visibility: hidden; }
+/* linked hover: hovered food grows, the rest dim (the matching .fl-entry lights too) */
+.df-seg-track.dimming .df-seg { opacity: .38; }
+.df-seg-track.dimming .df-seg.hot { opacity: 1; transform: scaleY(1.28); filter: brightness(1.08); z-index: 2; }
+.df-seg-track.meal-focus .df-seg-group { opacity: .3; }
+.df-seg-track.meal-focus .df-seg-group.focus { opacity: 1; }
+/* remainder-to-goal: hatched "still to eat" so the bar reads goal-scaled; inert */
+.df-seg-rest { flex-basis: 0; height: 100%; border-radius: 5px; cursor: default;
+    background: repeating-linear-gradient(135deg, var(--panel-soft) 0 5px, transparent 5px 10px);
+    border: 1px dashed var(--border-bright); }
+.df-seg-goal { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; pointer-events: none;
+    background: var(--text-strong); border-radius: 1px; box-shadow: 0 0 0 2px var(--panel); }
+.df-seg-goal::after { content: "goal"; position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+    font-family: var(--font-mono); font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-strong); }
+.df-seg-empty { height: 16px; border-radius: 5px; border: 1px dashed var(--border-bright);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 9px; color: var(--dimmer); }
+/* meal legend — doubles as the meal-coverage indicator (filled = logged, hollow = not
+   yet), replacing the old BF/LU/DI/SN dot strip. Tap → opens that meal's add box. */
+.df-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; }
+.df-lg { appearance: none; background: none; border: 0; padding: 2px 0; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px;
+    color: var(--muted); -webkit-tap-highlight-color: transparent; }
+.df-lg i { width: 9px; height: 9px; border-radius: 3px; background: var(--lg-col); box-shadow: 0 0 0 1px var(--lg-col);
+    transition: background .4s; }
+.df-lg b { color: var(--text-strong); font-weight: 700; font-variant-numeric: tabular-nums; }
+.df-lg.empty { color: var(--dimmer); }
+.df-lg.empty i { background: transparent; }
+.df-lg.empty b { color: var(--dimmer); font-weight: 400; }
+.df-lg[data-meal="breakfast"] { --lg-col: var(--meal-breakfast); }
+.df-lg[data-meal="lunch"]     { --lg-col: var(--meal-lunch); }
+.df-lg[data-meal="dinner"]    { --lg-col: var(--meal-dinner); }
+.df-lg[data-meal="snack"]     { --lg-col: var(--meal-snack); }
+.df-lg.just i { animation: df-dotpop .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes df-dotpop { 0% { transform: scale(.5); } 50% { transform: scale(1.7); } 100% { transform: scale(1); } }
+@media (max-width: 600px) {
+    .df { padding: 13px; }
+    .df-top { gap: 13px; }
+    .df-ring, .df-ring svg { width: 84px; height: 84px; }
+    .df-cal-line .v { font-size: 21px; }
+    .df-seg-track { height: 14px; }
+    .df-cal-hint { display: none; }
+}
+@media (hover: none) { .df-cal-hint::before { content: "tap a block"; } .df-cal-hint span { display: none; } }
 
 /* hover card — reuses the food-card (.fc-*) visual language/tokens so it looks
    native, but is a lightweight floating tooltip positioned next to the segment.
@@ -189,8 +234,9 @@
    FINAL dashoffset (set directly in JS); only its transition is removed. The +kcal
    badge is never created in JS under reduced-motion; display:none is belt-and-braces. */
 @media (prefers-reduced-motion: reduce) {
-    .df-ring .df-arc, .df-fill, .df-dot, .df-tag, .df-seg { transition: none !important; }
-    .df-ring.flood::after, .df-meal.just .df-dot, .fl-entry.fl-entry-new { animation: none !important; }
+    .df-ring .df-arc, .df-fill, .df-tag, .df-seg, .df-seg-group, .df-lg i { transition: none !important; }
+    .df-ring.flood::after, .df-lg.just i, .fl-entry.fl-entry-new { animation: none !important; }
+    .df-seg-track.dimming .df-seg.hot { transform: none; }
     .bar-grow-overlay, .df-badge { display: none !important; }
 }
 </style>
@@ -232,22 +278,19 @@
           </div>
         </span>
       </div>
-      <div class="df-cal-line" id="df-cal-line">0<span class="g"> / 0 kcal</span></div>
+      <div class="df-cal-line" id="df-cal-line"><span class="v">0</span><span class="g">/ 0 kcal</span></div>
       <div class="df-mrow">
         <div class="df-ml"><span class="lbl">Protein</span><span class="val" id="df-pro-val">0<span class="g"> / 0g</span></span></div>
         <div class="df-track2" id="df-pro-track"><div class="df-fill" id="df-pro-fill"></div></div>
       </div>
-      <div class="df-mrow" style="margin-top:10px;">
-        <div class="df-ml"><span class="lbl df-cal-seg-label">Calories</span><span class="val" id="df-seg-val">0<span class="g"> / 0 kcal</span></span></div>
-        <div class="df-seg-track" id="df-seg-track"></div>
-      </div>
     </div>
   </div>
-  <div class="df-meals" id="df-meals">
-    <div class="df-meal" data-meal="breakfast"><span class="df-dot"></span><span class="df-ml2">BF</span></div>
-    <div class="df-meal" data-meal="lunch"><span class="df-dot"></span><span class="df-ml2">LU</span></div>
-    <div class="df-meal" data-meal="dinner"><span class="df-dot"></span><span class="df-ml2">DI</span></div>
-    <div class="df-meal" data-meal="snack"><span class="df-dot"></span><span class="df-ml2">SN</span></div>
+  {# Full-width calorie bar — one block per food, grouped by meal; legend below doubles
+     as the meal-coverage indicator (replaces the old BF/LU/DI/SN dot strip). #}
+  <div class="df-cal">
+    <div class="df-ml"><span class="df-cal-seg-label">Calories by food</span><span class="df-cal-hint"><span>hover or tap a block</span></span></div>
+    <div class="df-seg-wrap" id="df-seg-wrap"><div class="df-seg-track" id="df-seg-track"></div></div>
+    <div class="df-legend" id="df-legend"></div>
   </div>
 </div>
 
@@ -277,11 +320,14 @@
     return Math.round(v);
   }
   function unitLabel() { return currentUnit === 'kj' ? 'kJ' : 'kcal'; }
+  // Shared with home.html's flRender so the meal sections follow the same unit.
+  window.dfEnergy = { toUnit: toUnit, unitLabel: unitLabel };
   // Last totals/args, cached so the toggle can re-render WITHOUT new data (the panel
   // is otherwise only driven by flRender on a log/delete). Populated by dayFillUpdate.
   var lastArgs = null;
 
   // ── Segmented calorie bar ────────────────────────────────────────────────
+  var MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'];
   var MEAL_LBL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
   var MEAL_COL = { breakfast: 'var(--meal-breakfast)', lunch: 'var(--meal-lunch)',
                    dinner: 'var(--meal-dinner)', snack: 'var(--meal-snack)' };
@@ -326,60 +372,176 @@
     p.style.left = left + 'px'; p.style.top = top + 'px';
     p.style.visibility = '';
   }
-  function hideSegPop() { if (segPop) segPop.classList.remove('in'); }
+  function hideSegPop() { if (segPop) { segPop.classList.remove('in'); segPop._for = null; } }
 
-  function renderCalSegments(segments, calGoal) {
+  // ── Linked hover: segment ⇄ .fl-entry row ───────────────────────────────
+  // The rows live in #fl-grid (rebuilt by flRender) and carry data-id; segments carry
+  // data-id too. home.html delegates row hover to window.dfHotSeg, so either side
+  // lights the other. No-op for ids that aren't on screen.
+  function setHot(id, on) {
     var track = document.getElementById('df-seg-track');
-    var valEl = document.getElementById('df-seg-val');
-    if (!track) return;
+    if (track) {
+      track.classList.toggle('dimming', !!on);
+      track.querySelectorAll('.df-seg.hot').forEach(function (s) { s.classList.remove('hot'); });
+      if (on) { var s = track.querySelector('.df-seg[data-id="' + id + '"]'); if (s) s.classList.add('hot'); }
+    }
+    document.querySelectorAll('#fl-grid .fl-entry.hot').forEach(function (r) { r.classList.remove('hot'); });
+    if (on) { var r = document.querySelector('#fl-grid .fl-entry[data-id="' + id + '"]'); if (r) r.classList.add('hot'); }
+  }
+  window.dfHotSeg = setHot;
+
+  // In-bar kcal labels: shown only when the number fits inside its segment
+  // (measured after layout, so it also adapts to kJ's wider numbers and to resizes).
+  function fitSegLabels() {
+    document.querySelectorAll('#df-seg-track .df-seg-in').forEach(function (l) {
+      l.classList.remove('hide');
+      if (l.offsetWidth + 8 > l.parentNode.clientWidth) l.classList.add('hide');
+    });
+  }
+  window.addEventListener('resize', fitSegLabels);
+
+  // Meal legend (= coverage). prevCovered lets a freshly-covered meal pop once (G6).
+  var prevCovered = null;
+  function renderLegend(segments, coveredMeals, animate) {
+    var lg = document.getElementById('df-legend');
+    if (!lg) return;
+    var byMeal = {};
+    MEAL_ORDER.forEach(function (m) { byMeal[m] = 0; });
+    (segments || []).forEach(function (d) { if (byMeal[d.meal] != null) byMeal[d.meal] += (d.calories || 0); });
+    var covered = {};
+    (coveredMeals || []).forEach(function (m) { covered[m] = true; });
+    var reduced = rm();
+    lg.innerHTML = '';
+    MEAL_ORDER.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'df-lg' + (covered[m] ? '' : ' empty');
+      b.setAttribute('data-meal', m);
+      b.setAttribute('aria-label', 'Add to ' + MEAL_LBL[m]);
+      b.innerHTML = '<i></i>' + MEAL_LBL[m] + ' <b>' + (covered[m] ? toUnit(byMeal[m]) : '—') + '</b>';
+      if (covered[m] && prevCovered && !prevCovered[m] && animate && !reduced) {
+        b.classList.add('just');
+        setTimeout(function () { b.classList.remove('just'); }, 520);
+      }
+      // hover a chip → focus that meal's group in the bar
+      b.addEventListener('mouseenter', function () {
+        var t = document.getElementById('df-seg-track'); if (!t) return;
+        t.classList.add('meal-focus');
+        t.querySelectorAll('.df-seg-group').forEach(function (g) { g.classList.toggle('focus', g.getAttribute('data-meal') === m); });
+      });
+      b.addEventListener('mouseleave', function () {
+        var t = document.getElementById('df-seg-track'); if (t) t.classList.remove('meal-focus');
+      });
+      // tap a chip → open that meal's add box (flToggleAdd lives in home.html)
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var add = document.getElementById('fl-add-' + m);
+        if (add && !add.classList.contains('active') && typeof window.flToggleAdd === 'function') window.flToggleAdd(m);
+        var sec = document.querySelector('#fl-grid .fl-col[data-meal="' + m + '"]');
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+      });
+      lg.appendChild(b);
+    });
+    prevCovered = covered;
+  }
+
+  function renderCalSegments(segments, calGoal, coveredMeals, animate) {
+    var track = document.getElementById('df-seg-track');
+    var wrap = document.getElementById('df-seg-wrap');
+    if (!track || !wrap) return;
     segments = segments || [];
     var total = segments.reduce(function (s, d) { return s + (d.calories || 0); }, 0);
-    // Readout mirrors df-cal-line: used / goal, +over in red, or "· no goal".
-    if (valEl) {
-      var u = unitLabel();
-      if (!(calGoal > 0)) valEl.innerHTML = toUnit(total) + '<span class="g"> ' + u + ' · no goal</span>';
-      else if (total > calGoal) valEl.innerHTML = toUnit(total) + '<span class="g"> / ' + toUnit(calGoal)
-          + ' ' + u + '</span> <span class="ov">+' + toUnit(total - calGoal) + '</span>';
-      else valEl.innerHTML = toUnit(total) + '<span class="g"> / ' + toUnit(calGoal) + ' ' + u + '</span>';
-    }
-    // Scale: each segment is width = cal/goal of the track (same scale as the ring).
-    // With no goal, fall back to total-scaled so the bar still shows proportions.
-    // When total <= goal, a transparent remainder segment fills the rest so the bar
-    // reads as goal-scaled; when over, segments are normalised to fill 100%.
-    var denom = (calGoal > 0) ? calGoal : total;
-    var over = calGoal > 0 && total > calGoal;
-    if (over) denom = total; // normalise to 100% when over goal (ring shows the overage)
     hideSegPop();
     track.innerHTML = '';
-    if (!segments.length || denom <= 0) return;
-    segments.forEach(function (d) {
-      var seg = document.createElement('div');
-      seg.className = 'df-seg';
-      seg.setAttribute('data-meal', d.meal || 'snack');
-      var w = Math.max(0, (d.calories || 0) / denom * 100);
-      seg.style.width = w + '%';
-      seg.addEventListener('mouseenter', function () { showSegPop(seg, d); });
-      seg.addEventListener('mouseleave', hideSegPop);
-      // touch: tap toggles the card
-      seg.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (segPop && segPop.classList.contains('in')) hideSegPop(); else showSegPop(seg, d);
-      });
-      track.appendChild(seg);
-    });
-    if (!over) {
-      var restPct = Math.max(0, 100 - (total / denom * 100));
-      if (restPct > 0.01) {
-        var rest = document.createElement('div');
-        rest.className = 'df-seg-rest';
-        rest.style.width = restPct + '%';
-        track.appendChild(rest);
-      }
+    var oldGoal = wrap.querySelector('.df-seg-goal'); if (oldGoal) oldGoal.remove();
+    var oldEmpty = wrap.querySelector('.df-seg-empty'); if (oldEmpty) oldEmpty.remove();
+    renderLegend(segments, coveredMeals, animate);
+    if (!segments.length || total <= 0) {
+      track.style.display = 'none';
+      var em = document.createElement('div');
+      em.className = 'df-seg-empty';
+      em.textContent = (calGoal > 0) ? 'nothing logged yet · ' + toUnit(calGoal) + ' ' + unitLabel() + ' to go'
+                                     : 'nothing logged yet';
+      wrap.appendChild(em);
+      return;
     }
+    track.style.display = '';
+    // Scale: goal-scaled with a hatched remainder while under goal; total-scaled when
+    // over goal (a goal tick marks where the goal sits) or when there's no goal.
+    var over = calGoal > 0 && total > calGoal;
+    MEAL_ORDER.forEach(function (m) {
+      var rows = segments.filter(function (d) { return (d.meal || 'snack') === m; });
+      var mk = rows.reduce(function (s, d) { return s + (d.calories || 0); }, 0);
+      if (!rows.length || mk <= 0) return;
+      var g = document.createElement('div');
+      g.className = 'df-seg-group';
+      g.setAttribute('data-meal', m);
+      g.style.flexGrow = mk;
+      rows.forEach(function (d) {
+        if (!(d.calories > 0)) return;        // undefined foods have no width to show
+        var seg = document.createElement('div');
+        seg.className = 'df-seg';
+        seg.setAttribute('data-meal', m);
+        seg.setAttribute('data-id', d.id);
+        seg.style.flexGrow = d.calories;
+        seg.innerHTML = '<span class="df-seg-in">' + toUnit(d.calories) + '</span>';
+        // Hover is mouse-only (pointerType filter) so a touch tap never gets an
+        // emulated "hover" that the click would then undo.
+        seg.addEventListener('pointerenter', function (ev) {
+          if (ev.pointerType !== 'mouse') return;
+          showSegPop(seg, d); setHot(d.id, true);
+        });
+        seg.addEventListener('pointerleave', function (ev) {
+          if (ev.pointerType !== 'mouse') return;
+          hideSegPop(); setHot(d.id, false);
+        });
+        // touch (and click): tap toggles the card for THIS segment; tapping another
+        // segment switches the card to it
+        seg.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (ev.pointerType === 'mouse') return;   // mouse already showed it on enter
+          var open = segPop && segPop.classList.contains('in') && segPop._for === d.id;
+          if (open) { hideSegPop(); setHot(d.id, false); }
+          else { showSegPop(seg, d); segPop._for = d.id; setHot(d.id, true); }
+        });
+        g.appendChild(seg);
+      });
+      track.appendChild(g);
+    });
+    if (calGoal > 0 && !over && calGoal - total > 0) {
+      var rest = document.createElement('div');
+      rest.className = 'df-seg-rest';
+      rest.style.flexGrow = calGoal - total;
+      track.appendChild(rest);
+    }
+    if (over) {
+      var tick = document.createElement('div');
+      tick.className = 'df-seg-goal';
+      tick.style.left = (calGoal / total * 100) + '%';
+      wrap.appendChild(tick);
+    }
+    fitSegLabels();
   }
   // dismiss the tap-opened card when tapping/scrolling elsewhere
-  document.addEventListener('click', function () { hideSegPop(); });
+  document.addEventListener('click', function () { hideSegPop(); setHot(null, false); });
   window.addEventListener('scroll', function () { hideSegPop(); }, true);
+
+  // Big calorie number + left/over pill (the panel's ONE calorie readout).
+  function renderCalLine(el, totalCal, calGoal) {
+    if (!el) return;
+    var u = unitLabel();
+    var h = '<span class="v">' + toUnit(totalCal) + '</span>';
+    if (!(calGoal > 0)) {
+      h += '<span class="g">' + u + ' · no goal</span>';
+    } else {
+      h += '<span class="g">/ ' + toUnit(calGoal) + ' ' + u + '</span>';
+      var diff = toUnit(calGoal) - toUnit(totalCal);
+      if (totalCal > calGoal)  h += '<span class="df-left ov">+' + toUnit(totalCal - calGoal) + ' over</span>';
+      else if (diff <= 0)      h += '<span class="df-left hit">goal hit</span>';
+      else                     h += '<span class="df-left">' + diff + ' left</span>';
+    }
+    el.innerHTML = h;
+  }
 
   // Driven IN PLACE by flRender() — never innerHTML'd (G4). opts.animateEntry (set only
   // on a fresh log) gates the one-shot flourish, dot-pop and +kcal badge, so a delete or
@@ -404,9 +566,10 @@
     if (!(calGoal > 0)) {
       // G2: no / zero goal → empty ring, no arc, no flourish, "N kcal · no goal".
       arc.style.strokeDashoffset = RING_C;
+      arc.style.opacity = '0';               // no zero-length round-cap dot
       ring.classList.remove('hit', 'over', 'flood');
       pctEl.textContent = '\u2014';
-      calLine.innerHTML = toUnit(totalCal) + '<span class="g"> ' + unitLabel() + ' \u00b7 no goal</span>';
+      renderCalLine(calLine, totalCal, calGoal);
       var tagNoGoal = document.getElementById('df-tag');
       if (tagNoGoal) tagNoGoal.classList.remove('in');
       reached = false;
@@ -414,13 +577,12 @@
       var calPct = totalCal / calGoal * 100;        // NOT capped (G3)
       var shown = Math.min(100, calPct);
       arc.style.strokeDashoffset = RING_C * (1 - shown / 100);
+      arc.style.opacity = shown > 0 ? '' : '0';
       var over = totalCal > calGoal;
       ring.classList.toggle('over', over);
       ring.classList.toggle('hit', calPct >= 100 && !over);
       pctEl.textContent = Math.round(calPct) + '%';
-      if (over) calLine.innerHTML = toUnit(totalCal) + '<span class="g"> / ' + toUnit(calGoal)
-          + ' ' + unitLabel() + '</span> <span class="ov">+' + toUnit(totalCal - calGoal) + '</span>';
-      else calLine.innerHTML = toUnit(totalCal) + '<span class="g"> / ' + toUnit(calGoal) + ' ' + unitLabel() + '</span>';
+      renderCalLine(calLine, totalCal, calGoal);
 
       var nowReached = calPct >= 100;
       var tag = document.getElementById('df-tag');
@@ -463,23 +625,11 @@
       }
     }
 
-    // ── Meal-coverage dots ─────────────────────────────────────────────────
-    var covered = {};
-    (coveredMeals || []).forEach(function (m) { covered[m] = true; });
-    document.querySelectorAll('#df-meals .df-meal').forEach(function (d) {
-      var on = !!covered[d.getAttribute('data-meal')];
-      var was = d.classList.contains('on');
-      d.classList.toggle('on', on);
-      if (on && !was && animate && !reduced) {     // newly covered → pop
-        d.classList.add('just');
-        setTimeout(function () { d.classList.remove('just'); }, 520);
-      }
-    });
-
     // ── Segmented calorie bar ───────────────────────────────────────────
-    // Per-food segments (meal-ordered), colour-coded by meal, scaled to goal.
-    // Rebuilt in place each render; hover/tap shows a per-food card.
-    renderCalSegments(opts.calSegments, calGoal);
+    // Per-food segments grouped by meal, colour-coded, goal-scaled; plus the meal
+    // legend (coverage + per-meal totals). Rebuilt in place each render; hover/tap
+    // shows a per-food card and lights the matching row in #fl-grid.
+    renderCalSegments(opts.calSegments, calGoal, coveredMeals, animate);
 
     // ── +kcal badge: the ONE badge on home (the macro-bar badge no-ops here as
     //    _macro_bar.html isn't included), floated off the ring (G5). ──────────
@@ -514,7 +664,11 @@
     try { localStorage.setItem(UNIT_KEY, u); } catch (e) {}
     reflectUnitButtons();
     syncGoalInput();
-    if (lastArgs) {
+    if (typeof window.flRender === 'function') {
+      // flRender re-renders the meal sections (which also follow the unit) and
+      // drives dayFillUpdate with no animateEntry, so no one-shots re-fire.
+      window.flRender({ keepAdd: true });
+    } else if (lastArgs) {
       // Replay WITHOUT animateEntry so the toggle never re-fires one-shots.
       window.dayFillUpdate(lastArgs.totalCal, lastArgs.calGoal, lastArgs.totalPro,
                            lastArgs.proGoal, lastArgs.coveredMeals,

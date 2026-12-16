@@ -1,0 +1,109 @@
+{# ── Today radials — Home v2 (docs/PLAN-home-redesign-v2.md) ─────────────────
+   Calories + protein, one card each. Replaces _daily_rings.html. Shared by every profile.
+   Expects macro = {cal, cal_goal, prot, prot_goal}, food_totals.
+   Defines window.macroBarUpdate(cal, calGoal, prot, protGoal) — same name the food
+   logger already calls, so the rings stay live after every add/delete.
+#}
+<style>
+.tr-card .rad { display: flex; align-items: center; gap: 20px; }
+.tr-ring { position: relative; width: 132px; height: 132px; flex: none; }
+.tr-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.tr-track { stroke: var(--panel-soft); }
+.tr-fill { transition: stroke-dashoffset .8s cubic-bezier(.22,.61,.36,1), stroke .2s; }
+.tr-fill.cal { stroke: var(--accent); } .tr-fill.prot { stroke: var(--green); }
+.tr-fill.cal.over { stroke: var(--red); }
+.tr-ctr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tr-val { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -.02em;
+          color: var(--text-strong); line-height: 1; font-variant-numeric: tabular-nums; }
+.tr-goal { font-family: var(--font-mono); font-size: 10.5px; color: var(--dim); margin-top: 5px; }
+.tr-side { flex: 1; min-width: 0; }
+.tr-rem { font-family: var(--font-mono); font-size: 22px; font-weight: 600; color: var(--text-strong); letter-spacing: -.02em; position: relative; }
+.tr-rem small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+.tr-reml { font-size: 12px; color: var(--muted); margin: 2px 0 14px; }
+.tr-pct { display: flex; align-items: center; gap: 10px; }
+.tr-pct .hv-track { flex: 1; }
+.tr-pct span { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); }
+.tr-sub { display: flex; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.tr-sub div { font-family: var(--font-mono); font-size: 10px; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; }
+.tr-sub b { display: block; font-size: 12px; color: var(--text); font-weight: 600; letter-spacing: 0; text-transform: none; margin-top: 3px; }
+@media (max-width: 720px) {
+  .tr-card .rad { flex-direction: column; gap: 10px; align-items: stretch; }
+  .tr-ring { width: 106px; height: 106px; margin: 0 auto; }
+  .tr-val { font-size: 21px; }
+  .tr-rem { font-size: 16px; text-align: center; } .tr-reml { text-align: center; margin-bottom: 10px; font-size: 11px; }
+  .tr-sub { display: none; }
+}
+</style>
+{%- set C = 320.44 -%}
+{%- set cal = (macro.cal or 0) -%}{%- set cg = (macro.cal_goal or 0) -%}
+{%- set pr = (macro.prot or 0) -%}{%- set pg = (macro.prot_goal or 0) -%}
+<section class="hv-card tr-card hv-c6 hv-half">
+  <div class="hv-h"><h2>Calories</h2></div>
+  <div class="rad">
+    <div class="tr-ring"><svg viewBox="0 0 120 120"><circle class="tr-track" cx="60" cy="60" r="51" fill="none" stroke-width="10"/>
+      <circle class="tr-fill cal{% if cg and cal > cg %} over{% endif %}" id="tr-cal" cx="60" cy="60" r="51" fill="none" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="{{ C }}" stroke-dashoffset="{{ (C * (1 - ([cal / cg, 1] | min))) | round(1) if cg else C }}"/></svg>
+      <div class="tr-ctr"><span class="tr-val" id="tr-cal-val">{{ '{:,}'.format(cal | round | int) }}</span><span class="tr-goal" id="tr-cal-goal">/ {{ '{:,}'.format(cg | int) }} kcal</span></div>
+    </div>
+    <div class="tr-side">
+      <div class="tr-rem" id="mb-cal-readout"><span id="tr-cal-rem">{{ '{:,}'.format((cg - cal) | abs | round | int) }}</span><small>kcal</small></div>
+      <div class="tr-reml" id="tr-cal-reml">{{ 'over goal' if cg and cal > cg else 'remaining today' }}</div>
+      <div class="tr-pct"><div class="hv-track"><i id="tr-cal-bar" style="width:{{ ([cal / cg, 1] | min) * 100 if cg else 0 }}%;background:var(--accent)"></i></div><span id="tr-cal-pct">{{ (cal / cg * 100) | round | int if cg else 0 }}%</span></div>
+      <div class="tr-sub"><div>Carbs<b>{{ food_totals.carbs_g | round | int }} g</b></div><div>Fat<b>{{ food_totals.fat_g | round | int }} g</b></div></div>
+    </div>
+  </div>
+</section>
+<section class="hv-card tr-card hv-c6 hv-half">
+  <div class="hv-h"><h2>Protein</h2></div>
+  <div class="rad">
+    <div class="tr-ring"><svg viewBox="0 0 120 120"><circle class="tr-track" cx="60" cy="60" r="51" fill="none" stroke-width="10"/>
+      <circle class="tr-fill prot" id="tr-prot" cx="60" cy="60" r="51" fill="none" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="{{ C }}" stroke-dashoffset="{{ (C * (1 - ([pr / pg, 1] | min))) | round(1) if pg else C }}"/></svg>
+      <div class="tr-ctr"><span class="tr-val" id="tr-prot-val">{{ pr | round | int }}</span><span class="tr-goal">/ {{ pg | round | int }} g</span></div>
+    </div>
+    <div class="tr-side">
+      <div class="tr-rem" id="mb-prot-readout"><span id="tr-prot-rem">{{ ((pg - pr) | abs) | round | int }}</span><small>g</small></div>
+      <div class="tr-reml" id="tr-prot-reml">{{ 'over goal' if pg and pr > pg else 'remaining today' }}</div>
+      <div class="tr-pct"><div class="hv-track"><i id="tr-prot-bar" style="width:{{ ([pr / pg, 1] | min) * 100 if pg else 0 }}%;background:var(--green)"></i></div><span id="tr-prot-pct">{{ (pr / pg * 100) | round | int if pg else 0 }}%</span></div>
+      <div class="tr-sub"><div>Goal<b>{{ pg | round | int }} g / day</b></div>{% if today_weight %}<div>Per kg<b>{{ '%.1f' | format(pr / today_weight) }} g</b></div>{% endif %}</div>
+    </div>
+  </div>
+</section>
+<script>
+window.macroBarUpdate = function (cal, calGoal, prot, protGoal) {
+  var C = 320.44;
+  function paint(k, val, goal, fmt) {
+    val = +val || 0; goal = +goal || 0;
+    var p = goal > 0 ? val / goal : 0, over = goal > 0 && val > goal;
+    var ring = document.getElementById('tr-' + k); if (!ring) return;
+    ring.style.strokeDashoffset = (goal > 0 ? C * (1 - Math.min(p, 1)) : C).toFixed(1);
+    if (k === 'cal') ring.classList.toggle('over', over);
+    var vEl = document.getElementById('tr-' + k + '-val'), rEl = document.getElementById('tr-' + k + '-rem');
+    var prev = (window._trPrev = window._trPrev || {})[k];
+    window._trPrev[k] = val;
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prev == null || prev === val || reduce) {
+      vEl.textContent = fmt(val); rEl.textContent = fmt(Math.abs(goal - val));
+    } else {
+      // count from the old value to the new one, ease-out, ~700ms
+      var t0 = performance.now(), D = 700;
+      (function step(now) {
+        var x = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - x, 3), cur = prev + (val - prev) * e;
+        vEl.textContent = fmt(cur); rEl.textContent = fmt(Math.abs(goal - cur));
+        if (x < 1) requestAnimationFrame(step);
+      })(t0);
+      var box = ring.closest('.tr-ring');
+      if (box && val > prev) {
+        box.style.setProperty('--glow', k === 'cal' ? 'var(--accent)' : 'var(--green)');
+        box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse');
+      }
+    }
+    document.getElementById('tr-' + k + '-reml').textContent = over ? 'over goal' : 'remaining today';
+    document.getElementById('tr-' + k + '-bar').style.width = (Math.min(p, 1) * 100) + '%';
+    document.getElementById('tr-' + k + '-pct').textContent = Math.round(p * 100) + '%';
+  }
+  paint('cal', cal, calGoal, function (v) { return Math.round(v).toLocaleString(); });
+  paint('prot', prot, protGoal, function (v) { return Math.round(v); });
+  var g = document.getElementById('tr-cal-goal'); if (g) g.textContent = '/ ' + Math.round(calGoal || 0).toLocaleString() + ' kcal';
+};
+</script>

@@ -755,6 +755,8 @@ body.pandora .dym-chip {
   </div>
 </dialog>
 
+<script src="{{ url_for('static', filename='js/name_match.js') }}"></script>
+<script src="{{ url_for('static', filename='js/food_match.js') }}"></script>
 <script>
 // ── Constants ──────────────────────────────────────────────────────────
 const GOALS    = { calories: {{ goals.calories }}, protein_g: {{ goals.protein_g }},
@@ -1252,6 +1254,12 @@ function levenshtein(a, b) {
 }
 
 function didYouMean(query, limit = 3) {
+    // Shared matcher (static/js/food_match.js): plural-aware, strict typos.
+    if (window.FoodMatch) {
+        if (!didYouMean._idx) didYouMean._idx = FoodMatch.buildIndex(EF_NAMES.map(n => ({ name: n })));
+        return FoodMatch.search(didYouMean._idx, query, { limit: limit })
+            .filter(r => !r.exact).map(r => r.item.name);
+    }
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
     const scored = [];
@@ -1260,7 +1268,7 @@ function didYouMean(query, limit = 3) {
         if (cand === q) return;
         let score;
         if (cand.includes(q) || q.includes(cand)) {
-            score = 0.9;                                   // strong: substring
+            score = 0.9;
         } else {
             const dist = levenshtein(q, cand);
             score = 1 - dist / Math.max(q.length, cand.length);

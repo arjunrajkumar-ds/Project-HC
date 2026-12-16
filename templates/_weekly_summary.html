@@ -1,0 +1,30 @@
+{# ── Weekly summary — Home v2. Profile-1 only (capability 'gym_panels').
+   Expects home_week.summary = [{key, icon, label, sub?, done, planned|None, pct|None}], home_week.streak_days. #}
+<style>
+.ws-row { display: grid; grid-template-columns: 24px minmax(0,1fr) 42px 72px 34px; align-items: center; gap: 8px;
+          padding: 9px 0; border-bottom: 1px solid var(--border); }
+.ws-row:last-of-type { border-bottom: 0; }
+.ws-ic { color: var(--dim); } .ws-ic .msym { font-size: 17px; }
+.ws-nm { font-size: 12.5px; color: var(--text-strong); } .ws-nm small { color: var(--dim); font-size: 11px; }
+.ws-f { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--text-strong); text-align: right; }
+.ws-f small { color: var(--dim); font-weight: 400; }
+.ws-p { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--muted); text-align: right; }
+.ws-streak { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+             background: var(--panel); border: 1px solid var(--border); }
+.ws-streak .msym { color: var(--accent); font-size: 18px; }
+.ws-streak span { font-size: 12px; color: var(--muted); }
+.ws-streak b { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-strong); margin-left: auto; }
+</style>
+<section class="hv-card hv-c4">
+  <div class="hv-h"><h2>Weekly summary<em>done / planned</em></h2></div>
+  {% for s in home_week.summary %}
+  <div class="ws-row"><span class="ws-ic"><span class="msym">{{ s.icon }}</span></span>
+    <span class="ws-nm">{{ s.label }}{% if s.sub %} <small>{{ s.sub }}</small>{% endif %}</span>
+    <span class="ws-f">{{ s.done }}{% if s.planned %}<small>/{{ s.planned }}</small>{% endif %}</span>
+    <div class="hv-track"><i style="width:{{ s.pct or 0 }}%;background:var({{ '--accent' if s.key in ('cal', 'goals') else '--green' }})"></i></div>
+    <span class="ws-p">{{ ('%d%%' % s.pct) if s.pct is not none else '—' }}</span></div>
+  {% endfor %}
+  {% if home_week.streak_days is not none %}
+  <div class="ws-streak"><span class="msym fill">bolt</span><span>Gym streak</span><b>{{ home_week.streak_days }} day{{ '' if home_week.streak_days == 1 else 's' }}</b></div>
+  {% endif %}
+</section>

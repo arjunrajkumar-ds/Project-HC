@@ -1,0 +1,43 @@
+{# ── Top calorie contributors — Home v2. Shared. Defaults to This week (decision 2026-11-23).
+   Expects top_foods = {wk: {items, total}, td: {items, total}}; items = {name, kcal, n, pct}. #}
+<style>
+.tc-row { display: grid; grid-template-columns: 18px minmax(0,1fr) 90px 40px; align-items: center; gap: 10px;
+          padding: 8px 0; border-bottom: 1px solid var(--border); }
+.tc-row:last-child { border-bottom: 0; }
+.tc-rk { font-family: var(--font-mono); font-size: 10px; color: var(--dimmer); }
+.tc-nm { font-size: 12.5px; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-nm small { display: block; font-family: var(--font-mono); font-size: 10px; color: var(--dim); margin-top: 2px; }
+.tc-row .hv-track i { background: var(--accent-dim); }
+.tc-row:first-child .hv-track i { background: var(--accent); }
+.tc-p { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
+.tc-empty { font-size: 12px; color: var(--dim); padding: 18px 0; text-align: center; }
+</style>
+<section class="hv-card hv-c4" id="top-contrib">
+  <div class="hv-h"><h2>Top calorie contributors</h2>
+    <div class="hv-tog" role="group" aria-label="Range">
+      <button type="button" class="on" data-r="wk">Week</button><button type="button" data-r="td">Today</button></div></div>
+  {% for key in ['wk', 'td'] %}
+  <div class="tc-list" data-r="{{ key }}"{% if key != 'wk' %} hidden{% endif %}>
+    {% set items = top_foods[key]['items'] %}
+    {% if items %}{% set top = items[0].kcal or 1 %}
+      {% for f in items %}
+      <div class="tc-row"><span class="tc-rk">{{ '%02d' | format(loop.index) }}</span>
+        <span class="tc-nm">{{ f.name }}<small>{{ '{:,}'.format(f.kcal) }} kcal{% if key == 'wk' %} · {{ f.n }}×{% endif %}</small></span>
+        <div class="hv-track"><i style="width:{{ (f.kcal / top * 100) | round(1) }}%"></i></div>
+        <span class="tc-p">{{ f.pct }}%</span></div>
+      {% endfor %}
+    {% else %}<div class="tc-empty">Nothing logged {{ 'this week' if key == 'wk' else 'today' }} yet.</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+<script>
+(function () {
+  var root = document.getElementById('top-contrib'); if (!root) return;
+  root.querySelectorAll('.hv-tog button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      root.querySelectorAll('.hv-tog button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      root.querySelectorAll('.tc-list').forEach(function (l) { l.hidden = l.dataset.r !== b.dataset.r; });
+    });
+  });
+})();
+</script>

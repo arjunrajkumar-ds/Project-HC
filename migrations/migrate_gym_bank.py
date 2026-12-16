@@ -81,8 +81,8 @@ def migrate():
         # CHEST - Press
         ("BB Incline Bench", 1, "chest", "press", 1),
         ("BB Bench Press", 1, "chest", "press", 0),
-        ("DB Incline Bench", 2, "chest", "press", 1),
-        ("DB Bench Press", 2, "chest", "press", 1),
+        ("DB Incline Bench", 1, "chest", "press", 1),
+        ("DB Bench Press", 1, "chest", "press", 1),
         # CHEST - Fly
         ("Weighted Dips", 1, "chest", "fly", 1),
         # CHEST - Fa Jin
@@ -91,9 +91,9 @@ def migrate():
 
         # SHOULDERS - Press
         ("BB Overhead Press", 1, "shoulders", "press", 1),
-        ("DB Shoulder Press", 2, "shoulders", "press", 1),
+        ("DB Shoulder Press", 1, "shoulders", "press", 1),
         # SHOULDERS - Raise
-        ("DB Lateral Raise (heavy)", 1, "shoulders", "raise", 1),
+        ("DB Lateral Raise (heavy)", 2, "shoulders", "raise", 1),
         ("Banded KB Raise", 2, "shoulders", "raise", 1),
         # SHOULDERS - Fa Jin
         ("Fa Jin : Face Pulls", 4, "shoulders", "raise", 1),
@@ -103,7 +103,7 @@ def migrate():
         ("Meadow Row", 1, "back", "upper", 0),
         ("Weighted Pullups (wide-grip)", 1, "back", "upper", 1),
         ("Weighted Chinups", 1, "back", "upper", 1),
-        ("DB Row", 2, "back", "upper", 1),
+        ("DB Row", 1, "back", "upper", 1),
         ("Lat Pulldown", 3, "back", "upper", 1),
         # BACK - Posterior
         ("BB Row", 1, "back", "posterior", 1),

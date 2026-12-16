@@ -73,73 +73,84 @@
 .section-toggle.open { color: var(--accent); border-color: var(--accent); }
 
 
-/* ── Food logger (4-column grid) ─────────────────────────────────── */
-.fl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-/* Meal palette — ONE source of truth, consumed by both the meal columns (.fl-col)
-   and the day-fill coverage dots (_day_fill.html). Promoted from the former
-   per-column hardcodes so there is a single palette, not two (HANDOFF G1). */
+/* ── Food logger — unified ledger ───────────────────────────────────
+   One surface (.fl-ledger): the Day-fill panel on top, then the four meal
+   sections divided by hairlines — 2×2 on wide screens, a single list on phones.
+   #fl-grid is still the flRender innerHTML target (G4); #day-fill above it is not. */
+/* Meal palette — ONE source of truth ("Day arc": sun → sky → violet → pink), consumed
+   by the meal sections (.fl-col), the day-fill bar + legend (_day_fill.html) and the
+   food-card popup. Hues chosen to sit clear of --accent (ring), --green (protein) and
+   --red (over goal), and to stay distinct under deuteranopia (HANDOFF G1;
+   docs/wireframes/todays-food-refine.html §01). */
 :root {
-    --meal-breakfast: #f0b45f; --meal-lunch: #7fb069;
-    --meal-dinner: #6b93b8;    --meal-snack: #a887b8;
+    --meal-breakfast: #f8e367; --meal-lunch: #33c9e6;
+    --meal-dinner: #9283f6;    --meal-snack: #ff7aa8;
 }
+.fl-ledger { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    box-shadow: var(--elev-1); overflow: hidden; }
+.fl-ledger .df { background: transparent; border: 0; border-radius: 0; margin: 0;
+    border-bottom: 1px solid var(--border); }
+.fl-grid { display: grid; grid-template-columns: 1fr 1fr; }
 .fl-col { --meal-col: var(--accent); }
 .fl-col[data-meal="breakfast"] { --meal-col: var(--meal-breakfast); }
 .fl-col[data-meal="lunch"]     { --meal-col: var(--meal-lunch); }
 .fl-col[data-meal="dinner"]    { --meal-col: var(--meal-dinner); }
 .fl-col[data-meal="snack"]     { --meal-col: var(--meal-snack); }
-.fl-col {
-    display: flex; flex-direction: column;
-    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
-    min-height: 200px;
-}
-.fl-col-header {
-    padding: 10px 12px 8px; border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
-}
-.fl-col-title {
-    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
-    letter-spacing: .1em; text-transform: uppercase; color: var(--meal-col);
-}
-.fl-col-entries { flex: 1; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
-.fl-entry {
-    display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px;
-    padding: 6px 4px; border-radius: var(--radius-sm);
-}
-.fl-entry:hover { background: var(--panel-soft); }
-.fl-entry-name { font-family: var(--font-sans); font-size: 12px; color: var(--text-strong);
+.fl-col { position: relative; min-width: 0; display: flex; flex-direction: column;
+    padding: 4px 0 6px; border-bottom: 1px solid var(--border); }
+.fl-grid .fl-col:nth-child(odd) { border-right: 1px solid var(--border); }
+.fl-grid .fl-col:nth-last-child(-n+2) { border-bottom: 0; }
+/* meal colour rail down the section's left edge; faded while the meal is empty */
+.fl-col::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--meal-col); }
+.fl-col.empty::before { opacity: .3; bottom: auto; height: 22px; }
+.fl-col-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px 16px; }
+.fl-col-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--meal-col); }
+.fl-col-title .fl-none { font-weight: 400; letter-spacing: .04em; text-transform: none; color: var(--dimmer); }
+.fl-col-total { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; color: var(--text-strong);
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fl-col-total small { font-size: 9px; font-weight: 400; color: var(--dim); margin-left: 2px; }
+.fl-plus { flex: none; width: 28px; height: 28px; border-radius: 999px; padding: 0; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--meal-col) 45%, var(--border));
+    background: color-mix(in srgb, var(--meal-col) 10%, transparent); color: var(--meal-col);
+    display: inline-flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent; transition: transform .18s, background .15s; }
+.fl-plus .msym { font-size: 18px; }
+.fl-plus:hover { background: color-mix(in srgb, var(--meal-col) 20%, transparent); }
+.fl-col:has(.fl-inline-add.active) .fl-plus { transform: rotate(45deg); }
+/* share-of-day bar: this meal's kcal vs the calorie goal (or the day's total) */
+.fl-share { height: 4px; margin: 0 12px 6px 16px; background: var(--panel-soft); border-radius: 2px; overflow: hidden; }
+.fl-share i { display: block; height: 100%; background: var(--meal-col); border-radius: 2px;
+    transition: width .55s cubic-bezier(.3,.7,.2,1); }
+.fl-col-entries { padding: 0 8px 4px 10px; display: flex; flex-direction: column; gap: 2px; }
+.fl-col.empty .fl-col-entries { display: none; }
+.fl-entry { display: grid; grid-template-columns: 4px minmax(0,1fr) auto auto 22px; align-items: center; gap: 8px;
+    padding: 7px 4px 7px 6px; border-radius: var(--radius-md); transition: background .12s; }
+.fl-entry:hover, .fl-entry.hot { background: color-mix(in srgb, var(--meal-col) 12%, var(--panel-soft)); }
+.fl-tick { width: 4px; height: 16px; border-radius: 2px; background: var(--meal-col); }
+.fl-entry-name { font-family: var(--font-sans); font-size: 12.5px; color: var(--text-strong); cursor: pointer;
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fl-entry-kcal { font-family: var(--font-mono); font-size: 11px; color: var(--text-strong); font-weight: 600; white-space: nowrap; }
-.fl-entry-pro  { font-family: var(--font-mono); font-size: 10px; color: var(--dimmer); white-space: nowrap; }
+.fl-entry-kcal { font-family: var(--font-mono); font-size: 11px; color: var(--text-strong); font-weight: 700;
+    white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fl-entry-pro  { font-family: var(--font-mono); font-size: 10px; color: var(--dim); white-space: nowrap; }
 .fl-del-btn {
     background: none; border: none; color: var(--dimmer); cursor: pointer;
     font-size: 12px; padding: 2px 4px; border-radius: var(--radius-sm);
     opacity: 0; transition: opacity .12s;
     -webkit-tap-highlight-color: transparent;
 }
-.fl-entry:hover .fl-del-btn { opacity: 1; }
+.fl-entry:hover .fl-del-btn, .fl-del-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .fl-del-btn { opacity: .7; } }   /* touch: no hover, so always reachable */
 .fl-del-btn:active { color: var(--red); }
-.fl-col-footer {
-    padding: 8px 12px; border-top: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
+@media (max-width: 600px) {
+    .fl-grid { grid-template-columns: 1fr; }
+    .fl-grid .fl-col:nth-child(odd) { border-right: 0; }
+    .fl-grid .fl-col:nth-last-child(2) { border-bottom: 1px solid var(--border); }
 }
-.fl-footer-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-.fl-footer-value { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-strong); }
-.fl-add-btn {
-    margin: 8px 10px 10px; padding: 6px 0;
-    border: 1px dashed var(--border); border-radius: var(--radius-sm);
-    background: transparent; color: var(--dim);
-    font-family: var(--font-mono); font-size: 11px;
-    cursor: pointer; text-align: center;
-    transition: color .12s, border-color .12s;
-    -webkit-tap-highlight-color: transparent;
-}
-.fl-add-btn:hover { color: var(--meal-col); border-color: var(--meal-col); }
-.fl-col-footer { border-top-color: color-mix(in srgb, var(--meal-col) 25%, var(--border)); }
-.fl-empty { font-family: var(--font-mono); font-size: 11px; color: var(--dimmer); font-style: italic;
-    text-align: center; padding: 20px 10px; flex: 1; display: flex; align-items: center; justify-content: center; }
 .fl-inline-add {
-    display: none; flex-direction: column; gap: 6px; padding: 8px 10px;
-    border-top: 1px solid var(--border);
+    display: none; flex-direction: column; gap: 6px; padding: 8px 12px 8px 16px;
 }
 .fl-inline-add.active { display: flex; }
 .fl-input-row { display: flex; gap: 6px; }
@@ -164,6 +175,50 @@
     padding: 3px 7px; -webkit-tap-highlight-color: transparent;
 }
 .fl-recent-chip:active { color: var(--accent); border-color: var(--accent); }
+
+/* ── Autofill dropdown + did-you-mean (static/js/food_match.js) ───────────── */
+.fl-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.fl-input-wrap .fl-name-input { width: 100%; min-width: 0; }
+.fl-ac {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 20;
+    min-width: 100%; width: max-content; max-width: min(320px, 86vw);
+    background: var(--panel-alt, var(--panel)); border: 1px solid var(--border);
+    border-radius: var(--radius-md); box-shadow: var(--elev-3, 0 8px 24px rgba(0,0,0,.35));
+    padding: 4px; display: none; flex-direction: column; gap: 1px;
+}
+.fl-ac.open { display: flex; }
+.fl-ac-row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 7px 9px; border-radius: var(--radius-sm); cursor: pointer;
+    font-family: var(--font-sans); font-size: 12px; color: var(--text-strong);
+    -webkit-tap-highlight-color: transparent;
+}
+.fl-ac-row.active, .fl-ac-row:hover { background: var(--panel-soft); }
+.fl-ac-row.active { box-shadow: inset 2px 0 0 var(--meal-col); }
+.fl-ac-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-ac-name mark { background: transparent; color: var(--meal-col); font-weight: 700; }
+.fl-ac-meta { flex-shrink: 0; font-family: var(--font-mono); font-size: 9.5px; color: var(--dimmer); white-space: nowrap; }
+.fl-ac-tag {
+    flex-shrink: 0; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--amber, #f59e0b);
+    border: 1px solid color-mix(in srgb, var(--amber, #f59e0b) 45%, transparent);
+    border-radius: 999px; padding: 1px 6px;
+}
+.fl-dym {
+    display: none; flex-direction: column; gap: 6px; padding: 8px 9px;
+    border: 1px solid color-mix(in srgb, var(--meal-col) 40%, var(--border));
+    border-radius: var(--radius-md); background: var(--panel-soft);
+    font-family: var(--font-sans); font-size: 12px; color: var(--text);
+}
+.fl-dym.open { display: flex; }
+.fl-dym b { color: var(--text-strong); }
+.fl-dym-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.fl-dym-btn {
+    border: 1px solid var(--border); background: transparent; color: var(--dim);
+    border-radius: 999px; padding: 4px 10px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 10px; -webkit-tap-highlight-color: transparent;
+}
+.fl-dym-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 
 .bar-grow-overlay {
     position: absolute; top: 0; left: 0; height: 100%;
@@ -309,28 +364,7 @@
     margin: 0 2px 10px;
 }
 
-/* ── Today's nutrition — meal cards ─────────────────────────────────── */
-.fl-grid { gap: 12px; }
-.fl-col {
-    border-radius: var(--radius-lg); box-shadow: var(--elev-1);
-    background: var(--panel-alt); overflow: hidden;
-}
-.fl-col-header { padding: 12px 14px 10px; }
-.fl-col-title { display: inline-flex; align-items: center; gap: 6px; }
-.fl-col-title::before {
-    content: ""; width: 9px; height: 9px; border-radius: 3px;
-    background: var(--meal-col); flex-shrink: 0;
-}
-.fl-entry { padding: 7px 6px; border-radius: var(--radius-md); }
-.fl-entry-name { font-size: 12.5px; }
-.fl-add-btn {
-    border-radius: var(--radius-md); padding: 9px 0;
-    background: var(--panel-soft);
-}
-.fl-add-btn::before {
-    font-family: "Material Symbols Rounded"; content: "add";
-    font-size: 15px; vertical-align: middle; margin-right: 4px;
-}
+/* ── Today's food — unified ledger (base rules above, in the Food logger block) ── */
 .fl-name-input, .fl-submit-btn { border-radius: var(--radius-md); }
 .fl-recent-chip { border-radius: 999px; }
 
@@ -353,6 +387,58 @@
 .stat-val { display: block; font-family: var(--font-display); font-size: 18px; font-weight: 700;
     letter-spacing: -0.01em; color: var(--text-strong); margin-top: 2px; line-height: 1.1; }
 
+
+/* ── Home v2 layout + shared card primitives (docs/PLAN-home-redesign-v2.md) ── */
+.hv-grid { display: grid; grid-template-columns: repeat(12, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+.hv-grid > * { min-width: 0; }
+.hv-c4 { grid-column: span 4; } .hv-c6 { grid-column: span 6; } .hv-c8 { grid-column: span 8; } .hv-c12 { grid-column: span 12; }
+.hv-card { background: var(--panel-alt); border: 1px solid var(--border); border-radius: var(--radius-lg);
+           box-shadow: var(--elev-1); padding: 16px; position: relative; }
+.hv-cell > .section { margin: 0; height: 100%; }
+.hv-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; min-height: 22px; }
+.hv-h h2 { font-size: 14px; font-weight: 500; color: var(--text-strong); margin: 0; letter-spacing: -.005em; }
+.hv-h h2 em { font-style: normal; color: var(--dim); font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; margin-left: 6px; font-weight: 400; }
+.hv-link { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-decoration: none; }
+.hv-track { height: 4px; border-radius: 2px; background: var(--panel-soft); overflow: hidden; }
+.hv-track i { display: block; height: 100%; border-radius: 2px; transition: width .6s cubic-bezier(.3,.7,.2,1); }
+.hv-tog { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.hv-tog button { background: transparent; border: 0; color: var(--dim); font-family: var(--font-mono); font-size: 9.5px; font-weight: 500;
+                 letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px; cursor: pointer; }
+.hv-tog button.on { background: var(--panel-soft); color: var(--text-strong); }
+/* Day-fill: the radials now own calories + protein; keep only the settings cog row */
+#day-fill .df-ring, #day-fill .df-mrow, #day-fill .df-cal, #day-fill .df-cal-line { display: none; }
+#day-fill .df-top { padding-block: 6px; min-height: 0; }
+/* Calories over the day — pie of per-meal kcal + legend with share of day */
+.hv-mb { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.hv-mb-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.hv-pie-wrap { display: flex; align-items: center; gap: 24px; }
+.hv-pie { width: 120px; height: 120px; flex: none; border-radius: 50%; background: var(--panel-soft); }
+.hv-pie svg { width: 100%; height: 100%; display: block; }
+.hv-pie path { stroke: var(--panel-alt); stroke-width: 1; transition: opacity .15s; cursor: default; }
+.hv-pie svg:hover path, .hv-pie svg.linked path { opacity: .55; } .hv-pie svg path:hover, .hv-pie path.hot { opacity: 1; }
+.hv-pie .hv-pm { stroke: var(--panel-alt); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
+.hv-pie-leg { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 18px; }
+.hv-pl { display: grid; grid-template-columns: 10px minmax(0,1fr) auto; align-items: baseline; gap: 8px; }
+.hv-pl i { width: 10px; height: 10px; border-radius: 2px; background: var(--mc); align-self: center; }
+.hv-pl span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.hv-pl b { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-strong); white-space: nowrap; }
+.hv-pl b em { font-style: normal; font-weight: 400; color: var(--dim); margin-left: 4px; }
+.hv-pl.empty { opacity: .45; }
+@media (max-width: 720px) { .hv-pie { width: 96px; height: 96px; } .hv-pie-wrap { gap: 16px; } .hv-pie-leg { grid-template-columns: 1fr; gap: 6px; } }
+@media (max-width: 900px) { .hv-c4, .hv-c6, .hv-c8 { grid-column: span 12; } .hv-half { grid-column: span 6 !important; } }
+@media (max-width: 720px) { .hv-grid { gap: 10px; } .hv-card { padding: 14px; } }
+
+/* ── Logging animations (home v2): new pie slice pops out, radials pulse + count up ── */
+@media (prefers-reduced-motion: no-preference) {
+  .hv-pie .hv-pf.new { transform-origin: 50px 50px; animation: hvSlice .7s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes hvSlice { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+  .hv-pie.bump { animation: hvBump .5s ease-out; }
+  @keyframes hvBump { 0% { transform: scale(1); } 40% { transform: scale(1.05); } 100% { transform: scale(1); } }
+  .hv-pl.bump b { animation: hvTick .6s ease-out; }
+  @keyframes hvTick { 0% { color: var(--mc); transform: translateY(-3px); } 100% { color: var(--text-strong); transform: none; } }
+  .tr-ring.pulse { animation: hvRing .7s ease-out; }
+  @keyframes hvRing { 0% { filter: none; transform: scale(1); } 35% { filter: drop-shadow(0 0 10px var(--glow)); transform: scale(1.04); } 100% { filter: none; transform: scale(1); } }
+}
 </style>
 {% endblock %}
 
@@ -390,21 +476,43 @@
 </div>
 
 
-{# ── This week (shared partial) — directly under header ─────────────── #}
-{% include '_daily_rings.html' %}
+<div class="hv-grid">
+{# ── Today radials: calories + protein (shared) ───────────────────────── #}
+{% include '_today_radials.html' %}
 
-{# ── Macro bar · Viz 1 (shared partial) ────────────────────────────── #}
-{% include '_week_board.html' %}
-
-{# ── Today's nutrition (4-column grid) ────────────────────────────────── #}
-<section class="section">
-    <p class="home-eyebrow">Today's food</p>
-    {# Day-fill panel: calorie ring + protein bar + meal-coverage dots. Sits ABOVE
-       #fl-grid (which flRender rebuilds via innerHTML, G4) and is updated in place by
-       window.dayFillUpdate(). See docs/HANDOFF-food-logging-completion.md. #}
+{# ── Today's food: unified ledger + calories over the day (shared) ────── #}
+<section class="hv-card hv-c8">
+    <div class="hv-h"><h2>Today's food</h2></div>
+    {# Day-fill now only supplies the settings cog (kcal/kJ + goal); ring/protein/segment bar
+       are hidden — the radials above own them. #fl-grid is still flRender's target (G4). #}
+    <div class="fl-ledger">
     {% include '_day_fill.html' %}
     <div id="fl-grid" class="fl-grid"></div>
+    </div>
+    <div class="hv-mb">
+        <div class="hv-mb-h"><span class="eyebrow" style="margin:0">Calories over the day</span><span class="eyebrow" style="margin:0;color:var(--muted)" id="hv-mb-total"></span></div>
+        <div class="hv-pie-wrap"><div class="hv-pie" id="hv-pie"></div><div class="hv-pie-leg" id="hv-pie-leg"></div></div>
+    </div>
 </section>
+
+{# ── Top calorie contributors (shared) ───────────────────────────────── #}
+{% include '_top_contributors.html' %}
+
+{# ── Gym-related panels: profile 1 only (capability 'gym_panels') ───────── #}
+{% if 'gym_panels' in profile_caps %}
+{% include '_this_week.html' %}
+{% include '_weekly_summary.html' %}
+{% endif %}
+
+{# ── Weekly food goals: profile 1 only (capability 'food_goals') ──────── #}
+{% if 'food_goals' in profile_caps %}
+<div class="hv-cell {{ 'hv-c6' if 'nicotine_counter' in profile_caps else 'hv-c12' }}">{% include '_goals_panel.html' %}</div>
+{% endif %}
+{# ── Private nicotine counter · capability-gated panel (§3.4 / §9) ──── #}
+{% if 'nicotine_counter' in profile_caps %}
+<div class="hv-cell {{ 'hv-c6' if 'food_goals' in profile_caps else 'hv-c12' }}">{% include 'panels/_nicotine_counter.html' %}</div>
+{% endif %}
+</div>
 
 {# ── Define-food dialog — shown after logging a food with no macros yet ── #}
 <dialog id="define-food-dialog" class="define-dialog">
@@ -471,11 +579,14 @@
   </div>
 </dialog>
 
+<script src="{{ url_for('static', filename='js/name_match.js') }}"></script>
+<script src="{{ url_for('static', filename='js/food_match.js') }}"></script>
 <script>
 (function () {
     var TODAY = {{ today | tojson }};
     var FL_ENTRIES = {{ food_entries | tojson }};
     var RECENT_FOODS = {{ recent_foods | tojson }};
+    var FOOD_INDEX = window.FoodMatch ? FoodMatch.buildIndex({{ (food_suggestions or []) | tojson }}) : [];
     var csrf = function() { return document.querySelector('meta[name="csrf-token"]')?.content || window._csrf || ''; };
     var MEAL_ORDER  = ['breakfast', 'lunch', 'dinner', 'snack'];
     var MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
@@ -483,7 +594,16 @@
     function flH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     // ── Food card (read-only inspection popup) ──────────────────────────
-    var FC_MEAL_COLORS = { breakfast: '#3b82f6', lunch: '#f59e0b', dinner: '#1d4ed8', snack: '#94a3b8' };
+    // Meal colours come from the shared --meal-* tokens (home.html :root) — the popup
+    // no longer keeps its own palette.
+    function flMealColor(mt) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue('--meal-' + mt).trim();
+        return v || getComputedStyle(document.documentElement).getPropertyValue('--meal-snack').trim();
+    }
+    // Energy display follows the Day-fill kcal/kJ toggle (window.dfEnergy, _day_fill.html).
+    // Sizing/scales stay on canonical kcal; only the printed number + unit change.
+    function flE(kcal) { return window.dfEnergy ? window.dfEnergy.toUnit(kcal) : Math.round(kcal || 0); }
+    function flU() { return window.dfEnergy ? window.dfEnergy.unitLabel() : 'kcal'; }
 
     // Fixed absolute calorie scale so a given kcal always looks identical: <=200 -> 1.6rem/400,
     // >=800 -> 3.2rem/900, linear between, clamped both ends.
@@ -524,7 +644,9 @@
 
         var kcal = Math.round(e.calories || 0);
         var numEl = document.getElementById('fc-cal-num');
-        numEl.textContent = kcal;
+        numEl.textContent = flE(e.calories || 0);
+        var unitEl = document.querySelector('#food-card-dialog .fc-cal-unit');
+        if (unitEl) unitEl.textContent = flU();
         var sc = fcCalScale(kcal);
         numEl.style.fontSize = sc.size.toFixed(3) + 'rem';
         numEl.style.fontWeight = sc.weight;
@@ -545,7 +667,7 @@
         var mt = e.meal_type || 'snack';
         var mealEl = document.getElementById('fc-meal');
         mealEl.textContent = MEAL_LABELS[mt] || mt;
-        var col = FC_MEAL_COLORS[mt] || FC_MEAL_COLORS.snack;
+        var col = flMealColor(mt);
         mealEl.style.color = col;
         mealEl.style.background = 'color-mix(in srgb, ' + col + ' 15%, transparent)';
 
@@ -574,6 +696,7 @@
             if (!res.ok) throw new Error('Server error');
             var data = await res.json();
             FL_ENTRIES.push(data.entry);
+            if (window.FoodMatch) flIndexUpsert(FoodMatch.splitQty(name).base.trim(), data.entry);
             if (input) input.value = '';
             var isDefined = (data.entry.calories || 0) > 0;
             flRender({ animateEntry: isDefined ? data.entry : null });
@@ -583,6 +706,136 @@
             if (errEl) { errEl.textContent = 'Failed to save \u2014 try again.'; errEl.style.display = ''; }
         }
     };
+
+    // ── Autofill + did-you-mean (static/js/food_match.js) ───────────────────
+    // State is per meal column. The dropdown lives inside .fl-inline-add, which
+    // flRender rebuilds — so state is reset whenever the grid re-renders.
+    var AC = {};   // mealType -> { results: [], active: -1 }
+
+    function flAcEl(mt)  { return document.getElementById('fl-ac-' + mt); }
+    function flDymEl(mt) { return document.getElementById('fl-dym-' + mt); }
+
+    function flAcMeta(r) {
+        if (!r.defined) return '<span class="fl-ac-tag">needs macros</span>';
+        var it = r.item, per = it.unit === 'unit' ? '/unit' : '/100g';
+        return '<span class="fl-ac-meta">' + Math.round(it.kcal || 0) + ' kcal \u00b7 '
+            + (it.pro || 0).toFixed(1) + 'g' + per + '</span>';
+    }
+
+    function flAcClose(mt) {
+        var el = flAcEl(mt), input = document.getElementById('fl-input-' + mt);
+        if (el) { el.classList.remove('open'); el.innerHTML = ''; }
+        if (input) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+        AC[mt] = { results: [], active: -1 };
+    }
+
+    function flAcPaint(mt) {
+        var st = AC[mt], el = flAcEl(mt), input = document.getElementById('fl-input-' + mt);
+        if (!el || !st) return;
+        if (!st.results.length) { flAcClose(mt); return; }
+        el.innerHTML = st.results.map(function (r, i) {
+            return '<div class="fl-ac-row' + (i === st.active ? ' active' : '') + '" role="option"'
+                + ' id="fl-ac-' + mt + '-' + i + '" aria-selected="' + (i === st.active) + '"'
+                + ' onmousedown="event.preventDefault();flAcPick(\'' + mt + '\',' + i + ')">'
+                + '<span class="fl-ac-name">' + FoodMatch.highlight(r.item.name, r.ranges, flH) + '</span>'
+                + flAcMeta(r) + '</div>';
+        }).join('');
+        el.classList.add('open');
+        input.setAttribute('aria-expanded', 'true');
+        if (st.active >= 0) input.setAttribute('aria-activedescendant', 'fl-ac-' + mt + '-' + st.active);
+        else input.removeAttribute('aria-activedescendant');
+    }
+
+    window.flAcInput = function (mt) {
+        var input = document.getElementById('fl-input-' + mt);
+        var dym = flDymEl(mt); if (dym) dym.classList.remove('open');
+        if (!window.FoodMatch || !input) return;
+        AC[mt] = { results: FoodMatch.search(FOOD_INDEX, input.value, { limit: 6 }), active: -1 };
+        // Hide a lone exact hit — nothing to suggest beyond what's typed.
+        var r = AC[mt].results;
+        if (r.length === 1 && r[0].exact &&
+            FoodMatch.splitQty(input.value).base.trim().toLowerCase() === r[0].item.name.toLowerCase()) {
+            AC[mt].results = [];
+        }
+        flAcPaint(mt);
+    };
+
+    window.flAcPick = function (mt, i) {
+        var st = AC[mt], input = document.getElementById('fl-input-' + mt);
+        if (!st || !st.results[i] || !input) return;
+        input.value = FoodMatch.withName(input.value, st.results[i].item.name);
+        flAcClose(mt);
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    };
+
+    window.flAcBlur = function (mt) { setTimeout(function () { flAcClose(mt); }, 120); };
+
+    window.flAcKey = function (ev, mt) {
+        var st = AC[mt], open = st && st.results.length;
+        if (ev.key === 'ArrowDown' && open) {
+            ev.preventDefault(); st.active = (st.active + 1) % st.results.length; flAcPaint(mt);
+        } else if (ev.key === 'ArrowUp' && open) {
+            ev.preventDefault(); st.active = st.active <= 0 ? st.results.length - 1 : st.active - 1; flAcPaint(mt);
+        } else if (ev.key === 'Tab' && open) {
+            ev.preventDefault(); flAcPick(mt, st.active >= 0 ? st.active : 0);
+        } else if (ev.key === 'Escape') {
+            if (open) { ev.preventDefault(); flAcClose(mt); }
+            var dym = flDymEl(mt); if (dym) dym.classList.remove('open');
+        } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            if (open && st.active >= 0) { flAcPick(mt, st.active); return; }
+            flSubmit(mt);
+        }
+    };
+
+    // Enter / Add: exact (plural-aware) match → log; near miss → "did you mean?";
+    // nothing close → log as typed (server creates the pending stub as before).
+    window.flSubmit = function (mt) {
+        var input = document.getElementById('fl-input-' + mt);
+        var raw = input ? input.value.trim() : '';
+        flAcClose(mt);
+        if (!raw || !window.FoodMatch) { flAddEntry(mt); return; }
+        var exact = FoodMatch.findExact(FOOD_INDEX, raw);
+        if (exact) { input.value = FoodMatch.withName(raw, exact.name); flAddEntry(mt); return; }
+        var near = FoodMatch.closest(FOOD_INDEX, raw);
+        if (!near) { flAddEntry(mt); return; }
+        var dym = flDymEl(mt), typedBase = FoodMatch.splitQty(raw).base.trim();
+        dym.innerHTML = '<div>Did you mean <b>' + flH(near.name) + '</b>?</div>'
+            + '<div class="fl-dym-actions">'
+            + '<button type="button" class="fl-dym-btn primary" id="fl-dym-use-' + mt + '">Use it</button>'
+            + '<button type="button" class="fl-dym-btn" id="fl-dym-new-' + mt + '">Log \u201c' + flH(typedBase) + '\u201d as new</button>'
+            + '</div>';
+        dym.classList.add('open');
+        document.getElementById('fl-dym-use-' + mt).onclick = function () {
+            input.value = FoodMatch.withName(raw, near.name); dym.classList.remove('open'); flAddEntry(mt);
+        };
+        document.getElementById('fl-dym-new-' + mt).onclick = function () {
+            dym.classList.remove('open'); flAddEntry(mt);
+        };
+        document.getElementById('fl-dym-use-' + mt).focus();
+    };
+
+    // Keep the client index current when a food is logged / defined this session.
+    function flIndexUpsert(name, entry) {
+        if (!window.FoodMatch || !name) return;
+        var key = FoodMatch.fullKey(name);
+        for (var i = 0; i < FOOD_INDEX.length; i++) {
+            if (FOOD_INDEX[i].key === key) {
+                var it = FOOD_INDEX[i].item; it.uses = (it.uses || 0) + (entry ? 1 : 0); it.last = TODAY;
+                return;
+            }
+        }
+        FOOD_INDEX = FOOD_INDEX.concat(FoodMatch.buildIndex([{ name: name, kcal: 0, pro: 0, unit: 'g',
+            defined: false, uses: 1, last: TODAY }]));
+    }
+    function flIndexDefine(name, kcal, pro, unit) {
+        if (!window.FoodMatch || !name) return;
+        var key = FoodMatch.fullKey(name);
+        FOOD_INDEX.forEach(function (e) {
+            if (e.key === key) { e.item.kcal = kcal; e.item.pro = pro; e.item.unit = unit; e.item.defined = kcal > 0; e.defined = kcal > 0; }
+        });
+    }
 
     window.flSetName = function (name, mealType) {
         var input = document.getElementById('fl-input-' + mealType);
@@ -610,38 +863,56 @@
             var mt = e.meal_type || 'snack';
             if (byMeal[mt]) byMeal[mt].push(e);
         });
+        // opts.keepAdd (kJ toggle re-render): keep the open add box open. Other callers
+        // keep the old behaviour (re-render closes it; flAddEntry re-opens via toggle).
+        var openAdd = gridEl.querySelector('.fl-inline-add.active');
+        var openMeal = openAdd ? openAdd.id.replace('fl-add-', '') : null;
+        // Share-of-day bars are scaled like the day-fill bar: vs the goal, or vs the
+        // day's total when there's no goal / it's been passed.
+        var dayCal = FL_ENTRIES.reduce(function(s, e) { return s + (e.calories || 0); }, 0);
+        var shareGoal = (window.flGoalCal != null) ? window.flGoalCal : {{ food_goals.calories or 0 }};
+        var shareDen = Math.max(shareGoal > 0 ? shareGoal : 0, dayCal);
         var html = '';
         MEAL_ORDER.forEach(function (mt) {
             var rows = byMeal[mt];
             var mkcal = rows.reduce(function(s, e) { return s + (e.calories || 0); }, 0);
-            html += '<div class="fl-col" data-meal="' + mt + '">';
-            html += '<div class="fl-col-header"><span class="fl-col-title">' + MEAL_LABELS[mt] + '</span></div>';
-            html += '<div class="fl-col-entries">';
-            if (rows.length) {
-                rows.forEach(function (e) {
-                    // Mark ONLY the just-logged entry so its row plays `entryland` once.
-                    // #fl-grid is innerHTML-rebuilt each render, so the class never
-                    // persists to replay on a later render (G4/G11).
-                    var isNew = (opts.animateEntry && opts.animateEntry.id === e.id) ? ' fl-entry-new' : '';
-                    html += '<div class="fl-entry' + isNew + '" data-id="' + e.id + '">'
-                        + '<span class="fl-entry-name" onclick="openFoodCard(' + e.id + ')">' + flH(e.name) + '</span>'
-                        + '<span class="fl-entry-kcal">' + Math.round(e.calories || 0) + '</span>'
-                        + '<span class="fl-entry-pro">' + (e.protein_g || 0).toFixed(1) + 'g</span>'
-                        + '<button type="button" class="fl-del-btn" onclick="flDelete(' + e.id + ')" aria-label="Delete">\u2715</button>'
-                        + '</div>';
-                });
-            } else {
-                html += '<div class="fl-empty">Nothing logged</div>';
+            var label = MEAL_LABELS[mt];
+            // Ledger section: header (title \u00b7 total \u00b7 +), share-of-day bar, rows, inline add.
+            html += '<div class="fl-col' + (rows.length ? '' : ' empty') + '" data-meal="' + mt + '">';
+            html += '<div class="fl-col-header">'
+                + '<span class="fl-col-title">' + label + (rows.length ? '' : ' <span class="fl-none">\u00b7 nothing yet</span>') + '</span>'
+                + (rows.length ? '<span class="fl-col-total">' + flE(mkcal) + '<small>' + flU() + '</small></span>' : '')
+                + '<button type="button" class="fl-plus" onclick="flToggleAdd(\'' + mt + '\')" aria-label="Add to ' + label + '"><span class="msym">add</span></button>'
+                + '</div>';
+            if (rows.length && shareDen > 0) {
+                html += '<div class="fl-share"><i style="width:' + Math.min(100, mkcal / shareDen * 100).toFixed(2) + '%"></i></div>';
             }
+            html += '<div class="fl-col-entries">';
+            rows.forEach(function (e) {
+                // Mark ONLY the just-logged entry so its row plays `entryland` once.
+                // #fl-grid is innerHTML-rebuilt each render, so the class never
+                // persists to replay on a later render (G4/G11).
+                var isNew = (opts.animateEntry && opts.animateEntry.id === e.id) ? ' fl-entry-new' : '';
+                html += '<div class="fl-entry' + isNew + '" data-id="' + e.id + '">'
+                    + '<span class="fl-tick"></span>'
+                    + '<span class="fl-entry-name" onclick="openFoodCard(' + e.id + ')">' + flH(e.name) + '</span>'
+                    + '<span class="fl-entry-kcal">' + flE(e.calories || 0) + '</span>'
+                    + '<span class="fl-entry-pro">' + (e.protein_g || 0).toFixed(1) + 'g</span>'
+                    + '<button type="button" class="fl-del-btn" onclick="flDelete(' + e.id + ')" aria-label="Delete">\u2715</button>'
+                    + '</div>';
+            });
             html += '</div>';
-            html += '<div class="fl-col-footer"><span class="fl-footer-label">Total</span><span class="fl-footer-value">' + Math.round(mkcal) + ' kcal</span></div>';
-            html += '<button type="button" class="fl-add-btn" onclick="flToggleAdd(\'' + mt + '\')">+ add</button>';
             html += '<div class="fl-inline-add" id="fl-add-' + mt + '">'
                 + '<div class="fl-input-row">'
+                + '<div class="fl-input-wrap">'
                 + '<input type="text" id="fl-input-' + mt + '" class="fl-name-input" placeholder="e.g. 78g Chicken" autocomplete="off"'
-                + ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();flAddEntry(\'' + mt + '\');}">'
-                + '<button type="button" class="fl-submit-btn" onclick="flAddEntry(\'' + mt + '\')">Add</button>'
-                + '</div>';
+                + ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fl-ac-' + mt + '"'
+                + ' oninput="flAcInput(\'' + mt + '\')" onkeydown="flAcKey(event,\'' + mt + '\')" onblur="flAcBlur(\'' + mt + '\')">'
+                + '<div class="fl-ac" id="fl-ac-' + mt + '" role="listbox"></div>'
+                + '</div>'
+                + '<button type="button" class="fl-submit-btn" onclick="flSubmit(\'' + mt + '\')">Add</button>'
+                + '</div>'
+                + '<div class="fl-dym" id="fl-dym-' + mt + '"></div>';
             if (RECENT_FOODS && RECENT_FOODS.length) {
                 html += '<div class="fl-recents">';
                 RECENT_FOODS.slice(0, 5).forEach(function (rf) {
@@ -654,6 +925,10 @@
             html += '</div>';
         });
         gridEl.innerHTML = html;
+        if (opts.keepAdd && openMeal) {
+            var reopen = document.getElementById('fl-add-' + openMeal);
+            if (reopen) reopen.classList.add('active');
+        }
 
         // Cumulative calorie + protein bars
         var totalCal = FL_ENTRIES.reduce(function(s, e) { return s + (e.calories || 0); }, 0);
@@ -695,6 +970,61 @@
         if (typeof window.dayFillUpdate === 'function') {
             window.dayFillUpdate(totalCal, goalCal, totalPro, goalPro, coveredMeals, opts);
         }
+        // Home v2: calories over the day — plain per-meal bars + share of the day.
+        (function () {
+            var pie = document.getElementById('hv-pie'), leg = document.getElementById('hv-pie-leg');
+            if (!pie || !leg) return;
+            var kc = MEAL_ORDER.map(function (m) { return byMeal[m].reduce(function (s, e) { return s + (e.calories || 0); }, 0); });
+            var tot = kc.reduce(function (a, b) { return a + b; }, 0);
+            var svg = '';
+            if (tot > 0) {
+                // One slice per food, grouped by meal. Foods within a meal alternate
+                // between full and lighter tints of the meal colour; meal boundaries get
+                // a heavier divider so the meal reads first, then its foods.
+                var a0 = -Math.PI / 2, R = 50, bounds = [];
+                function pt(a) { return (50 + R * Math.cos(a)).toFixed(2) + ' ' + (50 + R * Math.sin(a)).toFixed(2); }
+                MEAL_ORDER.forEach(function (m, i) {
+                    var foods = byMeal[m].filter(function (e) { return (e.calories || 0) > 0; })
+                                         .sort(function (x, y) { return (y.calories || 0) - (x.calories || 0); });
+                    if (!foods.length) return;
+                    bounds.push(a0);
+                    foods.forEach(function (f, j) {
+                        var share = (f.calories || 0) / tot, a1 = a0 + share * Math.PI * 2;
+                        var fill = 'var(--meal-' + m + ')';
+                        var tip = '<title>' + flH(f.name) + ' · ' + flE(f.calories).toLocaleString() + ' ' + flU() +
+                                  ' · ' + Math.round(share * 100) + '% (' + MEAL_LABELS[m] + ')</title>';
+                        var d = share >= 0.9999
+                            ? 'M50 0 A50 50 0 1 1 49.99 0 Z'
+                            : 'M50 50 L' + pt(a0) + ' A50 50 0 ' + ((a1 - a0) > Math.PI ? 1 : 0) + ' 1 ' + pt(a1) + ' Z';
+                        svg += '<path class="hv-pf" data-id="' + f.id + '" d="' + d + '" style="fill:' + fill + '">' + tip + '</path>';
+                        a0 = a1;
+                    });
+                });
+                if (bounds.length > 1) bounds.forEach(function (a) {
+                    svg += '<line class="hv-pm" x1="50" y1="50" x2="' + pt(a).replace(' ', '" y2="') + '"/>';
+                });
+            }
+            var _prevIds = window._hvPieIds || null;
+            window._hvPieIds = {};
+            svg = svg.replace(/class="hv-pf" data-id="(\d+)"/g, function (all, id) {
+                window._hvPieIds[id] = 1;
+                return (_prevIds && !_prevIds[id] && opts.animateEntry) ? 'class="hv-pf new" data-id="' + id + '"' : all;
+            });
+            pie.innerHTML = svg ? '<svg viewBox="0 0 100 100" role="img" aria-label="Calories by meal">' + svg + '</svg>' : '';
+            leg.innerHTML = MEAL_ORDER.map(function (m, i) {
+                var pct = tot > 0 ? Math.round(kc[i] / tot * 100) : 0;
+                return '<div class="hv-pl' + (kc[i] > 0 ? '' : ' empty') + '" style="--mc:var(--meal-' + m + ')"><i></i><span>' +
+                       MEAL_LABELS[m] + '</span><b>' + flE(kc[i]).toLocaleString() + '<em>' + pct + '%</em></b></div>';
+            }).join('');
+            if (opts.animateEntry && svg.indexOf('hv-pf new') > -1) {
+                pie.classList.remove('bump'); void pie.offsetWidth; pie.classList.add('bump');
+                var nm = opts.animateEntry.meal_type || (FL_ENTRIES.filter(function (e) { return e.id === opts.animateEntry.id; })[0] || {}).meal_type;
+                var li = MEAL_ORDER.indexOf(nm);
+                if (li > -1 && leg.children[li]) leg.children[li].classList.add('bump');
+            }
+            var t = document.getElementById('hv-mb-total');
+            if (t) t.textContent = flE(totalCal).toLocaleString() + ' ' + flU();
+        })();
 
         if (opts.animateEntry) {
             var addedCal = opts.animateEntry.calories  || 0;
@@ -814,6 +1144,7 @@
             });
             if (!res.ok) throw new Error('Server error');
             var data = await res.json();
+            flIndexDefine(defineCtx ? defineCtx.baseName : null, cal, pro, defineCtx ? defineCtx.unitType : 'g');
             window.flCloseDefineDialog();
             if (data.entry) {
                 var idx = -1;
@@ -844,26 +1175,51 @@
     };
 
     window.flRender = flRender;   // Day-fill settings re-renders after a goal change
+
+    // Linked hover: a food row lights its block in the day-fill bar (and vice versa,
+    // wired in _day_fill.html). Delegated once — #fl-grid is innerHTML-rebuilt.
+    (function () {
+        var grid = document.getElementById('fl-grid');
+        if (!grid) return;
+        var cur = null;
+        grid.addEventListener('mouseover', function (ev) {
+            var row = ev.target.closest('.fl-entry');
+            var id = row ? +row.getAttribute('data-id') : null;
+            if (id === cur) return;
+            cur = id;
+            if (typeof window.dfHotSeg === 'function') window.dfHotSeg(id, id != null);
+            document.querySelectorAll('#hv-pie .hv-pf').forEach(function (p) { p.classList.toggle('hot', id != null && +p.dataset.id === id); });
+            var ps = document.querySelector('#hv-pie svg'); if (ps) ps.classList.toggle('linked', id != null);
+        });
+        grid.addEventListener('mouseleave', function () {
+            cur = null;
+            if (typeof window.dfHotSeg === 'function') window.dfHotSeg(null, false);
+            document.querySelectorAll('#hv-pie .hv-pf.hot').forEach(function (p) { p.classList.remove('hot'); });
+            var ps = document.querySelector('#hv-pie svg'); if (ps) ps.classList.remove('linked');
+        });
+    })();
+    // Home v2: hovering a pie slice lights its food row in Today's food (reverse of the
+    // row → slice link above). Delegated once — #hv-pie is innerHTML-rebuilt by flRender.
+    (function () {
+        var pie = document.getElementById('hv-pie');
+        if (!pie) return;
+        function hot(id) {
+            document.querySelectorAll('#fl-grid .fl-entry').forEach(function (r) {
+                r.classList.toggle('hot', id != null && +r.getAttribute('data-id') === id);
+            });
+        }
+        pie.addEventListener('mouseover', function (ev) {
+            var s = ev.target.closest('.hv-pf');
+            hot(s ? +s.dataset.id : null);
+        });
+        pie.addEventListener('mouseleave', function () { hot(null); });
+    })();
     flRender();
 })();
 </script>
 
-{# ── Weekly food goals · quest-log panel (shared partial) ──────────── #}
-{% include '_goals_panel.html' %}
-
-{# ── Private nicotine counter · capability-gated panel (§3.4 / §9) ──── #}
-{% if 'nicotine_counter' in profile_caps %}
-{% include 'panels/_nicotine_counter.html' %}
-{% endif %}
-
-{# ── Last session (shared multi-type partial) ──────────────────────── #}
-{% include '_last_session.html' %}
-
-{# ── Weight over time · Viz 2 (shared partial) ─────────────────────── #}
-{% include '_weight_chart.html' %}
-
-{# ── Engine slot · workout-specific home content (scheme viz / ladder stats) ── #}
-{% if current_engine %}{% include current_engine.home_partial %}{% endif %}
+{# ── Engine slot · workout-specific home content — gym-related, profile 1 only ── #}
+{% if current_engine and 'gym_panels' in profile_caps %}{% include current_engine.home_partial %}{% endif %}
 
 <script>
 function editWeight() {

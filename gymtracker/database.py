@@ -599,6 +599,15 @@ def init_db():
            ON CONFLICT(profile_id, capability_key) DO NOTHING""",
         (_dt_nic.utcnow().isoformat() + 'Z',)
     )
+    # Home v2 (2026-11-23): gym-related home panels + weekly food goals are
+    # profile-1-only. Same idempotent capability seed as nicotine_counter.
+    for _cap in ('gym_panels', 'food_goals'):
+        conn.execute(
+            """INSERT INTO profile_capabilities (profile_id, capability_key, granted_at)
+               VALUES (1, ?, ?)
+               ON CONFLICT(profile_id, capability_key) DO NOTHING""",
+            (_cap, _dt_nic.utcnow().isoformat() + 'Z',)
+        )
 
     # Profile-scoped exercise-bank configuration. Canonical exercise identity
     # remains in exercises; per-scope overrides and enable/disable live here.
@@ -2899,27 +2908,90 @@ def get_food_library():
     return [dict(r) for r in rows]
 
 
+# Loose quantity prefix used ONLY to clean recent-food chips / suggestion names
+# (never for macro scaling): "1 Spoon", "1/2 Cup", "250 Gms", "2 Slices of",
+# "1 Small", "3x", "140g". Mirrors splitQty() in static/js/food_match.js.
+_CHIP_QTY_RE = _re_db.compile(
+    r'^(?:\d+\s*/\s*\d+|\d*\.?\d+)\s*(?:g|gm|gms|gram|grams|ml|kg|l|oz|lb|lbs|x)?\s+'
+    r'(?:(?:small|medium|large|big|mini|regular)\s+)?'
+    r'(?:(?:cups?|spoons?|tbsps?|tsps?|tablespoons?|teaspoons?|bowls?|slices?|pieces?|scoops?'
+    r'|handfuls?|glass(?:es)?|serves?|servings?)\s+(?:of\s+)?)?(.+)$', _re_db.IGNORECASE)
+_CHIP_SUFFIX_RE = _re_db.compile(
+    r'^(.+?)\s+(?:x\s*\d*\.?\d+|\d*\.?\d+\s*(?:g|gm|gms|ml|kg|l|oz|lb|x))\s*$', _re_db.IGNORECASE)
+
+
+def _strip_chip_qty(name):
+    """Best-effort removal of any leading/trailing quantity from a logged name."""
+    s = ' '.join((name or '').strip().split())
+    m = _CHIP_QTY_RE.match(s)
+    if m:
+        s = m.group(1).strip()
+    m = _CHIP_SUFFIX_RE.match(s)
+    if m:
+        s = m.group(1).strip()
+    return s
+
+
 def get_recent_foods(profile_id=1, limit=8):
     """Most-recently-logged distinct foods for quick re-logging. Returns clean base
-    names (quantity prefixes stripped), de-duplicated by canonical key, newest first."""
+    names with ALL quantity forms stripped, preferring the food-library spelling
+    when the name resolves to a library item. De-duplicated, newest first."""
     conn = get_db()
     rows = conn.execute(
         "SELECT name FROM food_log WHERE profile_id=? ORDER BY id DESC LIMIT 200",
         (profile_id,)
     ).fetchall()
-    conn.close()
     seen, result = set(), []
     for r in rows:
-        parsed = _parse_entry_name(r['name'])
-        base   = parsed['base_name'] or r['name']
-        key    = parsed['key']
+        base = _strip_chip_qty(r['name']) or r['name']
+        key  = _food_key(base)
         if not key or key in seen:
             continue
         seen.add(key)
-        result.append(base)
+        item = _lookup_food_item(conn, key)
+        result.append(item['name'] if item else _display_name(base))
         if len(result) >= limit:
             break
+    conn.close()
     return result
+
+
+def get_food_suggestions(profile_id=1):
+    """Food library rows for the TODAY-page autofill (static/js/food_match.js).
+
+    One dict per food_items row: name, kcal/pro (per 100g or per unit), unit,
+    defined (calories > 0), plus this profile's usage — `uses` (times logged) and
+    `last` (most recent log date). Usage is attributed by canonical key of the
+    quantity-stripped logged name, so '140g Chicken' counts toward 'Chicken'."""
+    conn = get_db()
+    items = conn.execute(
+        "SELECT name, name_key, calories, protein_g, unit_type FROM food_items"
+    ).fetchall()
+    logs = conn.execute(
+        "SELECT name, MAX(date) AS last, COUNT(*) AS n FROM food_log "
+        "WHERE profile_id=? GROUP BY name", (profile_id,)
+    ).fetchall()
+    conn.close()
+    usage = {}
+    for r in logs:
+        k = _food_key(_strip_chip_qty(r['name']) or r['name'])
+        u = usage.setdefault(k, {'uses': 0, 'last': ''})
+        u['uses'] += r['n']
+        if (r['last'] or '') > u['last']:
+            u['last'] = r['last'] or ''
+    out = []
+    for it in items:
+        k = it['name_key'] or _food_key(it['name'])
+        u = usage.get(k, {'uses': 0, 'last': ''})
+        out.append({
+            'name': it['name'],
+            'kcal': round(it['calories'] or 0, 1),
+            'pro': round(it['protein_g'] or 0, 1),
+            'unit': it['unit_type'] or 'g',
+            'defined': (it['calories'] or 0) > 0,
+            'uses': u['uses'], 'last': u['last'],
+        })
+    return out
 
 
 def get_food_history(profile_id=1):

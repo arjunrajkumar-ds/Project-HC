@@ -7,7 +7,7 @@ from urllib.parse import quote as _urlquote
 from datetime import date as date_type, timedelta
 from flask import Flask, render_template, request, redirect, url_for, session, abort
 from datetime import datetime as _datetime
-from .database import init_db, get_db, get_session_cardio, get_cardio_choices, log_cardio_session, get_muscle_group_activity, bank_scope_for_profile, get_fatigue_state, get_sessions_with_headlines, get_session_detail_with_progression, get_macro_goals, set_macro_goals, sync_food_log_from_library, get_food_log, add_food_entry, log_food_entry, delete_food_entry, get_pending_foods, define_food_item, delete_food_item, get_food_history, get_recent_foods, get_food_library, get_food_components, get_food_component_mode, save_food_components, save_food_components_pct, get_profiles, _parse_qty_name, _parse_gram_prefix, _food_key, log_food_reconciliation, get_food_reconciliations, log_body_weight, get_body_weight, get_body_weight_history, get_pilates_session, get_mission_progress, clear_mission_stage, get_exercise_tallies, bump_exercise_tally, ack_exercise_tally, get_crew_status, get_food_types, create_food_type, update_food_type, delete_food_type, count_foods_with_type, get_distinct_source_names, enrich_log_entries, get_goal_foods, add_food_goal, update_food_goal, delete_food_goal, get_weekly_goal_progress, get_workout_engine, set_workout_engine, get_profile_capabilities, has_capability, grant_capability, revoke_capability, nicotine_bump, nicotine_undo, get_nicotine_today, get_nicotine_week
+from .database import init_db, get_db, get_session_cardio, get_cardio_choices, log_cardio_session, get_muscle_group_activity, bank_scope_for_profile, get_fatigue_state, get_sessions_with_headlines, get_session_detail_with_progression, get_macro_goals, set_macro_goals, sync_food_log_from_library, get_food_log, add_food_entry, log_food_entry, delete_food_entry, get_pending_foods, define_food_item, delete_food_item, get_food_history, get_recent_foods, get_food_suggestions, get_food_library, get_food_components, get_food_component_mode, save_food_components, save_food_components_pct, get_profiles, _parse_qty_name, _parse_gram_prefix, _food_key, log_food_reconciliation, get_food_reconciliations, log_body_weight, get_body_weight, get_body_weight_history, get_pilates_session, get_mission_progress, clear_mission_stage, get_exercise_tallies, bump_exercise_tally, ack_exercise_tally, get_crew_status, get_food_types, create_food_type, update_food_type, delete_food_type, count_foods_with_type, get_distinct_source_names, enrich_log_entries, get_goal_foods, add_food_goal, update_food_goal, delete_food_goal, get_weekly_goal_progress, get_workout_engine, set_workout_engine, get_profile_capabilities, has_capability, grant_capability, revoke_capability, nicotine_bump, nicotine_undo, get_nicotine_today, get_nicotine_week
 from .swim_routes import bp as swim_bp
 from .pilates_routes import bp as pilates_bp
 from .database import TIER_BOUNDS
@@ -156,7 +156,7 @@ SHARED_ENDPOINTS = {
 # the legacy deny-list also contained stale names — progression*/exercise_delete —
 # that are no longer routes, so they are intentionally dropped.)
 _SCHEME_ROUTES = {
-    'train', 'analytics', 'exercises', 'session_new',
+    'train', 'train_past', 'analytics', 'exercises', 'session_new',
     'exercise_db', 'command_centre',
 }
 
@@ -175,7 +175,7 @@ _SCHEME_NAV = [
     {'href': '/',          'icon': '⌂', 'label': 'Today',
      'active': "request.path == '/'"},
     {'href': '/train',     'icon': '◉', 'label': 'Train',
-     'active': "request.path == '/train' or request.path == '/exercise-db' or request.path.startswith('/sessions') or request.path.startswith('/swim') or request.path.startswith('/pilates')"},
+     'active': "request.path.startswith('/train') or request.path == '/exercise-db' or request.path.startswith('/sessions') or request.path.startswith('/swim') or request.path.startswith('/pilates')"},
     {'href': '/food',      'icon': '◈', 'label': 'Food',
      'active': "request.path.startswith('/food')"},
     {'href': '/analytics', 'icon': '▲', 'label': 'Stats',
@@ -412,6 +412,7 @@ def missions_clear():
 _CSRF_EXEMPT = {
     None,
     'static',
+    'service_worker',
     'profiles',
     'profiles_select'}
 
@@ -438,6 +439,24 @@ def require_profile():
     return None
 
 app.before_request(require_profile)
+
+
+@app.after_request
+def _mark_ours(resp):
+    # The service worker keeps only responses carrying this, so a tunnel's
+    # interstitial (ngrok's browser warning) or a proxy error is never kept.
+    resp.headers['X-Gymtracker'] = '1'
+    return resp
+
+
+@app.route('/sw.js')
+def service_worker():
+    """Served from the root so it may control /train (scope '/'). D54."""
+    from flask import send_from_directory
+    resp = send_from_directory(_os.path.join(app.static_folder, 'js'), 'sw.js', mimetype='application/javascript')
+    resp.headers['Service-Worker-Allowed'] = '/'
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
 
 def get_activity_calendar():
     '''Return {date_iso: [type, ...]} for the past ~54 weeks.'''
@@ -566,19 +585,14 @@ def _home_week_metrics(profile_id, today, monday, goals, week_days):
 # build_scheme_home_context passes include_today=is_today_session_finished(), so a
 # finished today counts on the home panel — _build_scheme_viz still only ever
 # counts days that are done.
-SCHEME_VIZ_THRESHOLD = 5
+SCHEME_VIZ_THRESHOLD = 5   # legacy default; per-tier mastery now comes from accumulation.mastery_for (D40)
 
 
 def _gym_tier_ladder(tier):
-    """The ordered rungs of a gym tier as (sets, reps), sets the outer loop."""
-    bounds = TIER_BOUNDS.get(tier)
-    if not bounds:
-        return []
-    smin, smax = bounds['sets']
-    rmin, rmax = bounds['reps']
-    return [(sets_, reps_)
-            for sets_ in range(smin, smax + 1)
-            for reps_ in range(rmin, rmax + 1)]
+    """The ordered rungs of a gym tier as (sets, reps), in VOLUME order (D19):
+    total reps ascending, ties to fewer sets. Single source: accumulation.rungs."""
+    from .accumulation import rungs
+    return rungs(tier)
 
 
 def _scheme_pass_counts(rows):
@@ -627,7 +641,8 @@ def _build_scheme_viz(threshold=None, include_today=False):
     session is finished (Feature 02b). The pass logic is unchanged — it is shared
     with the finish recap through _scheme_pass_counts.
     """
-    T = max(1, int(threshold if threshold is not None else SCHEME_VIZ_THRESHOLD))
+    from .accumulation import mastery_for
+    _T = (lambda tier: max(1, int(threshold))) if threshold is not None else mastery_for
     rows = get_weight_rep_day_groups(max_tier=3, before_today=not include_today)
     per_ex = _scheme_pass_counts(rows)
 
@@ -636,6 +651,7 @@ def _build_scheme_viz(threshold=None, include_today=False):
         ladder = _gym_tier_ladder(ex['tier'])
         if not ladder:
             continue
+        T = _T(ex['tier'])
 
         pass_counts = ex['pass_counts']   # (col_index, weight) -> passes
         if not pass_counts:
@@ -697,7 +713,8 @@ def _scheme_delta(live, day=None, threshold=None):
     after when D is a past day, because _home_rows gates today on its finished
     state.
     """
-    T = max(1, int(threshold if threshold is not None else SCHEME_VIZ_THRESHOLD))
+    from .accumulation import mastery_for
+    _T = (lambda tier: max(1, int(threshold))) if threshold is not None else mastery_for
     today = training_today()
     D = day or today
     all_rows = get_weight_rep_day_groups(before_today=False)
@@ -723,6 +740,7 @@ def _scheme_delta(live, day=None, threshold=None):
         ladder = _gym_tier_ladder(aex['tier'])
         if not ladder:
             continue
+        T = _T(aex['tier'])
         bpc = (before.get(exid) or {}).get('pass_counts', {}) if before.get(exid) else {}
         apc = aex['pass_counts']
         # weights where some rung's pass count rose on D, heaviest first.
@@ -760,6 +778,122 @@ def _scheme_delta(live, day=None, threshold=None):
                 'mastered': mastered,
             })
     return items
+
+
+
+# ── Home v2 (docs/PLAN-home-redesign-v2.md) ───────────────────────────────
+# Status vocabulary for the This-week grid: hit · par (partial/over) · mis · rest · up.
+HOME_CAL_HIT_BAND = 0.10      # within ±10% of goal = hit (locked 2026-11-23)
+HOME_CAL_PARTIAL_BAND = 0.25  # 10–25% off = partial; >25% off = missed
+HOME_PROT_PARTIAL = 0.70      # protein: >=100% hit, 70–99% partial, <70% missed
+
+
+def home_cal_status(cal, goal):
+    if not goal or goal <= 0:
+        return 'rest'
+    if not cal:
+        return 'mis'
+    off = abs(cal - goal) / goal
+    if off <= HOME_CAL_HIT_BAND:
+        return 'hit'
+    return 'par' if off <= HOME_CAL_PARTIAL_BAND else 'mis'
+
+
+def home_prot_status(prot, goal):
+    if not goal or goal <= 0:
+        return 'rest'
+    r = (prot or 0) / goal
+    if r >= 1:
+        return 'hit'
+    return 'par' if r >= HOME_PROT_PARTIAL else 'mis'
+
+
+def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gym):
+    """This-week grid + Weekly summary for home v2.
+
+    Past days are scored; today is scored only once it is a hit (otherwise it is
+    still in progress → 'up'); future days are 'up'. Training rows exist only when
+    `gym` (the profile holds gym_panels)."""
+    sunday = monday + timedelta(days=6)
+    db = get_db()
+    rows = db.execute(
+        'SELECT date, COALESCE(SUM(calories),0) AS cal, COALESCE(SUM(protein_g),0) AS prot '
+        'FROM food_log WHERE date BETWEEN ? AND ? AND profile_id=? GROUP BY date',
+        (monday.isoformat(), sunday.isoformat(), pid)).fetchall()
+    db.close()
+    by_day = {r['date']: r for r in rows}
+    cal_goal = (goals or {}).get('calories') or 0
+    prot_goal = (goals or {}).get('protein_g') or 0
+
+    grid, cal_hits, prot_hits, gym_done, mt_done = [], 0, 0, 0, 0
+    days_scored = 0
+    for wd in week_days:
+        d = date_type.fromisoformat(wd['date'])
+        r = by_day.get(wd['date'])
+        cal = (r['cal'] if r else 0) or 0
+        prot = (r['prot'] if r else 0) or 0
+        acts = wd.get('activities') or []
+        cs, ps = home_cal_status(cal, cal_goal), home_prot_status(prot, prot_goal)
+        if d > today:
+            cs = ps = 'up'
+        elif d == today:
+            cs = cs if cs == 'hit' else 'up'
+            ps = ps if ps == 'hit' else 'up'
+        if d <= today:
+            days_scored += 1
+            cal_hits += cs == 'hit'
+            prot_hits += ps == 'hit'
+        trained = bool([x for x in acts if x != 'recovery'])
+        if 'gym' in acts:
+            gym_done += 1
+        if 'muay_thai' in acts:
+            mt_done += 1
+        if d > today:
+            ts = 'up'
+        elif trained:
+            ts = 'hit'
+        else:
+            ts = 'up' if d == today else 'rest'
+        cell = {'date': wd['date'], 'day_short': wd['day_short'], 'day_num': wd['day_num'],
+                'is_today': d == today, 'cal': cs, 'prot': ps, 'acts': acts}
+        if gym:
+            cell['train'] = ts
+        grid.append(cell)
+
+    summary = []
+    if gym:
+        target = int((goals or {}).get('workout_target') or 5)
+        summary.append({'key': 'gym', 'icon': 'fitness_center', 'label': 'Gym', 'done': gym_done, 'planned': target})
+        summary.append({'key': 'muay_thai', 'icon': 'sports_mma', 'label': 'Muay Thai', 'done': mt_done, 'planned': None})
+    summary.append({'key': 'cal', 'icon': 'local_fire_department', 'label': 'Calories', 'sub': 'in ±10%',
+                    'done': cal_hits, 'planned': days_scored})
+    summary.append({'key': 'prot', 'icon': 'egg_alt', 'label': 'Protein', 'sub': 'hit',
+                    'done': prot_hits, 'planned': days_scored})
+    if weekly_goals:
+        summary.append({'key': 'goals', 'icon': 'flag', 'label': 'Food goals',
+                        'done': sum(min(g.get('progress') or 0, g.get('target') or 0) for g in weekly_goals),
+                        'planned': sum((g.get('target') or 0) for g in weekly_goals)})
+    for s in summary:
+        p = s['planned']
+        s['pct'] = round(min(s['done'] / p, 1) * 100) if p else None
+    return {'grid': grid, 'summary': summary,
+            'streak_days': (streak or {}).get('days', 0) if gym else None,
+            'range': '%d – %d %s' % (monday.day, sunday.day, sunday.strftime('%b'))}
+
+
+def _home_top_foods(pid, start_iso, end_iso, limit=5):
+    """Top calorie contributors between two dates (inclusive), by food name."""
+    db = get_db()
+    rows = db.execute(
+        'SELECT name, SUM(calories) AS kcal, COUNT(*) AS n FROM food_log '
+        'WHERE profile_id=? AND date BETWEEN ? AND ? GROUP BY LOWER(name) '
+        'HAVING SUM(calories) > 0 ORDER BY kcal DESC',
+        (pid, start_iso, end_iso)).fetchall()
+    db.close()
+    total = sum(r['kcal'] or 0 for r in rows)
+    out = [{'name': r['name'], 'kcal': round(r['kcal'] or 0), 'n': r['n'],
+            'pct': round((r['kcal'] or 0) / total * 100) if total else 0} for r in rows[:limit]]
+    return {'items': out, 'total': round(total)}
 
 
 def _shared_home_context(pid, today, actual_today):
@@ -833,6 +967,7 @@ def _shared_home_context(pid, today, actual_today):
     food_entries = [dict(r) for r in food_rows]
     enrich_log_entries(food_entries)
     recent_foods = get_recent_foods(pid, limit=8)
+    food_suggestions = get_food_suggestions(pid)   # TODAY autofill (food_match.js)
 
     # Superset week_days: multi-type activities (scheme) + gym `active` flag (ladder).
     week_session_rows = db.execute(
@@ -858,38 +993,60 @@ def _shared_home_context(pid, today, actual_today):
             for _a in _acts:
                 if _a not in bucket:
                     bucket.append(_a)
+    # 40-hour cycle week board (scheme engine): per-day pillar glyphs, active
+    # recovery as its own kind (not counted toward the workouts target, D16) and
+    # Cycle coverage bands. See logic/shared/ui-components.md § Week board.
+    week_cycle = None
+    if get_workout_engine(pid) == 'scheme':
+        try:
+            from .programs.cycle import week_summary
+            week_cycle = week_summary(monday.isoformat(), sunday.isoformat())
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('week_summary failed: %s', e)
     week_days = []
     for i in range(7):
         day = monday + timedelta(days=i)
         day_iso = day.isoformat()
-        acts = week_activity.get(day_iso, [])
+        acts = list(week_activity.get(day_iso, []))
+        cyc = (week_cycle or {}).get('days', {}).get(day_iso)
+        if cyc and cyc['kind'] == 'recovery' and 'gym' in acts:
+            acts = [a for a in acts if a != 'gym'] + ['recovery']
         week_days.append({
             'date': day_iso, 'iso': day_iso,
             'day_short': day.strftime('%a'), 'day_num': day.day,
             'is_today': day == today, 'is_past': day < today,
-            'activities': acts, 'active': 'gym' in acts})
+            'activities': acts, 'active': 'gym' in acts, 'cycle': cyc})
 
     macro = {'cal': (food_totals.get('calories') or 0), 'cal_goal': ((macro_goals or {}).get('calories') or 0),
              'prot': (food_totals.get('protein_g') or 0), 'prot_goal': ((macro_goals or {}).get('protein_g') or 0)}
     workouts, adherence, streak = _home_week_metrics(pid, today, monday, macro_goals, week_days)
-    weekly_goals = get_weekly_goal_progress(pid, monday.isoformat(), sunday.isoformat())
-    goal_foods = get_goal_foods()
-
     # Capability set + (privately) nicotine data, read only when the capability is held.
     caps = get_profile_capabilities(pid)
+    # Weekly food goals are profile-capability-gated (home v2): not read otherwise.
+    if 'food_goals' in caps:
+        weekly_goals = get_weekly_goal_progress(pid, monday.isoformat(), sunday.isoformat())
+        goal_foods = get_goal_foods()
+    else:
+        weekly_goals, goal_foods = [], []
+    home_week = _home_v2_week(pid, today, monday, macro_goals, week_days, weekly_goals,
+                              streak, 'gym_panels' in caps)
+    top_foods = {'wk': _home_top_foods(pid, monday.isoformat(), today_iso),
+                 'td': _home_top_foods(pid, today_iso, today_iso)}
     nic_today = get_nicotine_today(pid) if 'nicotine_counter' in caps else 0
     nic_week = get_nicotine_week(pid, monday.isoformat(), sunday.isoformat()) if 'nicotine_counter' in caps else []
 
     return {
         'today': today_iso, 'is_today': is_today, 'prev_date': prev_date, 'next_date': next_date,
-        'week_days': week_days, 'last_session': last_session,
+        'week_days': week_days, 'week_cycle': week_cycle, 'last_session': last_session,
         'today_weight': today_weight,
         'weight_history': [dict(r) for r in (weight_history or [])],
         'macro': macro, 'macro_goals': macro_goals, 'food_goals': macro_goals,
         'workouts': workouts, 'adherence': adherence, 'streak': streak,
         'food_entries': food_entries, 'recent_foods': recent_foods,
+        'food_suggestions': food_suggestions,
         'food_totals': food_totals,
         'weekly_goals': weekly_goals, 'goal_foods': goal_foods,
+        'home_week': home_week, 'top_foods': top_foods,
         # Energy display: DB is canonical kcal; the Day-fill panel offers a
         # client-side kcal/kJ toggle and uses this factor to convert for display
         # only (see gymtracker/energy.py — single source of truth for the factor).
@@ -2035,21 +2192,63 @@ def api_gym_log_set():
     if raw_date and day is None:
         return {'ok': False, 'error': 'Invalid or future date'}, 400
 
+    # Offline outbox (logic/shared/session-model.md): `client_id` makes the call
+    # idempotent, `client_ts` (epoch ms) is when the set was actually lifted, so
+    # a set synced minutes or hours later keeps its place in the chronology and
+    # lands on the training day it belongs to, even across the 4 AM rollover.
+    from .programs import ensure_schema
+    import re as _re
+    ensure_schema()
+    client_id = str(data.get('client_id') or '').strip()
+    client_id = client_id if _re.fullmatch(r'[A-Za-z0-9_-]{8,64}', client_id) else None
+    recorded_at = None
+    if client_id:
+        from .gym_bank import _gym_db
+        conn = _gym_db()
+        dup = conn.execute("SELECT id FROM gym_progression WHERE client_id = ?", (client_id,)).fetchone()
+        conn.close()
+        if dup:
+            live = get_live_session_state(day)
+            return {'ok': True, 'id': dup['id'], 'duplicate': True,
+                    'workout_so_far': live, 'checklist': live['muscles']}
+        import time as _time
+        from datetime import timezone as _tz
+        from .gym_bank import ROLLOVER_HOUR as _RH
+        ts = _safe_float(data.get('client_ts'), 0.0) / 1000.0
+        now = _time.time()
+        if ts and (now - 48 * 3600) <= ts <= (now + 120) and not day:
+            local = _datetime.fromtimestamp(ts)                      # process TZ = Melbourne
+            t_day = (local - timedelta(hours=_RH)).date().isoformat()
+            today_ = training_today()
+            if t_day <= today_:                                      # a clock ahead of ours never opens tomorrow
+                if t_day != today_:
+                    day = t_day                                      # queued before the rollover
+                recorded_at = _datetime.fromtimestamp(ts, _tz.utc).strftime('%Y-%m-%d %H:%M:%S')
+
     try:
         session_id = get_or_create_today_gym_session(day)
         # Back-dated sets must carry a recorded_at inside the target training
         # day; otherwise every recorded_at-grouped view (undo, PREV column, week
-        # board) files them under today. Noon stamp mirrors the session row.
-        recorded_at = (day + " 12:00:00") if day else None
+        # board) files them under today. D56: 2 PM plus one second per set
+        # already in the session, so they stay strictly ordered instead of
+        # sharing a timestamp and relying on the `id` tie-break.
+        if recorded_at is None and day:
+            from .gym_bank import backdate_stamp, _gym_db as _db
+            _c = _db()
+            _n = _c.execute("SELECT COUNT(*) AS n FROM gym_progression WHERE session_id = ?",
+                            (session_id,)).fetchone()['n']
+            _c.close()
+            recorded_at = backdate_stamp(day, _n)
         log_id = log_gym_set(
             exercise_id, weight_kg, reps, sets=1, successful=successful,
             session_id=session_id, duration_s=duration_s,
             distance_m=distance_m, setting=setting, recorded_at=recorded_at,
+            client_id=client_id,
         )
         live = get_live_session_state(day)
     except Exception as e:
         return {'ok': False, 'error': f'Could not save the set: {e}'}, 500
-    return {'ok': True, 'id': log_id,
+    return {'ok': True, 'id': log_id, 'day': day or training_today(),
             'workout_so_far': live, 'checklist': live['muscles']}
 
 
@@ -2103,7 +2302,13 @@ def api_gym_exercise_prefill(exercise_id):
     raw_date = request.args.get('date', '').strip()
     before = _valid_training_day(raw_date) if raw_date else None
     prev = get_previous_session_sets(exercise_id, before=before)
-    return {'ok': True,
+    # Rung track + suggestion for the card (D32), counting today's WORKING sets.
+    from .accumulation import exercise_track
+    live = get_live_session_state(before)
+    today = [s for s in (live.get('sets') or [])
+             if s['exercise_id'] == exercise_id and s.get('phase') not in ('warm', None)]
+    track = exercise_track(ex, today, before_day=before, prefer_next=True)
+    return {'ok': True, 'track': track,
             'tracking_type': ex.get('tracking_type', 'weight_reps'),
             'name': ex.get('name'),
             'engagement': _cardio_spec(ex.get('engagement')),
@@ -2160,6 +2365,420 @@ def api_gym_set_delete():
             'workout_so_far': fresh, 'checklist': fresh['muscles']}
 
 
+@app.route('/train/past')
+def train_past():
+    """The past-session composer (D57).
+
+    A transcription surface, deliberately separate from /train: /train is
+    "working out right now" and carries a live session, an outbox, a rest timer
+    and a service worker. Entering a workout you did on Tuesday shares none of
+    that — it only needs the bank and a date.
+
+    The page gets a flat, minimal bank: id, name, group, tier and tracking_type
+    for every loggable (enabled, non-archived) exercise. Fa Jin (tier 4) IS
+    included here, unlike /train's picker, because a past session may well have
+    had one and there is no "recommend a primer" flow to keep it out of.
+    """
+    tree = get_gym_bank_grouped()
+    groups, by_id = [], {}
+    for group in tree:
+        exs = []
+        for fi, fn in enumerate(group['functions']):
+            for ei, e in enumerate(fn['exercises']):
+                if not e.get('is_enabled') or e.get('archived_at'):
+                    continue
+                eng = e.get('engagement') or {}
+                row = {'id': e['id'], 'name': e['name'], 'tier': e['tier'],
+                       'group': group['key'], 'group_label': group['label'],
+                       'function': fn['key'] or '', 'function_label': fn['label'] or '',
+                       'tracking_type': e.get('tracking_type') or 'weight_reps',
+                       # Cardio machines say which extra fields they take (distance,
+                       # setting); timed work may carry a default length (target_s).
+                       'distance': bool(eng.get('distance')) if isinstance(eng, dict) else False,
+                       'setting': bool(eng.get('setting')) if isinstance(eng, dict) else False,
+                       'target_s': (eng.get('target_s') if isinstance(eng, dict) else None),
+                       '_order': (fi, ei)}
+                exs.append(row)
+                by_id[e['id']] = row
+        if exs:
+            # Lifts read best by tier; cardio by the bank's own function order,
+            # so machines come first and the Muay Thai functions stay together.
+            if group['key'] == 'cardio':
+                exs.sort(key=lambda r: r['_order'])
+            else:
+                exs.sort(key=lambda r: (r['tier'], r['name']))
+            for r in exs:
+                r.pop('_order', None)
+            groups.append({'key': group['key'], 'label': group['label'], 'exercises': exs})
+    return render_template('train_past.html', groups=groups,
+                           exercises=list(by_id.values()),
+                           actual_today=date_type.today().isoformat())
+
+
+# ── Past-session composer (D57, docs/PLAN-past-session-composer.md) ─────────
+# Ceilings for a back-filled receipt. These are not the per-set ceilings above
+# (which guard the VALUE of one set); these guard how many rows one request can
+# write, because a line expands to `sets` rows and a typo would otherwise be an
+# unbounded insert.
+_MAX_BACKFILL_SETS_PER_LINE = 20
+_MAX_BACKFILL_LINES = 60
+
+
+@app.route('/api/gym/session/backfill', methods=['POST'])
+def api_gym_session_backfill():
+    """Write a whole past session in one call, then finish and stamp it.
+
+    The composer posts STRUCTURED lines, never prose (D57): the client parses
+    the text and renders the receipt, and what it renders is exactly what it
+    sends. A server-side re-parse would be a second grammar that could drift
+    from the preview, which is the one failure the two-pane editor must not
+    have. /api/import-history keeps its own parser for the bulk/CLI path.
+
+    Request:
+      {date: 'YYYY-MM-DD',
+       lines: [{exercise_id, sets, reps?, weight_kg?, duration_s?}, ...],
+       replace: false}
+
+    Each line expands to `sets` INDIVIDUAL rows — the modern shape. The legacy
+    import_history rows (session_id NULL, bare date, sets collapsed into one
+    row) are why gym_bank still carries COALESCE(sets, 1) and the
+    length(recorded_at) <= 10 branch; nothing written from here adds to that.
+
+    One call rather than N x /api/gym/log-set, for two reasons: a half-written
+    past session is worse than none, and N calls would re-stamp N times instead
+    of once at the end.
+    """
+    from .gym_bank import backdate_stamp, _gym_db
+    from .programs import ensure_schema, stamp_session, restamp_from, get_plan, save_plan
+
+    data = request.get_json(silent=True) or {}
+    raw_date = (data.get('date') or '').strip()
+    day = _valid_training_day(raw_date) if raw_date else None
+    if day is None:
+        return {'ok': False, 'error': 'A past date is required'}, 400
+    if day == training_today():
+        # Today is the live path. Letting the composer rewrite today would mean
+        # a `replace` that silently deletes a session in progress.
+        return {'ok': False, 'error': 'Use the Train page to log today'}, 400
+
+    raw_lines = data.get('lines')
+    if not isinstance(raw_lines, list) or not raw_lines:
+        return {'ok': False, 'error': 'No lines to save'}, 400
+    if len(raw_lines) > _MAX_BACKFILL_LINES:
+        return {'ok': False, 'error': f'Too many lines (max {_MAX_BACKFILL_LINES})'}, 400
+
+    # ── Validate every line BEFORE writing anything ────────────────────────
+    parsed, errors = [], []
+    for i, raw in enumerate(raw_lines):
+        if not isinstance(raw, dict):
+            errors.append(f'line {i + 1}: not an object')
+            continue
+        ex_id = _safe_int(raw.get('exercise_id'), 0)
+        tt = _tracking_type_for(ex_id) if ex_id else None
+        if tt is None:
+            errors.append(f'line {i + 1}: unknown exercise')
+            continue
+        n_sets = _safe_int(raw.get('sets'), 0)
+        if not (0 < n_sets <= _MAX_BACKFILL_SETS_PER_LINE):
+            errors.append(f'line {i + 1}: sets must be 1-{_MAX_BACKFILL_SETS_PER_LINE}')
+            continue
+        reps = _safe_int(raw.get('reps'), 0)
+        weight = _safe_float(raw.get('weight_kg'), 0.0)
+        dur = _safe_int(raw.get('duration_s'), 0) or None
+        if not (0 <= weight <= _MAX_WEIGHT_KG):
+            errors.append(f'line {i + 1}: weight out of range')
+            continue
+        if not (0 <= reps <= _MAX_REPS):
+            errors.append(f'line {i + 1}: reps out of range')
+            continue
+        if dur is not None and not (0 < dur <= _MAX_DURATION_S):
+            errors.append(f'line {i + 1}: duration out of range')
+            continue
+        if tt in ('weight_reps', 'reps') and reps <= 0:
+            errors.append(f'line {i + 1}: reps required')
+            continue
+        if tt in ('time', 'weight_time', 'cardio') and not dur:
+            errors.append(f'line {i + 1}: duration required')
+            continue
+        # Cardio machines also carry distance + a free-text setting (same caps
+        # as /api/gym/log-set). Anything else ignores them.
+        distance_m = setting = None
+        if tt == 'cardio':
+            distance_m = _safe_int(raw.get('distance_m'), 0) or None
+            setting = (str(raw.get('setting') or '')).strip()[:_MAX_SETTING_LEN] or None
+            if distance_m is not None and not (0 < distance_m <= _MAX_DISTANCE_M):
+                errors.append(f'line {i + 1}: distance out of range')
+                continue
+            reps, weight = 0, 0.0
+        parsed.append({'exercise_id': ex_id, 'sets': n_sets, 'reps': reps,
+                       'weight_kg': weight, 'duration_s': dur,
+                       'distance_m': distance_m, 'setting': setting})
+    if errors:
+        return {'ok': False, 'error': 'Nothing was saved — ' + errors[0],
+                'errors': errors}, 400
+
+    replace = bool(data.get('replace'))
+    ensure_schema()
+
+    try:
+        session_id = get_or_create_today_gym_session(day)
+        conn = _gym_db()
+        try:
+            if replace:
+                conn.execute("DELETE FROM gym_progression WHERE session_id = ?", (session_id,))
+                start_n = 0
+            else:
+                start_n = conn.execute(
+                    "SELECT COUNT(*) AS n FROM gym_progression WHERE session_id = ?",
+                    (session_id,)).fetchone()['n']
+            n = start_n
+            written = 0
+            for line in parsed:
+                for _ in range(line['sets']):
+                    conn.execute(
+                        "INSERT INTO gym_progression (exercise_id, weight_kg, sets, reps, "
+                        "successful, session_id, duration_s, distance_m, setting, recorded_at) "
+                        "VALUES (?, ?, 1, ?, 1, ?, ?, ?, ?, ?)",
+                        (line['exercise_id'], line['weight_kg'], line['reps'], session_id,
+                         line['duration_s'], line['distance_m'], line['setting'],
+                         backdate_stamp(day, n)))
+                    n += 1
+                    written += 1
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Finish + stamp, exactly as /api/gym/session/finish does: a past
+        # session is over by definition, and the stamp is what gives its sets a
+        # `phase` (so warm-ups never bank passes, D38) and the session a `kind`.
+        end_gym_session(session_id)
+        live = get_live_session_state(day)
+        groups_seen = ((live.get('program') or {}).get('groups') or [])[:2]
+        if get_plan(day) is None and len(groups_seen) == 2:
+            save_plan({'groups': groups_seen, 'lifts': {}, 'skips': [], 'auto': True}, day)
+        stamp_session(session_id)
+
+        # D58: every LATER session's learned-recovery event was computed from a
+        # fatigue model that did not know about this one.
+        restamped = restamp_from(day)
+    except Exception as e:
+        return {'ok': False, 'error': f'Could not save the session: {e}'}, 500
+
+    fresh = get_live_session_state(day)
+    return {'ok': True, 'day': day, 'session_id': session_id,
+            'sets_written': written, 'restamped': len(restamped),
+            'workout_so_far': fresh, 'checklist': fresh['muscles']}
+
+
+@app.route('/api/gym/session/backfill', methods=['GET'])
+def api_gym_session_backfill_get():
+    """Load a past day's session back into the composer as lines.
+
+    Consecutive sets of the same exercise at the same weight/reps fold into one
+    line, which is how the receipt reads them out and how they were typed in.
+    Going back to an exercise later starts a new line (D17: grouping is only
+    allowed for CONSECUTIVE sets).
+    """
+    raw_date = (request.args.get('date') or '').strip()
+    day = _valid_training_day(raw_date) if raw_date else None
+    if day is None:
+        return {'ok': False, 'error': 'A past date is required'}, 400
+
+    live = get_live_session_state(day)
+    lines = []
+    for s in (live.get('sets') or []):
+        key = (s['exercise_id'], s.get('weight_kg'), s.get('reps'), s.get('duration_s'),
+               s.get('distance_m'), s.get('setting'))
+        if lines and lines[-1]['_key'] == key:
+            lines[-1]['sets'] += 1
+            continue
+        lines.append({'_key': key, 'exercise_id': s['exercise_id'],
+                      'name': s.get('exercise_name'), 'sets': 1,
+                      'reps': s.get('reps'), 'weight_kg': s.get('weight_kg'),
+                      'duration_s': s.get('duration_s'),
+                      'distance_m': s.get('distance_m'), 'setting': s.get('setting'),
+                      'tracking_type': s.get('tracking_type')})
+    for l in lines:
+        l.pop('_key', None)
+    return {'ok': True, 'day': day, 'session_id': live.get('session_id'), 'lines': lines}
+
+
+# ── Program endpoints (logic/programs/cycle/session-flow.md) ─────────────
+def _req_day(data):
+    raw = (data.get('date') or '').strip()
+    if not raw:
+        return None, None
+    d = _valid_training_day(raw)
+    return (d, None) if d else (None, ({'ok': False, 'error': 'Invalid or future date'}, 400))
+
+
+@app.route('/api/gym/plan', methods=['POST'])
+def api_gym_plan():
+    """Save the day plan: {groups: [g1, g2], lifts: {group: exercise_id},
+    fj?: {group: exercise_id}, skips?: ['fj1'|'fj2'], closed?: [step],
+    p2?: {t2: exercise_id, goals: {sh|ar|co: exercise_id}}, date?}. Two DISTINCT
+    cycle groups; the order is slot order. Seeds names, never constrains logging.
+    `fj` is the primer: a Fa Jin or a same-group T2/T3 (D61). `closed` lists the
+    steps Finished was tapped on; `p2` is the phase-2 plan (D61). `short` lists
+    the exercise ids stopped early ON PURPOSE (D64) — it banks nothing and
+    changes no count, it only stops the exercise reading as outstanding.
+    Returns the refreshed live state."""
+    from .programs import save_plan, get_plan, cycle
+    data = request.get_json(silent=True) or {}
+    day, err = _req_day(data)
+    if err:
+        return err
+    raw_groups, raw_lifts, raw_fj = data.get('groups') or [], data.get('lifts') or {}, data.get('fj') or {}
+    raw_skips, raw_closed, raw_p2 = data.get('skips'), data.get('closed'), data.get('p2')
+    raw_short = data.get('short')
+    if not isinstance(raw_groups, list) or not isinstance(raw_lifts, dict) or not isinstance(raw_fj, dict) \
+            or (raw_skips is not None and not isinstance(raw_skips, list)) \
+            or (raw_closed is not None and not isinstance(raw_closed, list)) \
+            or (raw_short is not None and not isinstance(raw_short, list)) \
+            or (raw_p2 is not None and not isinstance(raw_p2, dict)):
+        return {'ok': False, 'error': 'groups/skips/closed/short must be lists and lifts/fj/p2 objects'}, 400
+    groups = [g for g in raw_groups if isinstance(g, str) and g in cycle.CYCLE_GROUPS]
+    if len(groups) != 2 or groups[0] == groups[1]:
+        return {'ok': False, 'error': 'Pick two different groups'}, 400
+    lifts = {}
+    for g, ex_id in raw_lifts.items():
+        ex = get_gym_exercise(_safe_int(ex_id, 0)) if g in groups else None
+        if ex and ex.get('tier') == 1 and ex.get('muscle_group') == g:
+            lifts[g] = ex['id']
+    fj = {}
+    for g, ex_id in raw_fj.items():                 # the Fa Jin picked on the skeleton (D51)
+        ex = get_gym_exercise(_safe_int(ex_id, 0)) if g in groups else None
+        if ex and ex.get('tier') in (2, 3, 4) and ex.get('muscle_group') == g:
+            fj[g] = ex['id']
+    prev = get_plan(day) or {}
+    same = prev.get('groups') == groups             # Finished taps belong to the slots they were made on
+    closed = sorted({k for k in (raw_closed if raw_closed is not None else (prev.get('closed') or []) if same else []) if k in cycle.STEPS})
+    p2 = {}
+    src_p2 = raw_p2 if raw_p2 is not None else (prev.get('p2') or {})
+    t2x = get_gym_exercise(_safe_int(src_p2.get('t2'), 0)) if src_p2.get('t2') else None
+    if t2x and t2x.get('tier') == 2:
+        p2['t2'] = t2x['id']
+    goals = {}
+    for k, gname in cycle.STANDING.items():
+        gx = get_gym_exercise(_safe_int((src_p2.get('goals') or {}).get(k), 0)) if (src_p2.get('goals') or {}).get(k) else None
+        if gx and gx.get('tier') in (2, 3) and gx.get('muscle_group') == gname:
+            goals[k] = gx['id']
+    if goals:
+        p2['goals'] = goals
+    if raw_skips is not None:
+        keep = sorted({k for k in raw_skips if k in ('fj1', 'fj2')})
+    else:
+        keep = (prev.get('skips') or []) if prev.get('groups') == groups else []   # skips belong to the slots they were made for
+    # D64: cut short. Exercise ids, not steps — the grain is the exercise-day,
+    # and it carries across a group change because it is not tied to a slot.
+    src_short = raw_short if raw_short is not None else (prev.get('short') or [])
+    short = sorted({ex['id'] for ex in
+                    (get_gym_exercise(_safe_int(i, 0)) for i in src_short if _safe_int(i, 0))
+                    if ex and ex.get('tier') in (1, 2, 3)})
+    save_plan({'groups': groups, 'lifts': lifts, 'fj': fj, 'skips': keep,
+               'closed': closed, 'short': short, 'p2': p2}, day)
+    live = get_live_session_state(day)
+    return {'ok': True, 'workout_so_far': live}
+
+
+@app.route('/api/gym/fatigue/checkin', methods=['POST'])
+def api_gym_fatigue_checkin():
+    """How a group feels today: {group, feel: 'sore'|'fresh'|null}. Nudges that
+    group's drain time +/-15% (D46); one check-in per group per training day."""
+    from .fatigue import set_checkin, GROUPS
+    data = request.get_json(silent=True) or {}
+    g, feel = data.get('group'), data.get('feel')
+    if g not in GROUPS or feel not in (None, 'sore', 'fresh'):
+        return {'ok': False, 'error': 'group must be a muscle group and feel sore, fresh or null'}, 400
+    set_checkin(g, feel)
+    return {'ok': True, 'workout_so_far': get_live_session_state(None)}
+
+
+@app.route('/api/gym/fatigue/series', methods=['GET'])
+def api_gym_fatigue_series():
+    """The load sheet: load per group, 4 days back to 2 days ahead (2 h steps),
+    plus when each clock group is due and its T1 sets in the window."""
+    from .fatigue import Model, due_series
+    from .programs import ensure_schema
+    ensure_schema()
+    m = Model()
+    out = m.series()
+    out['clock'] = due_series(out['start_h'], out['end_h'], out['step_h'], now=m.now)
+    out['recovery_h'] = {g: round(v, 1) for g, v in m.rec.items()}
+    out['ready_line'] = 35.0
+    return {'ok': True, **out}
+
+
+@app.route('/api/gym/fajin/skip', methods=['POST'])
+def api_gym_fajin_skip():
+    """Toggle a Fa Jin wedge skip: {key: 'fj1'|'fj2', skip: bool, date?}."""
+    from .programs import save_plan, get_plan
+    data = request.get_json(silent=True) or {}
+    day, err = _req_day(data)
+    if err:
+        return err
+    key = data.get('key')
+    if key not in ('fj1', 'fj2'):
+        return {'ok': False, 'error': 'Unknown Fa Jin slot'}, 400
+    plan = get_plan(day) or {'groups': [], 'lifts': {}, 'skips': []}
+    skips = set(plan.get('skips') or [])
+    skip = data.get('skip', True)
+    if not isinstance(skip, bool):
+        return {'ok': False, 'error': 'skip must be true or false'}, 400
+    (skips.add if skip else skips.discard)(key)
+    plan['skips'] = sorted(skips)
+    save_plan(plan, day)
+    return {'ok': True, 'workout_so_far': get_live_session_state(day)}
+
+
+@app.route('/api/gym/set/<int:set_id>/phase', methods=['POST'])
+def api_gym_set_phase(set_id):
+    """Receipt override: {override: 'warm'|'work'|null, date?}. Tier 1-3 sets of
+    the day's live session only (T1: hand-marked warm-up vs working, D59); returns the
+    refreshed live state."""
+    from .programs import set_phase_override
+    data = request.get_json(silent=True) or {}
+    day, err = _req_day(data)
+    if err:
+        return err
+    ov = data.get('override')
+    if ov not in ('warm', 'work', None):
+        return {'ok': False, 'error': 'override must be warm, work or null'}, 400
+    live = get_live_session_state(day)
+    s = next((x for x in (live.get('sets') or []) if x['id'] == set_id), None)
+    if not s:
+        return {'ok': False, 'error': "That set is not in that day's session"}, 404
+    if s.get('tier') not in (1, 2, 3):
+        return {'ok': False, 'error': 'Only T1-T3 sets can be flipped'}, 400
+    set_phase_override(set_id, ov)
+    return {'ok': True, 'workout_so_far': get_live_session_state(day)}
+
+
+@app.route('/api/gym/exercise/<int:exercise_id>/next-weight', methods=['POST'])
+def api_gym_next_weight(exercise_id):
+    """Mastered-weight choice (D31): {kg} becomes the exercise's next working weight."""
+    data = request.get_json(silent=True) or {}
+    kg = _safe_float(data.get('kg'), 0.0)
+    if not (0 < kg <= _MAX_WEIGHT_KG):
+        return {'ok': False, 'error': 'weight out of range'}, 400
+    from .gym_bank import _gym_db
+    conn = _gym_db()
+    row = conn.execute('SELECT engagement FROM gym_exercises WHERE id = ?', (exercise_id,)).fetchone()
+    if not row:
+        conn.close()
+        return {'ok': False, 'error': 'Exercise not found'}, 404
+    try:
+        eng = _json.loads(row['engagement'] or '{}') or {}
+    except (TypeError, ValueError):
+        eng = {}
+    eng['next_weight_kg'] = kg
+    eng['next_weight_day'] = training_today()      # the card switches to it only on the day it was chosen
+    conn.execute('UPDATE gym_exercises SET engagement = ? WHERE id = ?', (_json.dumps(eng), exercise_id))
+    conn.commit()
+    conn.close()
+    return {'ok': True, 'next_weight_kg': kg}
+
+
 @app.route('/api/gym/session/finish', methods=['POST'])
 def api_gym_session_finish():
     """Close the live session for today, or for a back-dated day if `date` is sent.
@@ -2186,9 +2805,47 @@ def api_gym_session_finish():
         return {'ok': False, 'error': 'No session on that day' if day else 'No live session today'}, 404
     try:
         end_gym_session(sid)
+        # Stamp program / kind / per-set phase so history never reclassifies
+        # (logic/shared/session-model.md § Stamped at finish). With no plan, the
+        # groups you saw live become the plan, so the stamp matches the screen.
+        from .programs import stamp_session, get_plan, save_plan
+        groups_seen = ((live.get('program') or {}).get('groups') or [])[:2]
+        if get_plan(day) is None and len(groups_seen) == 2:
+            save_plan({'groups': groups_seen, 'lifts': {}, 'skips': [], 'auto': True}, day)
+        stamp_session(sid)
     except Exception as e:
         return {'ok': False, 'error': f'Could not finish the session: {e}'}, 500
     live = get_live_session_state(day)
+    # The live view re-classifies, so mirror the stamp: a recovery session's
+    # provisional warm-ups are working sets once finished (D30).
+    try:
+        from .programs import resolve_recovery
+        prog = live.get('program') or {}
+        sets_ = live.get('sets') or []
+        tags = resolve_recovery(sets_, [s.get('phase') for s in sets_], prog.get('kind'))
+        for s, t in zip(sets_, tags):
+            s['phase'] = t
+        if prog:
+            prog['tags'] = tags
+    except Exception as e:
+        app.logger.warning('finish recovery resolve failed: %s', e)
+    # Merged finish screen: every exercise's rung track with today's passes, in
+    # first-logged order (logic/shared/motion-and-aesthetics.md § Dusk).
+    tracks = []
+    try:
+        from .accumulation import exercise_track
+        seen = []
+        for s in live.get('sets') or []:
+            if s['exercise_id'] not in seen and s.get('phase') not in (None, 'warm') and s.get('tier') in (1, 2, 3):
+                seen.append(s['exercise_id'])
+        for ex_id in seen:
+            ex = get_gym_exercise(ex_id)
+            mine = [s for s in live['sets'] if s['exercise_id'] == ex_id and s.get('phase') not in (None, 'warm')]
+            t = exercise_track(ex, mine, before_day=day)
+            if t.get('kind') == 'ladder':
+                tracks.append({'exercise_id': ex_id, 'name': ex['name'], 'tier': ex['tier'], 'track': t})
+    except Exception as e:
+        app.logger.warning('finish tracks failed: %s', e)
     # Finish recap (Feature 02, HANDOFF §5.2): the passes this day's session
     # banked, measured against every other counted day. Computed in its OWN
     # try/except so a recap failure can never fail the finish — every set is
@@ -2198,7 +2855,7 @@ def api_gym_session_finish():
     except Exception as e:
         app.logger.warning('finish recap delta failed: %s', e)
         delta = []
-    return {'ok': True, 'workout_so_far': live,
+    return {'ok': True, 'workout_so_far': live, 'tracks': tracks,
             'accumulation_delta': delta, 'day': day or training_today()}
 
 
@@ -2703,6 +3360,8 @@ def _goals_json(payload, status=200):
 def goals_add():
     """Create a weekly goal for the active profile from a picked library food + target.
     Accepts JSON or form. goal_type + name_key are derived server-side from the food."""
+    if not has_capability(_profile_id(), 'food_goals'):
+        return _goals_json({'error': 'forbidden'}, 403)
     data = request.get_json(silent=True) or request.form
     food_name = (data.get('food_name') or '').strip()
     target = data.get('target')
@@ -2724,6 +3383,8 @@ def goals_add():
 @app.route('/goals/<int:goal_id>/update', methods=['POST'])
 def goals_update(goal_id):
     """Update a goal's target and/or sort_order, iff owned by the active profile."""
+    if not has_capability(_profile_id(), 'food_goals'):
+        return _goals_json({'error': 'forbidden'}, 403)
     data = request.get_json(silent=True) or request.form
     target = data.get('target')
     sort_order = data.get('sort_order')
@@ -2743,6 +3404,8 @@ def goals_update(goal_id):
 @app.route('/goals/<int:goal_id>/delete', methods=['POST'])
 def goals_delete(goal_id):
     """Delete a goal iff owned by the active profile."""
+    if not has_capability(_profile_id(), 'food_goals'):
+        return _goals_json({'error': 'forbidden'}, 403)
     ok = delete_food_goal(goal_id, _profile_id())
     if not ok:
         return _goals_json({'error': 'forbidden'}, 403)

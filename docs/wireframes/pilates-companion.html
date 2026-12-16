@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilates Companion</title>
+<style>
+/* The app's own font files (static/fonts). Paths are relative to docs/wireframes/. */
+@font-face{font-family:"Inter";font-weight:400;src:url(../../static/fonts/Inter-Regular.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;src:url(../../static/fonts/Inter-Medium.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;src:url(../../static/fonts/Inter-SemiBold.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;src:url(../../static/fonts/Inter-Bold.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(../../static/fonts/JetBrainsMono-Regular.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(../../static/fonts/JetBrainsMono-Medium.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:600 700;src:url(../../static/fonts/JetBrainsMono-SemiBold.woff2) format("woff2")}
+</style>
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#111316; --panel-alt:#16191d; --panel-soft:#1a1d21;
+  --border:#1f242b; --border-bright:#2a313a; --text:#d5dae0; --text-strong:#edf0f3; --muted:#8b93a0;
+  --dim:#6b7480; --dimmer:#3f4651; --accent:#d4a574; --accent-soft:rgba(212,165,116,.12);
+  --green:#7fb069; --red:#c97064; --waiting:#f0b45f; --purple:#a887b8; --purple-soft:rgba(168,135,184,.14);
+  --gilt-hi:#fff1cf; --gilt:#e6b877; --gilt-lo:#c8964f; --ink:#121212; --ink-line:#2b2722;
+  /* Balanced Body spring colours, tuned for the dark surface */
+  --sp-red:#d6544c; --sp-green:#4fa36a; --sp-blue:#4a84c9; --sp-yellow:#e3c13f;
+  --font-sans:"Inter",-apple-system,system-ui,sans-serif; --font-mono:"JetBrains Mono","SF Mono",Menlo,monospace;
+  --radius-sm:4px; --radius-md:6px; --radius-lg:14px; --canvas:#050607; --note:#9aa3ae;
+  --ease-spring:cubic-bezier(.3,1.7,.5,1); --ease-expo:cubic-bezier(.16,1,.3,1); --ease-draw:cubic-bezier(.3,.7,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--text);font-family:var(--font-sans)}
+button{font:inherit;color:inherit}
+.page{max-width:1240px;margin:0 auto;padding:28px 16px 80px}
+.doc-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px;margin-bottom:6px}
+.doc-h h1{font-size:22px;font-weight:600;letter-spacing:-.02em;color:var(--text-strong);margin:0}
+.k{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.doc-sub{color:var(--note);font-size:13px;line-height:1.55;max-width:820px;margin:0 0 14px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 26px}
+.toc a{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:var(--radius-md);padding:6px 9px}
+.toc a:hover{color:var(--purple);border-color:var(--purple)}
+.toc a b{color:var(--purple);font-weight:500;margin-right:5px}
+.sec{border-top:1px solid var(--border);padding:28px 0 18px}
+.sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:4px;flex-wrap:wrap}
+.sec-h .num{font-family:var(--font-mono);font-size:11px;color:var(--purple);letter-spacing:.1em}
+.sec-h h2{margin:0;font-size:18px;font-weight:600;color:var(--text-strong);letter-spacing:-.01em}
+.tag{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;border-radius:3px;padding:2px 6px}
+.tag.new{color:#140f17;background:var(--purple)} .tag.fut{color:var(--dim);border:1px solid var(--border-bright)} .tag.live{color:#0d0e10;background:var(--green)}
+.sec-sub{color:var(--note);font-size:13px;line-height:1.55;max-width:820px;margin:4px 0 22px}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.cap{max-width:340px;font-size:12px;line-height:1.55;color:var(--note);margin-top:10px}
+.cap b{color:var(--text)}
+.cap code,.sec-sub code,td code{font-family:var(--font-mono);font-size:11px;color:var(--purple)}
+.col{display:flex;flex-direction:column}
+.notes{flex:1 1 300px;min-width:0;max-width:520px;font-size:12.5px;line-height:1.6;color:var(--note)}
+.notes h4{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;font-weight:500}
+.notes ul{margin:0 0 16px;padding-left:18px} .notes li{margin-bottom:4px} .notes b{color:var(--text)}
+
+/* ── phone frame ── */
+.phone{width:340px;max-width:100%;min-height:660px;background:var(--bg);border:1px solid var(--border-bright);border-radius:28px;padding:16px 14px 18px;position:relative;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.phone .sb{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9.5px;color:var(--dim);margin:0 4px 12px}
+.ph-top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.ph-back{font-size:12px;color:var(--muted);text-decoration:none}
+.ph-title{font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--text-strong);margin:0 0 4px}
+.ph-meta{font-size:11.5px;color:var(--muted)}
+.lbl{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 8px;background:var(--purple-soft);color:var(--purple)}
+.pill.ghost{background:transparent;border:1px solid var(--border-bright);color:var(--muted)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:none;border-radius:12px;padding:13px;font-weight:700;font-size:14px;cursor:pointer;background:var(--purple);color:#140f17;transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.btn.outline{background:transparent;border:1px solid var(--border-bright);color:var(--text)}
+.btn.gilt{background:linear-gradient(180deg,var(--gilt),var(--gilt-lo));color:#1a1206}
+.btn .sub{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;font-weight:600;opacity:.8}
+.vid{font-family:var(--font-mono);font-size:10.5px;color:var(--text);background:var(--panel-soft);border:1px solid var(--border-bright);border-radius:999px;padding:4px 9px;text-decoration:none;white-space:nowrap}
+.vid::before{content:"▶ ";color:var(--red)}
+
+/* ── springs ── */
+.coils{display:inline-flex;align-items:flex-end;gap:5px}
+.coil{--c:var(--sp-red);width:13px;height:34px;border-radius:5px;position:relative;
+  background:repeating-linear-gradient(165deg,var(--c) 0 2.6px,color-mix(in srgb,var(--c) 38%,#000) 2.6px 4.6px);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 0 10px color-mix(in srgb,var(--c) 30%,transparent)}
+.coil::before{content:"";position:absolute;left:50%;top:-6px;width:7px;height:7px;margin-left:-3.5px;border:1.5px solid color-mix(in srgb,var(--c) 70%,#fff);border-radius:50%;border-bottom-color:transparent}
+.coil.sm{width:8px;height:20px;border-radius:3px}.coil.sm::before{display:none}
+.coil.xs{width:6px;height:14px;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}.coil.xs::before{display:none}
+.coil.red{--c:var(--sp-red)}.coil.green{--c:var(--sp-green)}.coil.blue{--c:var(--sp-blue)}.coil.yellow{--c:var(--sp-yellow)}
+.coil.off{opacity:.22;filter:saturate(.3)}
+.coil.gone{opacity:.35}.coil.gone::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:2px;background:var(--text-strong);transform:rotate(-55deg)}
+.coil.add{outline:1.5px dashed var(--gilt);outline-offset:3px}
+.spring-panel{display:flex;align-items:center;gap:14px;padding:14px 12px 12px}
+.spring-panel .txt{flex:1;min-width:0}
+.spring-panel .big{font-size:15px;font-weight:700;color:var(--text-strong)}
+.spring-panel .load{font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px}
+.adj{display:flex;flex-direction:column;gap:6px}
+.adj button{width:32px;height:28px;border-radius:8px;border:1px solid var(--border-bright);background:var(--panel-soft);font-size:14px;cursor:pointer}
+
+/* ── setup grid ── */
+.setup{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:10px}
+.setup .l{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding-top:2px;white-space:nowrap}
+.setup .v{font-size:12.5px;color:var(--text);line-height:1.35}
+.cue{margin-top:10px;padding-top:9px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);font-style:italic;line-height:1.45}
+.seg{display:flex;border:1px solid var(--border-bright);border-radius:9px;overflow:hidden;margin-top:10px}
+.seg span{flex:1;text-align:center;font-size:11.5px;font-weight:600;padding:6px 0;color:var(--muted)}
+.seg span.on{background:var(--purple-soft);color:var(--purple)}
+
+/* ── step bar (session progress) ── */
+.steps{display:flex;gap:3px;flex:1}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--dimmer)}
+.steps i.done{background:var(--purple)} .steps i.cur{background:linear-gradient(90deg,var(--purple) 50%,var(--dimmer) 50%)}
+
+/* ── rung track / tally ── */
+.rt{margin-top:10px;background:var(--ink);border:1px solid var(--ink-line);border-radius:10px;padding:9px 8px 6px}
+.rt-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.rt-cells{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+.rc{height:24px;border-radius:4px;border:1px solid var(--ink-line);background:#171512;position:relative;display:flex;align-items:center;justify-content:center;gap:2.5px}
+.rc i{display:block;width:1.6px;height:13px;border-radius:1px;background:var(--gilt)}
+.rc.m{background:linear-gradient(180deg,var(--gilt),var(--gilt-lo));border-color:var(--gilt)}
+.rc.m i{background:#2a1d08}
+.rc.m::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:1.6px;background:#2a1d08;transform:rotate(-14deg)}
+.rc.sug{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple) inset}
+.rc.one{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 1px var(--purple) inset}50%{box-shadow:0 0 0 1px var(--purple) inset,0 0 12px rgba(230,184,119,.35)}}
+.rc i.new{animation:draw .35s var(--ease-draw) both}
+@keyframes draw{from{transform:scaleY(0);filter:brightness(2.2)}to{transform:scaleY(1)}}
+.rt-l{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-top:4px}
+.rt-l span{font-family:var(--font-mono);font-size:7.5px;color:var(--dim);text-align:center}
+.rt-l span.sug{color:var(--purple)}
+.rt-cap{font-size:10.5px;color:var(--muted);margin-top:6px}
+.rt-cap b{color:var(--gilt);font-weight:600}
+.rt.mini{padding:5px 5px 5px;margin-top:6px}.rt.mini .rc{height:14px}.rt.mini .rc i{height:8px;width:1.3px}
+
+/* ── set logger ── */
+.sets{display:flex;align-items:center;gap:8px;margin:12px 0 10px}
+.dot{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--border-bright)}
+.dot.on{background:var(--purple);border-color:var(--purple);animation:pop .4s var(--ease-spring)}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px;margin-bottom:10px}
+.stepper button{width:44px;height:40px;border:none;border-radius:9px;background:var(--panel-soft);font-size:18px;cursor:pointer}
+.stepper .n{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text-strong)}
+.stepper .n small{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--dim);margin-left:4px}
+.clinch{box-shadow:0 0 0 1px var(--gilt) inset}
+.skip{display:block;text-align:center;font-size:11.5px;color:var(--dim);margin-top:9px}
+
+/* ── changeover ── */
+.co{border:1px solid rgba(230,184,119,.4);background:linear-gradient(180deg,rgba(230,184,119,.07),transparent 70%),var(--panel);border-radius:var(--radius-lg);padding:13px}
+.co-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--border)}
+.co-row:first-of-type{border-top:none}
+.co-row .ic{width:22px;flex-shrink:0;font-family:var(--font-mono);font-size:11px;color:var(--gilt);padding-top:1px}
+.co-row .t{font-size:12.5px;line-height:1.4}
+.co-row .t s{color:var(--dim)}
+.co-row .t b{color:var(--text-strong)}
+
+/* ── lists ── */
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.li:first-child{border-top:none}
+.li .nm{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--text-strong)}
+.li .nm small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
+.ts{font-family:var(--font-mono);font-size:10px;color:var(--dim);width:34px;flex-shrink:0}
+.thumb{height:92px;border-radius:10px;background:radial-gradient(circle at 70% 30%,#2a2230,#121015 70%);display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:10px}
+.thumb::after{content:"▶";font-size:18px;color:#fff;width:42px;height:30px;border-radius:8px;background:var(--red);display:flex;align-items:center;justify-content:center}
+.thumb .dur{position:absolute;right:8px;bottom:7px;font-family:var(--font-mono);font-size:9.5px;background:rgba(0,0,0,.7);padding:2px 5px;border-radius:4px}
+.field{margin-bottom:10px}
+.field .lbl{display:block;margin-bottom:5px}
+.inp{background:var(--panel);border:1px solid var(--border-bright);border-radius:9px;padding:9px 10px;font-size:12.5px;color:var(--text)}
+.inp.ph{color:var(--dim)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{font-size:11px;padding:5px 10px;border-radius:999px;border:1px solid var(--border-bright);color:var(--muted)}
+.chip.on{background:var(--purple-soft);border-color:var(--purple);color:var(--purple)}
+.pick{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
+.pick:first-child{border-top:none}
+.pick .c{display:flex;align-items:center;gap:9px;font-size:12.5px}
+.cnt{display:flex;align-items:center;gap:8px}
+.cnt button{width:28px;height:26px;border-radius:7px;border:1px solid var(--border-bright);background:var(--panel-soft);cursor:pointer}
+.cnt b{width:14px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* ── recap ── */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:9px 8px;text-align:center}
+.stat b{display:block;font-size:19px;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.stat span{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.rec{padding:9px 0;border-top:1px solid var(--border)}
+.rec-h{display:flex;align-items:center;gap:8px}
+.rec-h .nm{flex:1;font-size:12.5px;font-weight:600;color:var(--text-strong)}
+.mst{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;color:#1a1206;background:var(--gilt);border-radius:3px;padding:2px 5px}
+.stepup{margin-top:12px;background:var(--ink);border:1px solid var(--gilt-lo);border-radius:var(--radius-lg);padding:13px}
+.stepup h5{margin:0 0 3px;font-size:13.5px;color:var(--gilt)}
+.stepup p{margin:0 0 11px;font-size:11.5px;color:var(--muted);line-height:1.45}
+.su-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.su-opt{background:#17140f;border:1px solid var(--ink-line);border-radius:10px;padding:10px 8px;text-align:center;cursor:pointer}
+.su-opt.on{border-color:var(--gilt);box-shadow:0 0 14px rgba(230,184,119,.22)}
+.su-opt .k2{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--gilt)}
+.su-opt .s{font-size:11.5px;margin-top:6px;color:var(--text)}
+
+/* ── ladder diagram ── */
+.ladder{display:flex;align-items:flex-end;gap:5px;overflow-x:auto;padding:8px 2px 4px;max-width:100%}
+.lstep{flex:1 0 36px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.lstep .bar{width:100%;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,rgba(168,135,184,.45),rgba(168,135,184,.08));border:1px solid rgba(168,135,184,.35)}
+.lstep.here .bar{background:linear-gradient(180deg,var(--gilt),var(--gilt-lo));border-color:var(--gilt)}
+.lstep.n1 .bar,.lstep.n2 .bar{border-style:dashed;border-color:var(--gilt)}
+.lstep .lc{display:flex;gap:2px;min-height:14px}
+.lstep .lv{font-family:var(--font-mono);font-size:8.5px;color:var(--dim)}
+.lstep.here .lv{color:var(--gilt)}
+.palette{width:100%;max-width:520px;border-collapse:collapse;font-size:12.5px}
+.palette td,.palette th{padding:8px 6px;border-top:1px solid var(--border);text-align:left}
+.palette th{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--dim);font-weight:500;text-transform:uppercase;border-top:none}
+table.tbl{border-collapse:collapse;font-size:12.5px;width:100%;max-width:860px}
+.tbl th,.tbl td{border-top:1px solid var(--border);padding:8px 8px;text-align:left;vertical-align:top;line-height:1.45}
+.tbl th{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--dim);font-weight:500;text-transform:uppercase}
+.tbl td:first-child{white-space:nowrap;color:var(--purple);font-family:var(--font-mono);font-size:11px}
+.scroll{overflow-x:auto;max-width:100%}
+.dir{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.dir .card{flex:1 1 240px;font-size:12px;line-height:1.5;color:var(--note)}
+.dir .card b{color:var(--text)}
+.demo-reset{font-family:var(--font-mono);font-size:10px;color:var(--purple);background:none;border:1px solid var(--border-bright);border-radius:6px;padding:4px 8px;cursor:pointer;margin-top:8px}
+.slide{animation:slideIn .45s var(--ease-expo) both}
+@keyframes slideIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:420px){.page{padding:20px 16px 60px}.phone{border-radius:22px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="doc-h"><h1>Pilates companion</h1><span class="k">wireframe v1 · 3 Nov 2026 · /pilates</span></div>
+<p class="doc-sub">Follow a YouTube reformer video with the phone beside you: setup for the current move, the springs to put on, one-tap set logging, and what to change before the next move. Springs progress on the same rung / pass / mastery grammar as <code>/train</code>, with spring settings standing in for kg. Plan: <code>docs/PLAN-pilates-companion.md</code>.</p>
+<nav class="toc">
+  <a href="#s1"><b>01</b>Springs &amp; ladder</a>
+  <a href="#s2"><b>02</b>Routines from video</a>
+  <a href="#s3"><b>03</b>Session start</a>
+  <a href="#s4"><b>04</b>Move card</a>
+  <a href="#s5"><b>05</b>Changeover</a>
+  <a href="#s6"><b>06</b>Recap &amp; step-up</a>
+  <a href="#s7"><b>07</b>Library &amp; editor</a>
+  <a href="#s8"><b>08</b>Rules &amp; open items</a>
+</nav>
+
+<!-- ═══ 01 SPRINGS ═══ -->
+<section class="sec" id="s1">
+  <div class="sec-h"><span class="num">01</span><h2>Springs and the load ladder</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">Balanced Body colours with relative strength (yellow = 25). Every combination the machine allows is ranked by total load, and combos with the same load collapse into one <b>step</b>, shown with the fewest springs. Progress means moving one step at a time. Below: the default inventory (PP1), with your saved Footwork Squats setting <b>2 red + 1 blue</b> highlighted and the next two steps dashed.</p>
+  <div class="row">
+    <div class="col" style="flex:1 1 300px;max-width:440px">
+      <table class="palette" id="palette"></table>
+      <div class="cap">Strength and count are editable on a <b>Springs</b> screen under Library. Change the machine count here and the ladder redraws: <span id="palette-demo"></span></div>
+    </div>
+    <div class="col" style="flex:2 1 420px;min-width:0">
+      <div class="lbl" style="margin-bottom:4px">Load ladder · <span id="ladder-count"></span> steps</div>
+      <div class="ladder" id="ladder"></div>
+      <div class="dir">
+        <div class="card"><b>Heavier is harder</b> (most moves: footwork, leg presses, arm rows). Step up = more load. Shown as <code>harder ↑ heavier</code>.</div>
+        <div class="card"><b>Lighter is harder</b> (core, stability, kneeling and standing work where the springs support you). Step up = less load. Set per move in the editor.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 02 ROUTINES ═══ -->
+<section class="sec" id="s2">
+  <div class="sec-h"><span class="num">02</span><h2>Routines from video</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">A routine is one video's sequence. Its moves point into the shared <b>library</b>, so a move used in several videos keeps one progression history. Each routine move can store the time it starts in the video.</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>Pilates</span></div>
+        <div class="ph-title">Pilates</div>
+        <div class="chips" style="margin-top:6px"><span class="chip on">Routines</span><span class="chip">Library</span><span class="chip">Glossary</span></div>
+        <div class="card" style="margin-bottom:10px">
+          <div class="thumb"><span class="dur">22:14</span></div>
+          <div style="font-size:14px;font-weight:700;color:var(--text-strong)">Reformer — Footwork Squats</div>
+          <div class="ph-meta" style="margin-top:3px">From your notes · add the video link</div>
+          <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap"><span class="pill">3 moves</span><span class="pill ghost">never done</span><span class="pill ghost">legs</span></div>
+        </div>
+        <div class="card" style="margin-bottom:10px">
+          <div class="thumb"><span class="dur">35:02</span></div>
+          <div style="font-size:14px;font-weight:700;color:var(--text-strong)">Full Body Reformer Flow</div>
+          <div class="ph-meta" style="margin-top:3px">YouTube · example channel</div>
+          <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap"><span class="pill">9 moves</span><span class="pill ghost">last done Thu</span></div>
+        </div>
+        <button class="btn outline">＋ Add routine from video</button>
+      </div>
+      <div class="cap"><b>Routines tab.</b> The thumbnail is a placeholder tile (the app never calls the internet, so there's no fetch). Moves, area tags and last-done come from the database.</div>
+    </div>
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>New routine</span></div>
+        <div class="ph-top"><a class="ph-back">✕ Cancel</a></div>
+        <div class="ph-title" style="margin-bottom:12px">Add from video</div>
+        <div class="field"><span class="lbl">YouTube link</span><div class="inp">youtube.com/watch?v=…</div></div>
+        <div class="field"><span class="lbl">Name</span><div class="inp">Glutes &amp; Core Burn</div></div>
+        <div class="field"><span class="lbl">Channel (optional)</span><div class="inp ph">Who made it</div></div>
+        <div class="lbl" style="margin:14px 0 4px">Moves, in video order</div>
+        <div class="card" style="padding:4px 12px">
+          <div class="li"><span class="ts">0:45</span><span class="nm">V-Toe Squats<small>library · 10 reps</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="ts">4:12</span><span class="nm">Sissy Squats<small>library · 10 reps</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="ts">9:30</span><span class="nm">Kneeling Side Kick<small>new move · 12 reps</small></span><span class="coils"><i class="coil xs yellow"></i></span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin:10px 0 14px"><button class="btn outline" style="padding:10px;font-size:12px">Search library</button><button class="btn outline" style="padding:10px;font-size:12px">＋ New move</button></div>
+        <button class="btn">Save routine</button>
+      </div>
+      <div class="cap"><b>Add from video.</b> Pause the video, add the move with its timestamp, keep going. Springs and reps you set here are <b>this video's prescription</b> (a per-routine override). The library keeps the move's defaults.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 03 START ═══ -->
+<section class="sec" id="s3">
+  <div class="sec-h"><span class="num">03</span><h2>Session start</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">One screen to get set up: open the video, put the first springs on, tap Start. Springs shown are <b>yours</b>: the working step from history (or an accepted step-up), falling back to the video's prescription.</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>Pilates</span></div>
+        <div class="ph-top"><a class="ph-back">‹ Routines</a></div>
+        <div class="ph-title">Reformer — Footwork Squats</div>
+        <div class="ph-meta">3 moves · about 15 min · legs</div>
+        <div class="card" style="margin:14px 0 10px">
+          <div class="lbl">Put on first</div>
+          <div class="spring-panel" style="padding:12px 0 2px">
+            <span class="coils"><i class="coil red"></i><i class="coil red"></i><i class="coil blue"></i></span>
+            <div class="txt"><div class="big">2 red · 1 blue</div><div class="load">step 10 / 18 · load 250</div></div>
+          </div>
+        </div>
+        <div class="card" style="padding:4px 12px;margin-bottom:12px">
+          <div class="li"><span class="ts">0:45</span><span class="nm">V-Toe Squats<small>1 × 10 · one pass from mastery</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="ts">4:12</span><span class="nm">Sissy Squats<small>1 × 10 · same springs</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="ts">6:30</span><span class="nm">Calf-Flexed Squats<small>1 × 10 · same springs</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+        </div>
+        <a class="vid" style="display:inline-block;margin-bottom:12px">Open video at 0:45</a>
+        <button class="btn">Start session</button>
+      </div>
+      <div class="cap"><b>Start.</b> "Same springs" saves a glance. Rows flag anything worth knowing before you begin: one pass from mastery, a step-up you accepted last time, a move you've never done.</div>
+    </div>
+    <div class="notes">
+      <h4>Behaviour</h4>
+      <ul>
+        <li><b>Start</b> creates the <code>pilates_sessions</code> row (status <code>open</code>) and the main <code>sessions</code> row (<code>type='pilates'</code>), so the week board lights up from the first set, just as today.</li>
+        <li>An open session survives leaving the page. Coming back to <code>/pilates</code> shows a <b>Resume</b> bar.</li>
+        <li><b>Open video</b> links to YouTube with <code>&amp;t=45s</code> (PP4). The video usually plays on a TV or laptop, so no embed in v1.</li>
+        <li>Two videos in a day are two sessions (PP6).</li>
+      </ul>
+      <h4>Gayathri</h4>
+      <ul>
+        <li>Same screens in her light theme (base.html tokens; <code>--pilates-fg</code> pink there). Her springs, passes and step-ups are her own; the library is shared.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 04 MOVE CARD ═══ -->
+<section class="sec" id="s4">
+  <div class="sec-h"><span class="num">04</span><h2>Move card</h2><span class="tag new">NEW</span><span class="tag live">INTERACTIVE</span></div>
+  <p class="sec-sub">One move per screen, glanceable from the reformer. Top to bottom: where you are, the springs, how to set up, the ladder at this spring step, and the log. Tap <b>Log set</b> on the left phone: the set dot fills, the clinch lands as a tally stroke, then the changeover for the next move slides in.</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone" id="demo">
+        <div class="sb"><span>9:43</span><span>● Session</span></div>
+        <div class="ph-top"><a class="ph-back">✕</a><div class="steps"><i class="cur"></i><i></i><i></i></div><span class="k">1 / 3</span></div>
+        <div id="demo-body"></div>
+      </div>
+      <button class="demo-reset" id="demo-reset">↺ reset demo</button>
+    </div>
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:51</span><span>● Session</span></div>
+        <div class="ph-top"><a class="ph-back">✕</a><div class="steps"><i class="done"></i><i class="cur"></i><i></i></div><span class="k">2 / 3</span></div>
+        <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><div class="ph-title">Sissy Squats</div><div class="ph-meta">legs · thighs &amp; hamstrings</div></div><a class="vid">4:12</a></div>
+        <div class="card spring-panel" style="margin-top:12px">
+          <span class="coils"><i class="coil red"></i><i class="coil red"></i><i class="coil blue"></i></span>
+          <div class="txt"><div class="big">2 red · 1 blue</div><div class="load">step 10 · harder ↑ heavier</div></div>
+          <div class="adj"><button>＋</button><button>－</button></div>
+        </div>
+        <div class="card" style="margin-top:8px">
+          <div class="setup">
+            <span class="l">Position</span><span class="v">Lay down</span>
+            <span class="l">Feet</span><span class="v">Centre of heels on footbar, shoulder-width</span>
+            <span class="l">Knees</span><span class="v">Shoulder width</span>
+            <span class="l">Back</span><span class="v">Flat</span>
+          </div>
+        </div>
+        <div class="rt">
+          <div class="rt-h"><span class="lbl" style="color:var(--gilt)">2 red · 1 blue</span><span class="lbl">never done</span></div>
+          <div class="rt-cells"><div class="rc"></div><div class="rc sug"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div></div>
+          <div class="rt-l"><span>1×8</span><span class="sug">1×10</span><span>1×12</span><span>2×8</span><span>2×10</span><span>2×12</span><span>3×8</span><span>3×10</span><span>3×12</span></div>
+        </div>
+        <div class="sets"><span class="lbl">Sets</span><span class="dot on"></span><span class="ph-meta" style="margin-left:auto">set 1 · 11 reps</span></div>
+        <div class="stepper"><button>−</button><span class="n">10<small>REPS</small></span><button>＋</button></div>
+        <button class="btn outline">Log another set <span class="sub">→ 2×10 ladder</span></button>
+        <a class="skip">Next move · Calf-Flexed Squats ›</a>
+      </div>
+      <div class="cap"><b>Target met, still on the card.</b> The video's 1 set is done (dot filled), so the primary button relaxes to outline and the next move is one tap away. Logging an extra set is welcome: it banks bigger rungs. Spring <b>±</b> moves one ladder step, and the track re-reads at the new step.</div>
+    </div>
+    <div class="notes">
+      <h4>Card anatomy</h4>
+      <ul>
+        <li><b>Step bar</b> = moves in the routine. Done, current, ahead.</li>
+        <li><b>▶ 0:45</b> opens the video at this move.</li>
+        <li><b>Springs</b> are drawn as coils in Balanced Body colours. The coils <i>are</i> the instruction, so they're the biggest thing on the card after the name.</li>
+        <li><b>Setup grid</b>: position, feet, knees, back, hands, plus footbar, headrest and straps where set. Empty fields are hidden.</li>
+        <li><b>Standard / Hard</b> appears only when the move has a Hard version. Hard has its own springs, setup and ladder.</li>
+        <li><b>Rung track</b> at the current spring step (shared component, 9 cells, mastery at 3 passes, PP2). The suggested rung is outlined in violet; a rung one pass from mastery breathes.</li>
+      </ul>
+      <h4>Logging</h4>
+      <ul>
+        <li>Reps pre-fill from the suggested rung. Time moves swap the stepper for seconds (30 / 45 / 60 chips).</li>
+        <li><b>CLINCHES 1×10</b> shows on the button when this set would bank a new pass today (gold hairline, motion § 3).</li>
+        <li>Each set saves to the phone first and syncs in order with a <code>client_id</code> (same outbox as <code>/train</code>, D37). Tap a set dot to undo it.</li>
+        <li>Moving on: after the target sets, the next card opens in <b>changeover</b> mode (§ 05). Otherwise only Skip moves you. Nothing advances on its own (D9).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 CHANGEOVER ═══ -->
+<section class="sec" id="s5">
+  <div class="sec-h"><span class="num">05</span><h2>Changeover</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">The reformer-specific bit. Between moves, the app works out what physically changes: springs off and on, footbar, headrest, straps, how you're positioned. It shows only the differences, so a block of moves on the same springs shows "springs stay".</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>10:02</span><span>● Session</span></div>
+        <div class="ph-top"><a class="ph-back">✕</a><div class="steps"><i class="done"></i><i class="done"></i><i class="done"></i><i class="cur"></i><i></i></div><span class="k">4 / 5</span></div>
+        <div class="lbl" style="color:var(--gilt);margin-bottom:6px">Change before you start</div>
+        <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><div class="ph-title">Strapped Squat</div><div class="ph-meta">legs · glutes</div></div><a class="vid">12:20</a></div>
+        <div class="co" style="margin-top:12px">
+          <div class="co-row"><span class="ic">01</span><div class="t">
+            <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:8px"><span class="coils"><i class="coil red"></i><i class="coil red"></i><i class="coil blue gone"></i></span></div>
+            <b>Take off 1 blue</b> · <s>2 red · 1 blue</s> → 2 red</div></div>
+          <div class="co-row"><span class="ic">02</span><div class="t"><b>Straps on feet</b> · hook both feet in</div></div>
+          <div class="co-row"><span class="ic">03</span><div class="t"><b>Footbar</b> · not used, lower it</div></div>
+          <div class="co-row"><span class="ic">04</span><div class="t"><b>Position</b> · lying, knees together, feet together</div></div>
+        </div>
+        <div class="card" style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.45">Slow and controlled. Keep your pelvis still; move from hips and knees.</div>
+        <div class="sets"><span class="lbl">Sets</span><span class="dot"></span><span class="dot"></span><span class="ph-meta" style="margin-left:auto">2 × 10 suggested</span></div>
+        <button class="btn">Ready · log first set</button>
+        <a class="skip">Skip this move</a>
+      </div>
+      <div class="cap"><b>Changeover.</b> Numbered so you can work down it while the video's instructor talks. Tapping <b>Ready</b> collapses it into the normal card; logging a set does the same.</div>
+    </div>
+    <div class="notes">
+      <h4>How the diff is computed</h4>
+      <ul>
+        <li><b>Springs:</b> per colour, current count vs next count. Removals listed before additions (take off, then put on). The removed coil is struck through, an added coil gets a dashed gold outline.</li>
+        <li><b>Equipment fields</b> (footbar, headrest, straps) compare as text. Only changed ones appear.</li>
+        <li><b>Body fields</b> (position, feet, knees, back, hands): one combined "Position" row when any changed; the full setup grid stays on the card below.</li>
+        <li>Nothing changed → one quiet line, "Springs stay · same setup", and the card opens straight into logging.</li>
+      </ul>
+      <h4>Edge cases</h4>
+      <ul>
+        <li>Spring ± during a move updates "current", so the next diff is against what's actually on the machine.</li>
+        <li>Skipping a move diffs against the last move you <i>did</i>, not the skipped one.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 06 RECAP ═══ -->
+<section class="sec" id="s6">
+  <div class="sec-h"><span class="num">06</span><h2>Recap and step-up</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">One finish moment (D36 analogue). Totals, then each move with its mini rung track replaying today's strokes. When a move masters its target rung, the step-up offer appears: the next one or two ladder steps, computed from the palette.</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>10:09</span><span>Pilates</span></div>
+        <div class="lbl" style="color:var(--gilt)">Session complete</div>
+        <div class="ph-title" style="margin-top:4px">Reformer — Footwork Squats</div>
+        <div class="stats"><div class="stat"><b>16</b><span>min</span></div><div class="stat"><b>4</b><span>sets</span></div><div class="stat"><b>+5</b><span>passes</span></div></div>
+        <div class="rec" style="border-top:none">
+          <div class="rec-h"><span class="nm">V-Toe Squats</span><span class="mst">MASTERED 1×10</span></div>
+          <div class="rt mini"><div class="rt-cells"><div class="rc m"><i></i><i></i></div><div class="rc m"><i></i><i></i></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div></div></div>
+        </div>
+        <div class="rec">
+          <div class="rec-h"><span class="nm">Sissy Squats</span><span class="ph-meta">2 sets · 2R 1B</span></div>
+          <div class="rt mini"><div class="rt-cells"><div class="rc"><i class="new"></i></div><div class="rc"><i class="new"></i></div><div class="rc"></div><div class="rc"><i class="new"></i></div><div class="rc"><i class="new"></i></div><div class="rc"></div><div class="rc"></div><div class="rc"></div><div class="rc"></div></div></div>
+        </div>
+        <div class="rec">
+          <div class="rec-h"><span class="nm">Calf-Flexed Squats</span><span class="ph-meta">skipped</span></div>
+        </div>
+        <div class="stepup">
+          <h5>Step up V-Toe Squats?</h5>
+          <p>1×10 mastered at 2 red · 1 blue. Pick next session's springs. You can always change them on the card.</p>
+          <div class="su-opts" id="su-opts"></div>
+        </div>
+        <button class="btn outline" style="margin-top:10px">Done</button>
+      </div>
+      <div class="cap"><b>Recap.</b> Step-up is the only L4 moment in pilates: the target cell blooms, then the two options spring apart. Choosing one stores <code>pilates_progress.next_springs</code>; the next start screen flags it. "Not yet" is fine: it stays offered.</div>
+    </div>
+    <div class="notes">
+      <h4>Reward ladder, pilates scale</h4>
+      <ul>
+        <li><b>L1 set logged:</b> dot pops, step bar segment fills.</li>
+        <li><b>L2 rung pass:</b> tally stroke draws in with a glint (gold only when earned).</li>
+        <li><b>L3 mastered rung:</b> strike plus gold flood on the cell.</li>
+        <li><b>L4 step-up offer:</b> recap only.</li>
+        <li>All of it snaps to the end state with <code>prefers-reduced-motion</code>.</li>
+      </ul>
+      <h4>Lighter-is-harder moves</h4>
+      <ul>
+        <li>The step-up options go <i>down</i> the ladder (e.g. 1 blue → 1 yellow), labelled "harder: lighter springs".</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 07 LIBRARY ═══ -->
+<section class="sec" id="s7">
+  <div class="sec-h"><span class="num">07</span><h2>Library and move editor</h2><span class="tag new">NEW</span></div>
+  <p class="sec-sub">Every move lives once, here. The migration seeds it with your 3 Footwork Squats moves plus the 11 glossary entries that are really moves (Strapped Squat, Seated Straight-Arm Row, Cross Raise…). Tabletop, Hundreds and Legs Locked stay in the glossary as positions.</p>
+  <div class="row">
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>Pilates</span></div>
+        <div class="ph-title">Pilates</div>
+        <div class="chips" style="margin-top:6px"><span class="chip">Routines</span><span class="chip on">Library</span><span class="chip">Glossary</span></div>
+        <div class="inp ph" style="margin-bottom:4px">Search 14 moves</div>
+        <div class="chips"><span class="chip on">All</span><span class="chip">Legs</span><span class="chip">Glutes</span><span class="chip">Core</span><span class="chip">Arms</span><span class="chip">Back</span><span class="chip">Stretch</span></div>
+        <div class="card" style="padding:2px 12px">
+          <div class="li"><span class="nm">Calf-Flexed Squats<small>legs · 1 routine</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="nm">Cross Raise<small>arms · not in a routine</small></span><span class="coils"><i class="coil xs yellow"></i></span></div>
+          <div class="li"><span class="nm">Seated Straight-Arm Row<small>back · has Hard</small></span><span class="coils"><i class="coil xs red"></i></span></div>
+          <div class="li"><span class="nm">Sissy Squats<small>legs · 1 routine</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+          <div class="li"><span class="nm">Strapped Squat<small>legs · 1 routine</small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i></span></div>
+          <div class="li"><span class="nm">V-Toe Squats<small>legs · <span style="color:var(--gilt)">1×10 mastered</span></small></span><span class="coils"><i class="coil xs red"></i><i class="coil xs red"></i><i class="coil xs blue"></i></span></div>
+        </div>
+        <button class="btn outline" style="margin-top:10px">＋ New move</button>
+      </div>
+      <div class="cap"><b>Library.</b> Tapping a move opens its page: setup, cues, and rung tracks for every spring step you've used (history). Edit from there.</div>
+    </div>
+    <div class="col">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>Edit move</span></div>
+        <div class="ph-top"><a class="ph-back">‹ Cancel</a><span style="margin-left:auto;font-size:12px;color:var(--purple);font-weight:600">Save</span></div>
+        <div class="field"><span class="lbl">Name</span><div class="inp">Seated Straight-Arm Row</div></div>
+        <div class="chips" style="margin-top:0"><span class="chip">Legs</span><span class="chip">Core</span><span class="chip">Arms</span><span class="chip on">Back</span></div>
+        <div class="seg" style="margin:0 0 12px"><span class="on">Reps</span><span>Time</span></div>
+        <div class="lbl" style="margin-bottom:4px">Default springs</div>
+        <div class="card" style="padding:4px 12px;margin-bottom:10px">
+          <div class="pick"><span class="c"><i class="coil sm red"></i>Red</span><span class="cnt"><button>−</button><b>1</b><button>＋</button></span></div>
+          <div class="pick"><span class="c"><i class="coil sm green off"></i>Green</span><span class="cnt"><button>−</button><b>0</b><button>＋</button></span></div>
+          <div class="pick"><span class="c"><i class="coil sm blue off"></i>Blue</span><span class="cnt"><button>−</button><b>0</b><button>＋</button></span></div>
+          <div class="pick"><span class="c"><i class="coil sm yellow off"></i>Yellow</span><span class="cnt"><button>−</button><b>0</b><button>＋</button></span></div>
+        </div>
+        <div class="lbl" style="margin-bottom:4px">Harder means</div>
+        <div class="seg" style="margin:0 0 12px"><span class="on">Heavier springs</span><span>Lighter springs</span></div>
+        <div class="field"><span class="lbl">Position</span><div class="inp">Seated, facing away from the footbar</div></div>
+        <div class="field"><span class="lbl">Hands</span><div class="inp">Straps, arms straight, out to the side</div></div>
+        <div class="field"><span class="lbl">Cues</span><div class="inp">Down and back. Back straight, good posture.</div></div>
+        <div class="card" style="font-size:12px"><span class="lbl" style="color:var(--purple)">Hard version</span><div style="margin-top:5px;color:var(--muted)">Sit with straight legs · same springs</div></div>
+      </div>
+      <div class="cap"><b>Move editor.</b> More fields (feet, knees, back, footbar, headrest, straps) sit below the fold. Text you wrote in the glossary lands in <b>Position</b> and <b>Cues</b> during migration, and you tidy it here.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 08 RULES ═══ -->
+<section class="sec" id="s8">
+  <div class="sec-h"><span class="num">08</span><h2>Rules and open items</h2></div>
+  <p class="sec-sub">The progression rules, mapped onto the shared accumulation grammar. Anything marked PP is a proposal to confirm with this wireframe.</p>
+  <div class="scroll"><table class="tbl">
+    <tr><th>Rule</th><th>Pilates version</th><th>Gym equivalent</th></tr>
+    <tr><td>Load key</td><td>The spring <b>step</b> (load collapsed), e.g. 2 red + 1 blue = step 10. Per move and variant.</td><td>Weight in kg</td></tr>
+    <tr><td>Schema · PP3</td><td>Reps: 1–3 sets × 8 / 10 / 12 (9 rungs, volume order). Time: 1–3 × 30 / 45 / 60 s.</td><td>Per tier (T1 3–4 × 4–6 …)</td></tr>
+    <tr><td>Pass</td><td>One training day meeting a rung at one step. Sets at different steps never combine.</td><td>Same rule (set-accumulation § 3)</td></tr>
+    <tr><td>Mastery · PP2</td><td>3 passes on a rung at a step</td><td>3 (T1) / 5 (T2–T3)</td></tr>
+    <tr><td>Step-up · PP2</td><td>Offered when the routine's <b>target rung</b> is mastered at the working step: +1 or +2 steps (direction-aware)</td><td>All rungs mastered → +5 / +10 kg</td></tr>
+    <tr><td>Working step</td><td>Accepted step-up, else the step with ≥1 pass in the latest session, else the routine's prescription, else the move default</td><td>Working weight</td></tr>
+    <tr><td>Machine · PP1</td><td>Default 3 red, 1 green, 1 blue, 1 yellow; editable</td><td>n/a</td></tr>
+    <tr><td>Video · PP4</td><td>Link with timestamp; no embed in v1</td><td>n/a</td></tr>
+    <tr><td>Timers · PP5</td><td>No rest or hold timer in v1 (the video sets the pace)</td><td>Rest timer</td></tr>
+    <tr><td>Sessions · PP6</td><td>One per video run; two in a day is fine</td><td>One per training day</td></tr>
+  </table></div>
+</section>
+
+</div>
+
+<script>
+/* ── Spring palette + load ladder (the same algorithm the app will use) ── */
+const PALETTE=[
+  {key:'red',label:'Red',load:100,count:3},
+  {key:'green',label:'Green',load:75,count:1},
+  {key:'blue',label:'Blue',load:50,count:1},
+  {key:'yellow',label:'Yellow',load:25,count:1},
+];
+function combos(p){                       // every machine-legal setting
+  let out=[{}];
+  for(const s of p){const nx=[];for(const c of out)for(let n=0;n<=s.count;n++){const d={...c};if(n)d[s.key]=n;nx.push(d)}out=nx}
+  return out.filter(c=>Object.keys(c).length);
+}
+const loadOf=(c,p)=>p.reduce((a,s)=>a+(c[s.key]||0)*s.load,0);
+const nSprings=c=>Object.values(c).reduce((a,b)=>a+b,0);
+function ladder(p){                       // collapse equal loads, show fewest springs (heavier first on ties)
+  const by={};
+  for(const c of combos(p)){const L=loadOf(c,p);(by[L]=by[L]||[]).push(c)}
+  return Object.keys(by).map(Number).sort((a,b)=>a-b).map(L=>{
+    const heavyFirst=c=>p.reduce((a,s,i)=>a+(c[s.key]||0)*i,0);   // lower = uses heavier colours
+    const cs=by[L].sort((a,b)=>nSprings(a)-nSprings(b)||heavyFirst(a)-heavyFirst(b));
+    return {load:L,show:cs[0],alts:cs.length-1};
+  });
+}
+const coilHTML=(c,cls)=>PALETTE.flatMap(s=>Array(c[s.key]||0).fill(`<i class="coil ${cls} ${s.key}"></i>`)).join('');
+const nameOf=c=>PALETTE.filter(s=>c[s.key]).map(s=>`${c[s.key]} ${s.key}`).join(' · ');
+const HERE={red:2,blue:1};
+
+function drawPalette(){
+  const t=document.getElementById('palette');
+  t.innerHTML='<tr><th>Spring</th><th>Strength</th><th>On machine</th></tr>'+PALETTE.map((s,i)=>
+    `<tr><td><span style="display:inline-flex;align-items:center;gap:9px"><i class="coil sm ${s.key}"></i>${s.label}</span></td>
+     <td style="font-family:var(--font-mono);font-size:11px">${s.load}</td>
+     <td><span class="cnt"><button data-i="${i}" data-d="-1">−</button><b>${s.count}</b><button data-i="${i}" data-d="1">＋</button></span></td></tr>`).join('');
+  t.querySelectorAll('button').forEach(b=>b.onclick=()=>{const s=PALETTE[+b.dataset.i];s.count=Math.max(0,Math.min(5,s.count+ +b.dataset.d));drawPalette();drawLadder();drawStepUp()});
+}
+function drawLadder(){
+  const L=ladder(PALETTE),max=L.at(-1)?.load||1,hereL=loadOf(HERE,PALETTE),hi=L.findIndex(s=>s.load===hereL);
+  document.getElementById('ladder-count').textContent=L.length;
+  document.getElementById('ladder').innerHTML=L.map((s,i)=>{
+    const cls=i===hi?'here':(hi>=0&&i===hi+1?'n1':(hi>=0&&i===hi+2?'n2':''));
+    return `<div class="lstep ${cls}" title="${nameOf(s.show)}${s.alts?` (+${s.alts} equivalent)`:''}">
+      <div class="bar" style="height:${16+s.load/max*90}px"></div>
+      <div class="lc">${coilHTML(s.show,'xs')}</div><div class="lv">${i+1}·${s.load}</div></div>`}).join('');
+  document.getElementById('palette-demo').textContent=hi<0?'2 red · 1 blue is no longer possible on this machine.':`2 red · 1 blue is step ${hi+1} of ${L.length}.`;
+}
+function drawStepUp(){
+  const L=ladder(PALETTE),hi=L.findIndex(s=>s.load===loadOf(HERE,PALETTE)),el=document.getElementById('su-opts');
+  const opts=[1,2].map(n=>L[hi+n]).filter(Boolean);
+  el.innerHTML=opts.length?opts.map((s,i)=>`<div class="su-opt${i===0?' on':''}"><div class="k2">+${i+1} STEP${i?'S':''}</div>
+    <div style="margin-top:8px" class="coils">${coilHTML(s.show,'sm')}</div><div class="s">${nameOf(s.show)}</div></div>`).join('')
+    :'<div class="ph-meta">Top of the ladder.</div>';
+  el.querySelectorAll('.su-opt').forEach(o=>o.onclick=()=>{el.querySelectorAll('.su-opt').forEach(x=>x.classList.remove('on'));o.classList.add('on')});
+}
+
+/* ── Interactive move card ── */
+const PASSES0=[3,2,0,0,0,0,0,0,0];      // V-Toe at 2R1B before today (3 = mastered)
+const RUNGS=[[1,8],[1,10],[1,12],[2,8],[2,10],[2,12],[3,8],[3,10],[3,12]];
+let st;
+function reset(){st={sets:[],reps:10,phase:'card'};render()}
+function todayPasses(){return RUNGS.map(([S,R])=>st.sets.filter(r=>r>=R).length>=S?1:0)}
+function wouldClinch(){const now=todayPasses();st.sets.push(st.reps);const nx=todayPasses();st.sets.pop();return RUNGS.map((r,i)=>nx[i]&&!now[i]?r:null).filter(Boolean)}
+function cellsHTML(prevToday){
+  const tp=todayPasses();
+  return RUNGS.map((r,i)=>{const n=PASSES0[i]+tp[i],m=n>=3,isNew=tp[i]&&!prevToday[i];
+    const strokes=m?'<i></i><i></i>':Array.from({length:n},(_,k)=>`<i class="${isNew&&k===n-1?'new':''}"></i>`).join('');
+    const sug=i===1&&!m,one=sug&&n===2;
+    return `<div class="rc${m?' m':''}${sug?' sug':''}${one?' one':''}">${strokes}</div>`}).join('');
+}
+function render(prev){                 // prev = today's passes before the last log; only the diff animates
+  prev=prev||todayPasses();
+  const b=document.getElementById('demo-body');
+  if(st.phase==='change'){
+    b.innerHTML=`<div class="slide">
+      <div class="lbl" style="color:var(--gilt);margin-bottom:6px">Up next · 2 / 3</div>
+      <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><div class="ph-title">Sissy Squats</div><div class="ph-meta">legs · thighs &amp; hamstrings</div></div><a class="vid">4:12</a></div>
+      <div class="co" style="margin-top:12px">
+        <div class="co-row"><span class="ic">01</span><div class="t"><b>Springs stay</b> · 2 red · 1 blue</div></div>
+        <div class="co-row"><span class="ic">02</span><div class="t"><b>Feet</b> · <s>balls of feet, heels together</s> → centre of heels, shoulder-width</div></div>
+      </div>
+      <div class="rt" style="margin-top:10px"><div class="rt-h"><span class="lbl" style="color:var(--gilt)">V-Toe Squats · today</span><span class="lbl">✓ ${st.sets.length} set${st.sets.length>1?'s':''}</span></div>
+        <div class="rt-cells">${cellsHTML(prev)}</div></div>
+      <div style="height:14px"></div>
+      <button class="btn">Ready · log first set</button>
+      <a class="skip">Skip this move</a></div>`;
+    document.querySelector('#demo .steps').innerHTML='<i class="done"></i><i class="cur"></i><i></i>';
+    document.querySelector('#demo .ph-top .k').textContent='2 / 3';
+    return;
+  }
+  const cl=wouldClinch(),target=1,done=st.sets.length>=target;
+  const tp=todayPasses(),mastered=PASSES0[1]+tp[1]>=3;
+  b.innerHTML=`
+    <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><div class="ph-title">V-Toe Squats</div><div class="ph-meta">legs · feet &amp; ankles</div></div><a class="vid">0:45</a></div>
+    <div class="card spring-panel" style="margin-top:12px">
+      <span class="coils"><i class="coil red"></i><i class="coil red"></i><i class="coil blue"></i></span>
+      <div class="txt"><div class="big">2 red · 1 blue</div><div class="load">step 10 · harder ↑ heavier</div></div>
+      <div class="adj"><button>＋</button><button>－</button></div>
+    </div>
+    <div class="card" style="margin-top:8px">
+      <div class="setup">
+        <span class="l">Position</span><span class="v">Lay down</span>
+        <span class="l">Feet</span><span class="v">Balls of feet on footbar, heels together in a V</span>
+        <span class="l">Knees</span><span class="v">Shoulder width</span>
+        <span class="l">Back</span><span class="v">Flat</span>
+        <span class="l">Hands</span><span class="v">On stomach</span>
+      </div>
+      <div class="cue">Constant smooth motion; don't stop or snap. Feel it in feet and ankles.</div>
+    </div>
+    <div class="rt">
+      <div class="rt-h"><span class="lbl" style="color:var(--gilt)">2 red · 1 blue</span><span class="lbl">mastery = 3</span></div>
+      <div class="rt-cells">${cellsHTML(prev)}</div>
+      <div class="rt-l">${RUNGS.map((r,i)=>`<span class="${i===1?'sug':''}">${r[0]}×${r[1]}</span>`).join('')}</div>
+      <div class="rt-cap">${mastered?'<b>1×10 mastered</b> · step-up offered at the end':'1×10 · <b>one pass from mastery</b>'}</div>
+    </div>
+    <div class="sets"><span class="lbl">Sets</span>${Array.from({length:Math.max(target,st.sets.length)},(_,i)=>`<span class="dot${i<st.sets.length?' on':''}"></span>`).join('')}<span class="ph-meta" style="margin-left:auto">target 1 × 10</span></div>
+    <div class="stepper"><button id="rm">−</button><span class="n">${st.reps}<small>REPS</small></span><button id="rp">＋</button></div>
+    <button class="btn ${cl.length?'clinch':''}" id="log">${done?'Log another set':'Log set'}${cl.length?` <span class="sub">CLINCHES ${cl.map(r=>r.join('×')).at(-1)}</span>`:''}</button>
+    ${done?'<a class="skip" id="nx" style="color:var(--purple);cursor:pointer">Next move · Sissy Squats ›</a>':'<a class="skip">Skip</a>'}`;
+  b.querySelector('#rm').onclick=()=>{st.reps=Math.max(1,st.reps-1);render()};
+  b.querySelector('#rp').onclick=()=>{st.reps=Math.min(30,st.reps+1);render()};
+  b.querySelector('#log').onclick=()=>{const before=todayPasses();st.sets.push(st.reps);render(before);
+    if(st.sets.length===target)setTimeout(()=>{st.phase='change';render([0,0,0,0,0,0,0,0,0])},1400)};
+  const nx=b.querySelector('#nx');if(nx)nx.onclick=()=>{st.phase='change';render([0,0,0,0,0,0,0,0,0])};
+}
+document.getElementById('demo-reset').onclick=()=>{document.querySelector('#demo .steps').innerHTML='<i class="cur"></i><i></i><i></i>';document.querySelector('#demo .ph-top .k').textContent='1 / 3';reset()};
+
+drawPalette();drawLadder();drawStepUp();reset();
+</script>
+</body>
+</html>
