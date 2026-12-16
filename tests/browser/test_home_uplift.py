@@ -90,10 +90,14 @@ def main():
 
         print("\n[a live update mid-count wins]")
         p.close()
-        p = h.open('/', wait_ms=0)
-        p.evaluate("""async () => { await new Promise(r => setTimeout(r, 60));
-            window.macroBarUpdate(2500, 2200, 170, 168); }""")
-        p.wait_for_timeout(1500)
+        # The food logger repaints 150 ms after the DOM is ready: inside the
+        # 800 ms count-up, which must then stand down rather than finish on 1,234.
+        h.new_context(reduced_motion='no-preference')
+        # (_trPrev reset: the logger's repaint lands at once instead of tweening
+        # 700 ms, which would outlast the count-up and win either way.)
+        h.ctx.add_init_script("""document.addEventListener('DOMContentLoaded', () =>
+            setTimeout(() => { window._trPrev = {}; window.macroBarUpdate && window.macroBarUpdate(2500, 2200, 170, 168); }, 150));""")
+        p = h.open('/', wait_ms=1500)
         v = p.evaluate("document.getElementById('tr-cal-val').textContent")
         check("the logger's value (2,500) is not overwritten by the count-up", v.replace(',', '') == '2500', v)
         gilt = p.evaluate("""[...document.querySelectorAll('.hu-full')].map(e => e.id || e.className)""")
