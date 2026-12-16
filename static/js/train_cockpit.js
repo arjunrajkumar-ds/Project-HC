@@ -113,9 +113,13 @@ function renderHero(){
   $('ck-hero-ph').textContent = LIVE.finished ? 'SESSION CLOSED' : (window.cyPhase2Open && cyPhase2Open() ? 'PHASE 2 · SUPPORT' : 'PHASE 1 · T1s');
   const u = $('ck-upnext'); if(u.innerHTML !== up) u.innerHTML = up;
 }
-window.ckGo = id => { if(EX_BY_ID[id]) openExercise(id); };
+// Opening another exercise resets the stopwatch (durReset) and forgets the
+// saved one (R2), so every cockpit path that would leave a running timer asks
+// first. Classic's own picker keeps its behaviour.
+window.ckTimerBusy = () => { if(!durT0) return false; toast('Stop the timer first, or it is lost'); deckSet(true); return true; };
+window.ckGo = id => { if(!EX_BY_ID[id] || (id !== CURRENT && ckTimerBusy())) return; openExercise(id); };
 window.ckHub = () => {
-  if(durT0){ toast('Stop the timer first, or it is lost'); deckSet(true); return; }
+  if(ckTimerBusy()) return;
   CURRENT = null; PREFILL = null; VIEW = 'card'; renderAll();
   const h = $('ck-hub-slot'); if(h && h.scrollIntoView) h.scrollIntoView({behavior: RM() ? 'auto' : 'smooth', block: 'start'});
 };
@@ -484,7 +488,10 @@ function restore(){
     if(ids.length) CH = {ids, active: Math.min(c.active || 0, ids.length - 1), round: c.round || 1, logged: (c.logged || []).filter(id => ids.includes(id))}; }
 }
 function roleOf(id){ const st = window.cyStepFor ? cyStepFor(id) : null; return st ? (ROLE[st.key] || '') : ('T' + ((EX_BY_ID[id] || {}).tier || '')); }
-function open(i){ CH.active = i; save(); if(CURRENT !== CH.ids[i]) openExercise(CH.ids[i]); else window.ckRender && ckRender(); }
+function open(i){
+  if(CURRENT !== CH.ids[i] && window.ckTimerBusy && ckTimerBusy()) return;
+  CH.active = i; save(); if(CURRENT !== CH.ids[i]) openExercise(CH.ids[i]); else window.ckRender && ckRender();
+}
 
 window.ckSuperset = ids => {
   if(!allowed()){ toast('Supersets open in phase 2: tap ✓ Finished on both T1s first'); return; }
@@ -494,11 +501,13 @@ window.ckSuperset = ids => {
 window.ckAddChannel = () => {
   if(!allowed()){ toast('Supersets open in phase 2: tap ✓ Finished on both T1s first'); return; }
   if(CH.ids.length >= MAX){ toast('Four channels at most'); return; }
+  if(window.ckTimerBusy && ckTimerBusy()) return;
   adding = true; openPicker();  // renderPicker (wrapped below) titles it
 };
 window.ckDropChannel = (id, ev) => {
   if(ev) ev.stopPropagation();
   const i = CH.ids.indexOf(id); if(i < 0) return;
+  if(id === CURRENT && window.ckTimerBusy && ckTimerBusy()) return;
   CH.ids.splice(i, 1); CH.logged = CH.logged.filter(x => x !== id);
   if(CH.ids.length < 2){ CH = {ids: [], active: 0, round: 1, logged: []}; save(); window.ckRender && ckRender(); return; }
   if(CH.active >= CH.ids.length) CH.active = 0;
@@ -545,10 +554,19 @@ closePicker = function(){ adding = false; return _closePicker(); };
 // Logging on a channel: next channel, or end the round with the long rest.
 const _logSet = logSet;
 logSet = function(id, tt, extra){
-  const inCh = CH.ids.length >= 2 && CH.ids.includes(id) && !(extra && extra.inline) && !isBackdated();
+  const inCh = CH.ids.length >= 2 && CH.ids.includes(id) && !(extra && extra.inline) && !isBackdated() && allowed();
   const before = setsFor(id).length;
   const p = _logSet(id, tt, extra);
   if(inCh && setsFor(id).length > before){          // the set exists (optimistic): it counts for the round
+    const r0 = CH.round;
+    // The outbox drops a set the server refuses (4xx) from LIVE.sets. If that
+    // happens, the channel hasn't really logged: give it back to the round.
+    Promise.resolve(p).then(() => {
+      if(setsFor(id).length > before || !CH.ids.includes(id)) return;
+      if(CH.round === r0 + 1 && !CH.logged.length){ CH.round = r0; CH.logged = CH.ids.filter(x => x !== id); }
+      else CH.logged = CH.logged.filter(x => x !== id);
+      CH.active = CH.ids.indexOf(id); save(); window.ckChannels();
+    });
     if(!CH.logged.includes(id)) CH.logged.push(id);
     const left = CH.ids.filter(x => !CH.logged.includes(x));
     if(left.length){
@@ -600,16 +618,18 @@ window.ckChannels = function(){
   const p = P(), show = !!CURRENT && VIEW === 'card' && !isBackdated() && (!!p || CH.ids.length);
   if(!show){ host.innerHTML = ''; return; }
   const ok = allowed(), unlockNow = prevLocked === true && ok; prevLocked = !ok;
+  if(CH.ids.length && !ok){ CH = {ids: [], active: 0, round: 1, logged: []}; save(); }   // D65: phase 2 closed again
   if(CH.ids.length < 2){
     host.innerHTML = '<div class="ck-chs-row solo"><button type="button" class="ck-addch wide' + (ok ? '' : ' lock') + (unlockNow ? ' unl' : '') + '" onclick="ckAddChannel()">'
       + (ok ? '<b>+</b><span>SUPERSET · ADD A CHANNEL</span>' : '<b>🔒</b><span>SUPERSETS OPEN IN PHASE 2 · FINISH BOTH T1s</span>') + '</button></div>';
     return;
   }
   const tabs = CH.ids.map((id, i) => { const e = EX_BY_ID[id], c = col(e.muscle_group), n = setsFor(id).length, done = CH.logged.includes(id);
-    return '<button type="button" class="ck-ch' + (id === CURRENT ? ' on' : '') + '" style="--c:' + c + '" onclick="ckChannel(' + i + ')">'
+    return '<div class="ck-ch' + (id === CURRENT ? ' on' : '') + '" style="--c:' + c + '">'
+      + '<button type="button" class="sel" onclick="ckChannel(' + i + ')" aria-pressed="' + (id === CURRENT) + '">'
       + '<span class="cn"><b>CH' + (i + 1) + '</b>' + E(roleOf(id)) + '</span><span class="nmx">' + E(short(e.name)) + '</span>'
-      + '<span class="dots">' + Array.from({length: Math.max(3, Math.min(n, 6))}, (_, k) => '<i class="' + (k < n ? 'f' : '') + '"></i>').join('') + '<em' + (done ? ' class="g"' : '') + '>' + (done ? '✓ R' + CH.round : n + '') + '</em></span>'
-      + '<span class="cx" role="button" aria-label="Remove channel" onclick="ckDropChannel(' + id + ',event)">✕</span></button>'; }).join('');
+      + '<span class="dots">' + Array.from({length: Math.max(3, Math.min(n, 6))}, (_, k) => '<i class="' + (k < n ? 'f' : '') + '"></i>').join('') + '<em' + (done ? ' class="g"' : '') + '>' + (done ? '✓ R' + CH.round : n + '') + '</em></span></button>'
+      + '<button type="button" class="cx" aria-label="Remove channel ' + (i + 1) + ', ' + E(e.name) + '" onclick="ckDropChannel(' + id + ',event)">✕</button></div>'; }).join('');
   host.innerHTML = '<div class="ck-chs-row">' + tabs
     + (CH.ids.length < MAX ? '<button type="button" class="ck-addch" onclick="ckAddChannel()" aria-label="Add a channel"><b>+</b>CH</button>' : '')
     + '<span class="ck-rnd">RND<b>' + CH.round + '</b></span></div>';

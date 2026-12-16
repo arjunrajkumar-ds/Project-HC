@@ -1257,8 +1257,14 @@ def get_recent_sessions(limit=14, before=None):
         if not ps:
             continue
         t1 = []
-        for ph in ('t1a', 't1b'):
-            x = [p for p in ps if p['phase'] == ph]
+        # A session that was never stamped (left open and not rolled over yet,
+        # or from before the programs) has no phases: take its first two
+        # tier-1 lifts instead, so the tape still shows its T1s.
+        stamped = any(p['phase'] for p in ps)
+        groups = (('t1a', 't1b') if stamped else
+                  list(dict.fromkeys(p['name'] for p in ps if p['tier'] == 1))[:2])
+        for key in groups:
+            x = [p for p in ps if (p['phase'] == key if stamped else p['name'] == key and p['tier'] == 1)]
             if x:
                 t1.append({'g': x[0]['g'], 'name': x[0]['name'], 'n': len(x),
                            'top': max((p['w'] or 0) for p in x)})

@@ -24,7 +24,16 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for(const k of await caches.keys()) if(k !== V) await caches.delete(k);
+    // A version bump must not cost the phone its kept /train: carry the page
+    // over from the old cache before deleting it, or the first offline open
+    // after an update finds nothing and shows "No connection".
+    const keys = await caches.keys(), cur = await caches.open(V);
+    if(!(await cur.match(PAGE))) for(const k of keys){
+      if(k === V) continue;
+      const old = await (await caches.open(k)).match(PAGE);
+      if(old){ await cur.put(PAGE, old); break; }
+    }
+    for(const k of keys) if(k !== V) await caches.delete(k);
     await self.clients.claim();
   })());
 });

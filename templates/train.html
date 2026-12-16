@@ -2248,8 +2248,11 @@ window.mtRefresh = mtRefresh;
     obMerge();                       // sets logged offline before a reload (R5: before choosing the card)
     // Pick the card to reopen. Default: the newest set, queued ones included (R5).
     let start = resumeStartId();    // R3 / R5 / D51 / D61 (_train_core.html)
-    try { Object.keys(localStorage).forEach(k => {                     // R6: per-day keys from earlier days
-        if(k.indexOf('train_stage_') === 0 && k !== 'train_stage_' + ACTUAL_TODAY) localStorage.removeItem(k); }); } catch(e){}
+    // R6: per-day stage keys older than two weeks. Not every earlier day: a
+    // back-dated day keeps its own state across reloads (HANDOFF §4.2).
+    try { const cut = new Date(Date.parse(ACTUAL_TODAY + 'T00:00:00Z') - 14 * 864e5).toISOString().slice(0, 10);
+          Object.keys(localStorage).forEach(k => {
+            if(k.indexOf('train_stage_') === 0 && k.slice(12) < cut) localStorage.removeItem(k); }); } catch(e){}
     if(!LIVE.program && (!start || !EX_BY_ID[start])){
         const pool = allLoggable().filter(e=>e.muscle_group!=='cardio'
             && e.days_since!==null && e.days_since!==undefined);

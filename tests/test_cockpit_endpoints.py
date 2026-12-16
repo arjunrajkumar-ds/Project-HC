@@ -149,8 +149,16 @@ def main():
     check("a block's time is the local HH:MM of its first set", y['blocks'][0]['ts'] == local.strftime('%H:%M'))
     check("warm-up sets are left out of volume", rs[1]['vol'] == 45 * 6)
     check("limit", [s['id'] for s in gym_bank.get_recent_sessions(limit=1)] == [s_y])
+    # Review finding: an unstamped session (phase NULL) still shows its T1s.
+    conn = sqlite3.connect(_DB)
+    s_raw = _session(conn, _day(conn, -7), [(1, 40, 8, None), (1, 42, 8, None), (2, 9, 12, None)])
+    conn.commit()
+    conn.close()
+    raw = [s for s in gym_bank.get_recent_sessions() if s['id'] == s_raw][0]
+    check("an unstamped session takes its T1s from tier 1",
+          raw['t1'] == [{'g': 'shoulders', 'name': 'BB Overhead Press', 'n': 2, 'top': 42}])
     check("before= a past day: only sessions before it",
-          [s['id'] for s in gym_bank.get_recent_sessions(before=yday)] == [s_5])
+          [s['id'] for s in gym_bank.get_recent_sessions(before=yday)] == [s_5, s_raw])
 
     print("\n[/api/gym/tracks] several rung tracks in one call")
     st, body = _get(api_gym_tracks, {'ids': '1,2,1,999'})
@@ -158,8 +166,14 @@ def main():
     check("unknown ids skipped, duplicates collapsed", sorted(body['tracks']) == ['1', '2'])
     t = body['tracks']['1']
     check("a track has the rung data the prefill has", isinstance(t, dict) and 'rungs' in t)
-    st, body = _get(api_gym_tracks, {'ids': ','.join(str(i) for i in range(1, 30))})
-    check("at most 12 ids are read", st == 200 and set(body['tracks']) <= {str(i) for i in range(1, 13)})
+    conn = sqlite3.connect(_DB)
+    conn.executemany("INSERT INTO gym_exercises (name, tier, muscle_group, function) VALUES (?, 3, 'shoulders', 'raise')",
+                     [('Raise %d' % i,) for i in range(3, 16)])          # ids 3..15: 15 exercises in all
+    conn.commit()
+    conn.close()
+    st, body = _get(api_gym_tracks, {'ids': ','.join(str(i) for i in range(1, 16))})
+    check("at most 12 ids are read (15 asked, 15 exist)",
+          st == 200 and sorted(body['tracks'], key=int) == [str(i) for i in range(1, 13)])
     st, body = _get(api_gym_tracks, {'ids': '1,x'})
     check("non-numeric ids: 400", st == 400 and body.get('ok') is False)
     st, body = _get(api_gym_tracks, {'ids': '1', 'date': fut})
