@@ -799,6 +799,44 @@ let LAST_CARD_ID = null, LAST_CARD_PRIMED = false;   // see renderCard()'s sameP
 // steps the date header back. Clamped to <= ACTUAL_TODAY (never the future).
 let LOG_DATE = null;
 
+// ── Resume contract (docs/PLAN-cockpit-train.md §5) ───────────────────────
+// What a refresh, Safari evicting the tab, or a home-screen relaunch must bring
+// back, beyond the sets (outbox) and the plan (server): the open exercise (R3),
+// a running stopwatch (R2) and stepper values typed but not yet logged (R4).
+// One localStorage key for the training day; a new day starts clean. Never
+// written while back-dating, so a past-day edit can't hijack today's resume.
+const RS_KEY = 'train_resume_v1';
+function rsLoad(){
+    try { const v = JSON.parse(localStorage.getItem(RS_KEY) || 'null');
+          if(v && v.day === ACTUAL_TODAY) return v; } catch(e){}
+    return {day: ACTUAL_TODAY};
+}
+function rsPut(patch){
+    if(typeof isBackdated === 'function' && isBackdated()) return;
+    try { localStorage.setItem(RS_KEY, JSON.stringify(Object.assign(rsLoad(), patch))); } catch(e){}
+}
+const RS0 = rsLoad();            // read once, before the first render writes to it
+let rsLastCur;                   // R3: written only when CURRENT actually changes
+function rsTrackCurrent(){
+    if(isBackdated() || CURRENT === rsLastCur) return;
+    rsLastCur = CURRENT; rsPut({cur: CURRENT, curAt: Date.now()});
+}
+// R4: only fields the user actually changed are kept, so a fallback value from
+// a render before the prefill landed (0 kg) can never be restored and logged.
+const DRAFT_FIELDS = new Set(['ws-w','ws-r','ws-dist','ws-setting','man-dur','dur-target']);
+function draftGet(id){ const d = (rsLoad().drafts || {})[id]; return d && typeof d === 'object' ? d : null; }
+function draftTouch(field){
+    if(!CURRENT || !DRAFT_FIELDS.has(field) || isBackdated()) return;
+    const el = document.getElementById(field); if(!el) return;
+    const all = rsLoad().drafts || {}, d = all[CURRENT] || {};
+    d[field] = el.value; all[CURRENT] = d; rsPut({drafts: all});
+}
+function draftClear(id){
+    const all = rsLoad().drafts || {}; if(!all[id]) return;
+    delete all[id]; rsPut({drafts: all});
+}
+document.addEventListener('input', e => { if(e.target && DRAFT_FIELDS.has(e.target.id)) draftTouch(e.target.id); });
+
 function curEx(){ return CURRENT ? EX_BY_ID[CURRENT] : null; }
 function isCardio(){ const e = curEx(); return !!e && e.muscle_group === 'cardio'; }
 
@@ -968,16 +1006,16 @@ function dayLabel(d){ return (d===null||d===undefined) ? 'never' : (d===0 ? 'tod
 // sets is exactly when the timer matters, so the end-timestamp is persisted.
 const REST_KEY = 'train_rest';
 let restEnd=0, restTotal=0, restTick=null, restFired=false;
-function clearRest(){ try { sessionStorage.removeItem(REST_KEY); } catch(e){} }
+function clearRest(){ try { localStorage.removeItem(REST_KEY); } catch(e){} }
 function writeRest(){
     try {
-        if(restEnd) sessionStorage.setItem(REST_KEY, JSON.stringify({end:restEnd, total:restTotal}));
-        else sessionStorage.removeItem(REST_KEY);
+        if(restEnd) localStorage.setItem(REST_KEY, JSON.stringify({end:restEnd, total:restTotal}));
+        else localStorage.removeItem(REST_KEY);
     } catch(e){}
 }
 function readRest(){
     try {
-        const raw = JSON.parse(sessionStorage.getItem(REST_KEY)||'null');
+        const raw = JSON.parse(localStorage.getItem(REST_KEY)||'null');
         // A non-numeric end makes every comparison below NaN-false, which used to
         // leave the bar stuck on GO with a 250ms interval running forever.
         if(!raw || typeof raw.end !== 'number' || !isFinite(raw.end)){ clearRest(); return; }
@@ -1149,6 +1187,8 @@ function renderCard(){
         ['ws-w','ws-r','ws-dist','ws-setting','man-dur','dur-target'].forEach(id=>{
             const el=document.getElementById(id); if(el) keep[id]=el.value;
         });
+    } else if(!isBackdated()){
+        const d = draftGet(e.id); if(d) Object.assign(keep, d);    // R4: typed before a reload
     }
     LAST_CARD_ID = e.id; LAST_CARD_PRIMED = !!PREFILL;
     const focusId = document.activeElement ? document.activeElement.id : null;
@@ -1344,7 +1384,7 @@ function renderFajinRow(e){
         + '<span class="fp">&rsaquo;</span></button>';
 }
 
-function renderAll(){ renderStatus(); renderCoverage(); renderCard(); updateFajinPill(); renderStage(); if(window.mtRefresh) mtRefresh(); }
+function renderAll(){ rsTrackCurrent(); renderStatus(); renderCoverage(); renderCard(); updateFajinPill(); renderStage(); if(window.mtRefresh) mtRefresh(); }
 
 // ── Steppers ──────────────────────────────────────────────────────────────
 // Per-field stepping rules. Reps, distance and the target are integers (reps
@@ -1353,6 +1393,7 @@ function renderAll(){ renderStatus(); renderCoverage(); renderCard(); updateFaji
 const INT_FIELDS = new Set(['ws-r','ws-dist','dur-target']);
 function bump(id,delta){
     const el=document.getElementById(id); if(!el) return;
+    setTimeout(() => draftTouch(id), 0);         // R4: after the value below is written
     if(id==='man-dur'){
         const cur=parseDuration(el.value);
         const base=isNaN(cur)?0:cur;
@@ -1368,7 +1409,7 @@ function bump(id,delta){
 
 // ── Duration timer (lifted from the old exercise sheet, unchanged) ────────
 let durMode='endure', durT0=null, durTick=null, durTargetFired=false;
-function setDurMode(m){ durMode=m; durReset(); setDurModeUI(m); }
+function setDurMode(m){ durMode=m; durReset(); rsPut({dur: null}); setDurModeUI(m); }
 function setDurModeUI(m){
     const e=document.getElementById('mode-endure'), t=document.getElementById('mode-target'),
           row=document.getElementById('target-row');
@@ -1387,6 +1428,7 @@ function durStart(){
     st.classList.add('hidden');
     sp.classList.remove('hidden');
     durT0=Date.now(); clearInterval(durTick); durLoop(); durTick=setInterval(durLoop,200);
+    rsPut({dur: {id: CURRENT, t0: durT0, mode: durMode}});      // R2
 }
 function durLoop(){
     if(!durT0){ clearInterval(durTick); return; }   // sheet was rebuilt under us
@@ -1426,7 +1468,7 @@ async function durStop(id,tt){
     clearInterval(durTick);
     if(!durT0){ return; }                      // Stop tapped with no run in flight
     const elapsed=Math.floor((Date.now()-durT0)/1000);
-    durT0=null;
+    durT0=null; rsPut({dur: null});
     let secs = elapsed;
     if(durMode==='target'){
         const target = parseInt((document.getElementById('dur-target')||{}).value)||0;
@@ -1637,6 +1679,7 @@ async function logSet(id, tt, extra){
     const inline = !!extra.inline;
     const btn = inline ? null : document.getElementById('log-tick');
     const body = dateBody({ exercise_id: id, successful: true });
+    if(!isBackdated()) draftClear(id);                              // R4: logged, so nothing is pending
     if(tt==='weight_reps' || tt==='weight_time'){ body.weight_kg = extra.weight_kg!=null ? (parseFloat(extra.weight_kg)||0)
         : parseFloat((document.getElementById('ws-w')||{}).value)||0; }
     if(tt==='weight_reps' || tt==='reps'){
@@ -1726,7 +1769,15 @@ async function relogSet(s){
 // ── Choosing an exercise ──────────────────────────────────────────────────
 async function openExercise(id){
     const e = EX_BY_ID[id]; if(!e) return;
+    const rd = rsLoad().dur;
     CURRENT = id; PREFILL = null; durReset(); durMode='endure';
+    // R2: a stopwatch that was running on THIS exercise before a reload resumes
+    // from its original start; opening anything else abandons it.
+    if(rd && rd.id === id && rd.t0 && Date.now() - rd.t0 < 3 * 3600e3 && !isBackdated()){
+        durT0 = rd.t0; durMode = rd.mode === 'target' ? 'target' : 'endure';
+        const tg = parseInt((draftGet(id) || {})['dur-target']) || 0;
+        durTargetFired = durMode === 'target' && tg > 0 && (Date.now() - rd.t0) / 1000 >= tg;
+    } else if(rd && !isBackdated()) rsPut({dur: null});
     const kept = pfGet(id);
     if(kept) PREFILL = Object.assign({}, kept.data, { _cached: kept.day });   // instant, from the phone
     closePicker(); closeFajin();
@@ -2006,18 +2057,19 @@ let stageFinArmed = false, stageFinTimer = null;
 
 // Per-day manual state: Next-marked done keys + whether optional T2 is unfolded.
 // Keyed by the day so each back-dated day keeps its own (HANDOFF §4.2). try/catch
-// like readRest()/writeRest() — sessionStorage can throw in private mode.
+// like readRest()/writeRest() — storage can throw in private mode. localStorage
+// (not sessionStorage) so it survives the tab being evicted (R6).
 function stageManualKey(){ return 'train_stage_' + curDayIso(); }
 function readStageManual(){
     try {
-        const r = JSON.parse(sessionStorage.getItem(stageManualKey()) || 'null');
+        const r = JSON.parse(localStorage.getItem(stageManualKey()) || 'null');
         if(r && typeof r === 'object')
             return {done: Array.isArray(r.done) ? r.done : [], t2Open: !!r.t2Open};
     } catch(e){}
     return {done: [], t2Open: false};
 }
 function writeStageManual(m){
-    try { sessionStorage.setItem(stageManualKey(),
+    try { localStorage.setItem(stageManualKey(),
         JSON.stringify({done: m.done || [], t2Open: !!m.t2Open})); } catch(e){}
 }
 
@@ -2353,7 +2405,7 @@ function closeRecap(){
 // A thin layer over the existing card/picker/logging code. VIEW decides what
 // the top of the page shows; logging still goes through openExercise/logSet.
 // DAY_GROUP (today's chosen primary group) is remembered per training day in
-// sessionStorage, so a refresh mid-session lands back where you were.
+// localStorage (R6), so a refresh or a relaunch mid-session lands back where you were.
 let VIEW = 'card';            // 'start' | 'group' | 'card'
 let DAY_GROUP = null;         // primary muscle key chosen for the day
 const TF_KEY = 'train_day_group';
@@ -2361,12 +2413,12 @@ function tfPrimary(){ return COVERAGE.filter(g=>!g.every_session && BANK.some(x=
 function tfStanding(){ return COVERAGE.filter(g=>g.every_session && BANK.some(x=>x.key===g.key)); }
 function tfBank(key){ return BANK.find(x=>x.key===key); }
 function tfReadGroup(){
-    try { const r = JSON.parse(sessionStorage.getItem(TF_KEY)||'null');
+    try { const r = JSON.parse(localStorage.getItem(TF_KEY)||'null');
           return (r && r.day===curDayIso() && tfBank(r.key)) ? r.key : null; } catch(_){ return null; }
 }
 function tfWriteGroup(key){
-    try { if(key) sessionStorage.setItem(TF_KEY, JSON.stringify({day:curDayIso(), key}));
-          else sessionStorage.removeItem(TF_KEY); } catch(_){}
+    try { if(key) localStorage.setItem(TF_KEY, JSON.stringify({day:curDayIso(), key}));
+          else localStorage.removeItem(TF_KEY); } catch(_){}
 }
 function tfDays(d){ return (d===null||d===undefined) ? Infinity : d; }
 // The exercise to start a function on: the one gone longest without (never = coldest).
@@ -2778,10 +2830,10 @@ function mtGetNum(key, dflt, lo, hi){
     return dflt;
 }
 function mtPutNum(key, v){ try { localStorage.setItem(key, String(v)); } catch(e){} }
-function mtSave(){ try { if(MT) sessionStorage.setItem(MT_KEY, JSON.stringify(Object.assign({}, MT, {armed: false}))); else sessionStorage.removeItem(MT_KEY); } catch(e){} }
+function mtSave(){ try { if(MT) localStorage.setItem(MT_KEY, JSON.stringify(Object.assign({}, MT, {armed: false}))); else localStorage.removeItem(MT_KEY); } catch(e){} }
 function mtRestore(){
-    let s = null; try { s = JSON.parse(sessionStorage.getItem(MT_KEY) || 'null'); } catch(e){}
-    if(!s || !EX_BY_ID[s.id] || !s.at || Date.now() - s.at > 4 * 3600e3){ try { sessionStorage.removeItem(MT_KEY); } catch(e){} return; }
+    let s = null; try { s = JSON.parse(localStorage.getItem(MT_KEY) || 'null'); } catch(e){}
+    if(!s || !EX_BY_ID[s.id] || !s.at || Date.now() - s.at > 4 * 3600e3){ try { localStorage.removeItem(MT_KEY); } catch(e){} return; }
     MT = s; mtShow();
 }
 function mtElapsedS(){ return MT ? Math.floor((MT.acc + (MT.t0 ? Date.now() - MT.t0 : 0)) / 1000) : 0; }
@@ -2946,10 +2998,21 @@ window.mtRefresh = mtRefresh;
     if(!Array.isArray(LIVE.sets)) LIVE.sets = [];
     if(!Array.isArray(LIVE.muscles)) LIVE.muscles = [];
     renderDateHeader();
-    let start = LIVE.current_exercise_id;
+    // The server's state is kept for an offline reopen BEFORE queued sets are
+    // merged in, so the snapshot never carries temporary ids.
+    if(document.documentElement.dataset.swCache !== '1') liveSnapshot(LIVE);
+    obMerge();                       // sets logged offline before a reload (R5: before choosing the card)
+    // Pick the card to reopen. Default: the newest set, queued ones included (R5).
+    const lastSet = LIVE.sets[LIVE.sets.length - 1];
+    let start = lastSet ? lastSet.exercise_id : LIVE.current_exercise_id;
     // 40-hour cycle: only reopen what you were logging today; otherwise the hub (D51).
     if(LIVE.program && !(LIVE.sets || []).some(s => s.exercise_id === start)) start = null;
+    // R3: what was open at the reload wins, even before its first set (or the
+    // hub, if that's where you were), as long as it's from this session.
+    if('cur' in RS0 && RS0.curAt && Date.now() - RS0.curAt < 6 * 3600e3 && (RS0.cur === null || EX_BY_ID[RS0.cur])) start = RS0.cur;
     if(LIVE.program && start && window.cyStepClosed && cyStepClosed(start)) start = null;   // Finished was tapped on it (D61): the hub
+    try { Object.keys(localStorage).forEach(k => {                     // R6: per-day keys from earlier days
+        if(k.indexOf('train_stage_') === 0 && k !== 'train_stage_' + ACTUAL_TODAY) localStorage.removeItem(k); }); } catch(e){}
     if(!LIVE.program && (!start || !EX_BY_ID[start])){
         const pool = allLoggable().filter(e=>e.muscle_group!=='cardio'
             && e.days_since!==null && e.days_since!==undefined);
@@ -2957,11 +3020,9 @@ window.mtRefresh = mtRefresh;
         start = pool.length ? pool[0].id : null;
     }
     readRest();
-    if(document.documentElement.dataset.swCache !== '1') liveSnapshot(LIVE);   // the server's state, kept for an offline reopen
     if('serviceWorker' in navigator && window.isSecureContext)
         navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {});
     if(document.documentElement.dataset.swCache === '1') setTimeout(() => toast('Offline · opened from this phone. Sets you log sync when you are back online.'), 600);
-    obMerge();                       // sets logged offline before a reload
     if(VIEW !== 'card' && OB.some(i => i.kind === 'plan' && i.day === curDayIso())) VIEW = 'card';   // a plan saved offline
     setTimeout(obFlush, 400);
     setTimeout(() => { if(window.cyPrefetchTracks) cyPrefetchTracks(); }, 1500);   // warm the phone's copy of today's T1 tracks

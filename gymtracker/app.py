@@ -1967,7 +1967,7 @@ def train():
     return render_template('train.html', bank=bank, live=live, fajin=fajin,
                            taxonomy=taxonomy, coverage=coverage,
                            total_enabled=total_enabled,
-                           actual_today=date_type.today().isoformat())
+                           actual_today=training_today())   # R1: the 4 AM training day, as every server path uses
 
 
 @app.route('/api/gym/exercise/<int:exercise_id>', methods=['POST'])
@@ -2412,7 +2412,7 @@ def train_past():
             groups.append({'key': group['key'], 'label': group['label'], 'exercises': exs})
     return render_template('train_past.html', groups=groups,
                            exercises=list(by_id.values()),
-                           actual_today=date_type.today().isoformat())
+                           actual_today=training_today())   # R1: the 4 AM training day, as every server path uses
 
 
 # ── Past-session composer (D57, docs/PLAN-past-session-composer.md) ─────────
