@@ -15,6 +15,17 @@ _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
+import tempfile  # noqa: E402
+
+# Never touch the live tracker.db: every module that opens the DB is pointed at
+# a throwaway file BEFORE gymtracker.app is imported, and init_db() builds it.
+_fd, _DB = tempfile.mkstemp(suffix='.db')
+os.close(_fd)
+os.environ['GYMTRACKER_DB'] = _DB
+from gymtracker import database, gym_bank  # noqa: E402
+database.DB_PATH = gym_bank.DB_PATH = _DB
+assert not database.DB_PATH.endswith('tracker.db')
+
 from gymtracker.app import home_cal_status, home_prot_status  # noqa: E402
 
 _FAILS = []
@@ -38,13 +49,18 @@ def main():
     check(home_prot_status(130, 180) == 'par', 'protein 72% = partial')
     check(home_prot_status(100, 180) == 'mis', 'protein 56% = missed')
 
-    from gymtracker import database as db
+    db = database
+    db.init_db()
     caps = db.get_profile_capabilities(1)
     check({'gym_panels', 'food_goals', 'nicotine_counter'} <= caps, 'profile 1 holds home caps')
     for pid in (2, 3):
         c = db.get_profile_capabilities(pid)
         check(not ({'gym_panels', 'food_goals', 'nicotine_counter'} & c), 'profile %d holds none' % pid)
 
+    try:
+        os.unlink(_DB)
+    except OSError:
+        pass
     print('\n%d failure(s)' % len(_FAILS))
     sys.exit(1 if _FAILS else 0)
 

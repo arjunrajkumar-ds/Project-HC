@@ -47,6 +47,8 @@ os.environ['GYMTRACKER_DB'] = _DB
 
 from gymtracker import gym_bank          # noqa: E402
 gym_bank.DB_PATH = _DB
+from gymtracker import database          # noqa: E402
+database.DB_PATH = _DB                   # belt and braces: never the live tracker.db
 from gymtracker.app import _build_scheme_viz, _gym_tier_ladder, _scheme_delta   # noqa: E402
 
 FAILS = []
@@ -272,7 +274,9 @@ def main():
     check("nothing mastered at the default T1 T=3", sq72['mastered'] == [])
     sq60 = dl[1]
     c60 = {c['label']: c for c in sq60['cols']}
-    check("Squat 60 already had a pass → 1 → 2", c60['3×5']['before'] == 1 and c60['3×5']['after'] == 2)
+    # Squat 60 history before today: 3×5 five days ago + 5×5 yesterday (the
+    # "[today]" block above) = two 3×5 passes; today's 8 sets add a third.
+    check("Squat 60 already had passes → 2 → 3", c60['3×5']['before'] == 2 and c60['3×5']['after'] == 3)
     check("Row is last and reports its reps", dl[2]['day_reps'] == [6, 6, 6])
     # Threshold forces crossings so mastered / overflow are exercised.
     dlT = _scheme_delta(live, threshold=1)
@@ -280,7 +284,10 @@ def main():
     check("at T=1 a 0→1 rung MASTERS (before < T <= after)",
           set(m72['mastered']) >= {'3×4', '3×5'})
     o60 = [it for it in dlT if it['exercise_id'] == 1 and it['weight_kg'] == 60.0][0]
-    check("gained still counts passes PAST T as overflow (60: 1→2 at T=1)", o60['gained'] == 2)
+    # 3×4, 3×5, 4×4, 4×5, 5×3, 5×4, 5×5 each rise by one at 60 kg: 7 passes,
+    # every one of them already past T=1 (before >= 1) — pure overflow.
+    check("gained still counts passes PAST T as overflow (60: 7 rungs at T=1)", o60['gained'] == 7)
+    check("…and none of the 60 kg overflow rungs counts as mastered", o60['mastered'] == [])
 
     print("\n[delta] a past day diffs against every OTHER counted day; today never leaks")
     yiso = (today - timedelta(days=1)).isoformat()
@@ -292,8 +299,14 @@ def main():
     ydl = _scheme_delta(live_y, day=yiso)
     yids = [(it['exercise_id'], it['weight_kg']) for it in ydl]
     check("the past-day delta surfaces that day's 80 kg pass", (1, 80.0) in yids)
+    # Yesterday has its own 60 kg work (the 5×5 above), so 60 kg may appear —
+    # but its counts must be history + yesterday only. Today's open session
+    # (3×5 @ 72.5 and 8 × 5 @ 60) must not show up in base or after.
+    y60 = [it for it in ydl if it['weight_kg'] == 60.0]
+    c_y60 = {c['label']: c for c in y60[0]['cols']} if y60 else {}
     check("an UNFINISHED today never leaks into a past-day delta",
-          (1, 72.5) not in yids and (1, 60.0) not in yids)
+          (1, 72.5) not in yids
+          and (not y60 or (c_y60['3×5']['before'] == 1 and c_y60['3×5']['after'] == 2)))
     y80 = [it for it in ydl if it['weight_kg'] == 80.0][0]
     cy = {c['label']: c for c in y80['cols']}
     check("before excludes the day itself (0), after includes it (1)",
