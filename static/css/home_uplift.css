@@ -1,0 +1,120 @@
+/* home_uplift.css — Today screen, in the cockpit's language (docs/PLAN-cockpit-train.md).
+   Machined dark panels, mono instrument labels, hairlines, tabular numbers.
+   Gold stays the brand accent here; a FULL bar (100 %) earns the gilt gradient,
+   the same rule as /train: gold = earned, never decoration.
+   Scoped to body.hu so no other page changes. Motion is transform/opacity only,
+   runs once per load (home_motion.js), and collapses under reduced motion. */
+
+body.hu {
+  --hu-ease: cubic-bezier(.23, 1, .32, 1);        /* strong ease-out: entrances, presses */
+  --hu-draw: cubic-bezier(.3, .7, .2, 1);         /* rings and bars filling */
+  --hu-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --hu-gilt-hi: #ffe3a6; --hu-gilt: #e9b35f; --hu-gilt-lo: #b88437;
+  --panel-alt: #0e1014;
+  --border: #1a1e24;
+  background:
+    radial-gradient(120% 40% at 50% -6%, rgba(212, 165, 116, .055), transparent 62%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .011) 0 2px, transparent 2px 4px),
+    var(--bg);
+  background-attachment: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Header: two rows, so nothing collides at 320 px ─────────────────── */
+body.hu .dash-header.hu-hd { display: block; margin: 2px 0 12px; }
+body.hu .hu-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+body.hu .hu-row + .hu-row { margin-top: 6px; flex-wrap: wrap; row-gap: 8px; }
+body.hu .hu-hd .eyebrow { font: 600 9.5px/1 var(--hu-mono); letter-spacing: .18em; color: var(--dim);
+  display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; }
+body.hu .hu-hd .eyebrow .hu-led { width: 6px; height: 6px; border-radius: 50%; flex: none; margin-right: 8px;
+  background: var(--accent); box-shadow: 0 0 8px rgba(212, 165, 116, .6); }
+body.hu .hu-hd .eyebrow .hu-led.past { background: #3a414c; box-shadow: none; }
+body.hu .dash-title { display: flex; align-items: center; gap: 2px; font-size: clamp(22px, 7vw, 32px);
+  line-height: 1.05; margin: 0; min-width: 0; white-space: nowrap; }
+body.hu .dash-title .hu-t { padding: 0 4px; }
+body.hu .date-nav { width: 30px; height: 30px; margin: 0; border-radius: 10px; background: #0c0e11;
+  border-color: var(--border-bright); font-size: 17px; transition: transform 140ms var(--hu-ease), border-color 140ms ease; }
+body.hu .date-nav:active { transform: scale(.94); }
+body.hu .btn-info { width: 32px; height: 32px; border-radius: 10px; background: #0c0e11; border-color: var(--border-bright);
+  box-shadow: none; transition: transform 140ms var(--hu-ease); flex: none; }
+body.hu .btn-info:active { transform: scale(.94); }
+body.hu .btn-info .msym { font-size: 17px; }
+
+body.hu .mini-weight { height: 34px; padding: 0 6px 0 10px; border-radius: 10px; background: #0c0e11;
+  border: 1px solid var(--border-bright); box-shadow: none; gap: 6px; margin-left: auto; flex: none;
+  transition: border-color 160ms ease; }
+body.hu .mini-weight:focus-within { border-color: rgba(212, 165, 116, .6); }
+body.hu .mini-weight .mw-icon.msym { font-size: 16px; color: var(--dim); }
+body.hu .mini-weight .mw-val { font: 700 15px/1 var(--font-display); letter-spacing: -.01em; }
+body.hu .mini-weight .mw-input { width: 40px; height: 24px; padding: 0; border: 0; background: transparent; box-shadow: none;
+  font: 600 14px/1 var(--hu-mono); color: var(--text-strong); text-align: right; outline: none; }
+body.hu .mini-weight .mw-save { height: 24px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border-bright);
+  background: transparent; color: var(--accent); font: 600 9px/1 var(--hu-mono); letter-spacing: .14em; text-transform: uppercase;
+  transition: transform 140ms var(--hu-ease); }
+body.hu .mini-weight .mw-save:active { transform: scale(.94); }
+
+/* ── Panels: machined, with a light-catching top edge ────────────────── */
+body.hu .hv-card, body.hu .qg-panel, body.hu .nic-panel, body.hu .sa-card {
+  background: linear-gradient(180deg, #0f1115, #0a0b0e);
+  border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035), 0 1px 0 rgba(0, 0, 0, .6);
+}
+body.hu .hv-h { margin-bottom: 12px; }
+body.hu .hv-h h2 { display: flex; align-items: center; gap: 8px; font: 600 10px/1.2 var(--hu-mono); letter-spacing: .16em;
+  text-transform: uppercase; color: var(--muted); }
+body.hu .hv-h h2::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--dimmer); flex: none; }
+body.hu .hv-h h2 em { letter-spacing: .1em; text-transform: none; margin-left: 0; }
+body.hu .tw-nav h2::before { background: var(--accent); }
+
+body.hu .qg-title, body.hu .nic-title { font: 600 10px/1.2 var(--hu-mono); letter-spacing: .16em; }
+body.hu .nic-panel button, body.hu .qg-panel button { transition: transform 140ms var(--hu-ease); }
+body.hu .nic-panel button:active, body.hu .qg-panel button:active { transform: scale(.95); }
+
+/* Hairline tracks; a full bar is earned, so it turns gilt */
+body.hu .hv-track { height: 3px; background: #15181d; }
+body.hu .hv-track i.hu-full { background: linear-gradient(90deg, var(--hu-gilt-lo), var(--hu-gilt), var(--hu-gilt-hi)) !important;
+  box-shadow: 0 0 8px rgba(233, 179, 95, .35); }
+
+/* Radials: tabular numbers, a softer track, the goal in mono */
+body.hu .tr-track { stroke: #15181d; }
+body.hu .tr-val { font-variant-numeric: tabular-nums; }
+body.hu .tr-ring.hu-full svg { filter: drop-shadow(0 0 6px rgba(233, 179, 95, .28)); }
+
+/* This week: today's column is lit, statuses read as LEDs */
+body.hu .tw-day { transition: transform 140ms var(--hu-ease); }
+body.hu .tw-day:active { transform: scale(.95); }
+body.hu .tw-day.today { border-color: rgba(212, 165, 116, .55); box-shadow: 0 0 0 1px rgba(212, 165, 116, .12), 0 0 16px rgba(212, 165, 116, .08); }
+
+/* Every pressable answers the press */
+body.hu .hv-tog button, body.hu .hv-link, body.hu .fl-add-btn, body.hu .switch-user { transition: transform 140ms var(--hu-ease); }
+body.hu .hv-tog button:active, body.hu .hv-link:active, body.hu .switch-user:active { transform: scale(.95); }
+body.hu .hv-tog { border-radius: 8px; border-color: var(--border-bright); }
+
+/* Dialogs: same machined surface */
+body.hu .define-dialog, body.hu .food-card-dialog { background: linear-gradient(180deg, #111318, #0b0c0f) !important;
+  border: 1px solid var(--border-bright) !important; }
+
+/* ── Motion (home_motion.js adds .hu-arm on <html> before first paint) ── */
+@media (prefers-reduced-motion: no-preference) {
+  html.hu-arm body.hu .hu-rv { opacity: 0; transform: translateY(10px) scale(.985); }
+  html.hu-arm body.hu .hu-rv.hu-in { opacity: 1; transform: none;
+    transition: opacity 420ms var(--hu-ease), transform 520ms var(--hu-ease); transition-delay: var(--hu-dl, 0ms); }
+  html.hu-arm body.hu .hu-rv .hv-track i { transform-origin: left center; transform: scaleX(0); }
+  html.hu-arm body.hu .hu-rv.hu-in .hv-track i { transform: scaleX(1);
+    transition: transform 700ms var(--hu-draw), width .6s cubic-bezier(.3,.7,.2,1); transition-delay: calc(var(--hu-dl, 0ms) + 160ms); }
+  html.hu-arm body.hu .hu-rv .tw-cell .tw-st { opacity: 0; transform: scale(.82); }
+  html.hu-arm body.hu .hu-rv.hu-in .tw-cell .tw-st { opacity: 1; transform: none;
+    transition: opacity 260ms var(--hu-ease), transform 380ms var(--hu-ease); transition-delay: calc(var(--hu-dl, 0ms) + 120ms + var(--hu-col, 0) * 45ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No movement: cards simply fade in, quickly. */
+  html.hu-arm body.hu .hu-rv { opacity: 0; }
+  html.hu-arm body.hu .hu-rv.hu-in { opacity: 1; transition: opacity 180ms ease; }
+}
+@media (max-width: 420px) {
+  body.hu .mini-weight .mw-icon { display: none; }
+  body.hu .mini-weight { padding-left: 8px; }
+}
+@media (max-width: 720px) {
+  body.hu .hv-card, body.hu .qg-panel, body.hu .nic-panel, body.hu .sa-card { border-radius: 16px; }
+}

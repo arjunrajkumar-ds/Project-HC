@@ -1,8 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}Today{% endblock %}
-{% block body_class %}pandora{% endblock %}
+{% block body_class %}pandora hu{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home_uplift.css') }}">
+{# Panels wait hidden for their entrance; if home_motion.js never runs, show them anyway. #}
+<script>document.documentElement.classList.add('hu-arm');setTimeout(function(){if(!window.__hu)document.documentElement.classList.remove('hu-arm');},2500);</script>
 <style>
 /* ── Header ──────────────────────────────────────────────────────── */
 .dash-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; gap: 10px; }
@@ -444,34 +447,30 @@
 
 {% block content %}
 {% set _p = (today | fmt_date).lower().split() %}
-<div class="dash-header">
-    <div>
-        <div class="eyebrow">{{ _p[0] }} · {{ _p[2] }} {{ _p[1] }}{% if current_profile %} · {{ current_profile.name | lower }}<a href="/profiles" class="switch-user" title="Switch user (dev)">switch</a>{% endif %}</div>
-        <div class="dash-title">
-            <a href="/?date={{ prev_date }}" class="date-nav" title="Previous day">‹</a>
-            {% if is_today %}
-                Today.
-            {% else %}
-                {{ today | fmt_date }}
-            {% endif %}
-            {% if next_date %}<a href="/?date={{ next_date }}" class="date-nav" title="Next day">›</a>{% endif %}
-        </div>
+<div class="dash-header hu-hd">
+    <div class="hu-row">
+        <div class="eyebrow"><span class="hu-led{% if not is_today %} past{% endif %}"></span>{{ _p[0] }} · {{ _p[2] }} {{ _p[1] }}{% if current_profile %} · {{ current_profile.name | lower }}<a href="/profiles" class="switch-user" title="Switch user (dev)">switch</a>{% endif %}</div>
+        <a href="/info" class="btn-info" title="How it works" aria-label="How it works"><span class="msym">help</span></a>
     </div>
-    <div class="dash-header-right">
+    <div class="hu-row">
+        <div class="dash-title">
+            <a href="/?date={{ prev_date }}" class="date-nav" title="Previous day" aria-label="Previous day">‹</a>
+            <span class="hu-t">{% if is_today %}Today.{% else %}{{ today | fmt_date }}{% endif %}</span>
+            {% if next_date %}<a href="/?date={{ next_date }}" class="date-nav" title="Next day" aria-label="Next day">›</a>{% endif %}
+        </div>
         <form method="POST" action="/body-weight" class="mini-weight" id="mini-weight">
             <input type="hidden" name="date" value="{{ today }}">
             <span class="mw-icon msym">monitor_weight</span>
             {% if today_weight %}
               <span class="mw-val" id="mw-val" onclick="editWeight()">{{ today_weight | int if today_weight == today_weight | int else today_weight }}</span>
               <span class="mw-val-unit" id="mw-unit">kg</span>
-              <input type="number" name="weight_kg" class="mw-input" id="mw-input" value="{{ today_weight }}" step="0.1" min="20" max="300" inputmode="decimal" style="display:none">
+              <input type="number" name="weight_kg" class="mw-input" id="mw-input" value="{{ today_weight }}" step="0.1" min="20" max="300" inputmode="decimal" style="display:none" aria-label="Body weight, kg">
               <button type="submit" class="mw-save" id="mw-save" style="display:none">save</button>
             {% else %}
-              <input type="number" name="weight_kg" class="mw-input" step="0.1" min="20" max="300" inputmode="decimal" placeholder="kg">
+              <input type="number" name="weight_kg" class="mw-input" step="0.1" min="20" max="300" inputmode="decimal" placeholder="kg" aria-label="Body weight, kg">
               <button type="submit" class="mw-save">save</button>
             {% endif %}
         </form>
-        <a href="/info" class="btn-info" title="How it works"><span class="msym">help</span></a>
     </div>
 </div>
 
@@ -1233,4 +1232,5 @@ function editWeight() {
 
 </script>
 
+<script src="{{ url_for('static', filename='js/home_motion.js') }}" defer></script>
 {% endblock %}
