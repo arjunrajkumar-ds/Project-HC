@@ -211,7 +211,11 @@ function esc(v){
     return String(v).replace(/[&<>"']/g, c=>(
         {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function jsStr(v){ return JSON.stringify(String(v===null||v===undefined?'':v)).slice(1,-1)
+// For a value inside a single-quoted JS string inside a double-quoted HTML
+// attribute: JSON-escape, then backslash the apostrophe (the HTML parser decodes
+// &#39; back to ' before the JS runs, so entity-escaping alone ended the string
+// early), then entity-escape for the attribute.
+function jsStr(v){ return JSON.stringify(String(v===null||v===undefined?'':v)).slice(1,-1).replace(/'/g, "\\'")
     .replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 let toastAct = null;
@@ -697,6 +701,12 @@ async function removeSet(setId, exId){
         if(!r.data.removed){ toast('That set was already gone.'); return; }
         if(s) toast('Set removed.', {label:'Undo', fn:()=>relogSet(s)});
         else  toast('Set removed.');
+    } else if(r.status === 404){
+        // Removed already (another device, or a stale tab): the server no longer
+        // has it in the session. Re-read the day so the stale row goes too,
+        // instead of showing an error and leaving the row on screen.
+        await resyncLive();
+        toast('That set was already gone.');
     } else {
         toast(r.offline ? 'No connection — set not removed' : (r.data.error||'Could not remove that set'));
     }
