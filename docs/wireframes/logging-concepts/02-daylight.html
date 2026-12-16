@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>02 · Daylight — /train logging concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+:root{
+  --gx-page:#e7e3dc; --gx-status-ink:#1d1b18; --gx-screen-bg:#f6f2ec;
+  --ink:#1d1b18; --ink2:#5f5a52; --ink3:#9d968b; --ink4:#c9c2b7; --line:rgba(70,50,25,.09);
+  --glass:rgba(255,255,255,.58); --glass-hi:rgba(255,255,255,.92); --glass-thick:rgba(255,255,255,.66);
+  --gold-a:#f3b847; --gold-b:#d9841b; --gold-ink:#a8620c; --gold-hi:#ffe2a0; --gold-tint:rgba(243,184,71,.16);
+  --slate:#7d8795;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-io:cubic-bezier(.77,0,.175,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --ease-spring:cubic-bezier(.3,1.55,.5,1); --ease-draw:cubic-bezier(.3,.7,.2,1);
+  --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, sans-serif;
+}
+body.gx{ background: radial-gradient(1200px 700px at 30% 20%, #f1ede6, #e2ddd5); }
+/* demo panel re-tuned for a light page */
+.gx-panel{ color:#4a463f; }
+.gx-panel h1{ color:#15130f; }
+.gx-panel p, .gx-notes{ color:#6a655c; }
+.gx-panel .gx-kind, .gx-panel .gx-sec, .gx-keys{ color:#8f887d; }
+.gx-panel .gx-kind a{ border-color:#c9c2b7; }
+.gx-notes b{ color:#2a2722; }
+.gx-btn{ background:#fffdf9; color:#2a2722; border-color:#d9d2c7; box-shadow:0 1px 0 #fff inset, 0 1px 2px rgba(60,40,20,.06); }
+@media (hover:hover) and (pointer:fine){ .gx-btn:hover{ background:#fff; border-color:#c4bcaf; } }
+.gx-btn.on, .gx-btn.primary{ background:#1d1b18; color:#fff; border-color:#1d1b18; }
+.gx-next{ color:#7c766c; } .gx-next b{ color:#25221d; }
+.gx-meter{ background:#d8d1c6; } .gx-meter i{ background:#1d1b18; }
+.gx-keys kbd{ border-color:#cfc8bc; color:#6a655c; }
+
+/* ── screen ─────────────────────────────────────────── */
+.gx-screen{ font-family:var(--round); color:var(--ink); font-variant-numeric:tabular-nums; -webkit-tap-highlight-color:transparent; }
+.wash{ position:absolute; inset:-40px; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(260px 220px at 18% 14%, rgba(127,176,105,.34), transparent 70%),
+    radial-gradient(240px 240px at 88% 22%, rgba(212,165,116,.38), transparent 70%),
+    radial-gradient(300px 260px at 70% 64%, rgba(167,133,194,.20), transparent 70%),
+    radial-gradient(260px 240px at 10% 78%, rgba(107,176,168,.20), transparent 70%),
+    #f6f2ec; }
+.scr{ position:absolute; inset:0; z-index:1; overflow-y:auto; overflow-x:hidden; padding:58px 16px 130px; scrollbar-width:none; overscroll-behavior:contain; }
+.scr::-webkit-scrollbar{ display:none; }
+.edge{ position:absolute; left:0; right:0; top:0; height:58px; z-index:2; pointer-events:none; background:linear-gradient(rgba(246,242,236,.92) 55%, rgba(246,242,236,0));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); -webkit-mask-image:linear-gradient(#000 60%, transparent); mask-image:linear-gradient(#000 60%, transparent); opacity:0; transition:opacity 200ms ease; }
+.edge.on{ opacity:1; }
+.top{ display:flex; align-items:flex-end; justify-content:space-between; padding:6px 4px 12px; }
+.eyebrow{ font-size:12.5px; font-weight:700; color:var(--ink3); letter-spacing:.01em; text-transform:uppercase; }
+.top h1{ margin:0; font-size:34px; line-height:1.05; font-weight:800; letter-spacing:-.025em; }
+.top .sub{ font-size:14px; color:var(--ink2); font-weight:600; margin-top:2px; }
+.pill-btn{ appearance:none; border:0; font:inherit; cursor:pointer; color:inherit; background:none; padding:0; -webkit-tap-highlight-color:transparent; }
+.press{ transition:transform 160ms var(--ease-out); }
+.press:active{ transform:scale(.97); }
+
+/* widgets: frosted material, bigger = thicker */
+.w{ position:relative; background:var(--glass); border-radius:24px; padding:14px;
+  -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 .5px rgba(80,55,25,.07), 0 10px 28px -16px rgba(90,60,25,.28), 0 2px 6px -3px rgba(90,60,25,.10);
+  margin-bottom:12px; }
+.w.hero{ background:var(--glass-thick); padding:14px 14px 12px; border-radius:30px;
+  -webkit-backdrop-filter:blur(34px) saturate(180%); backdrop-filter:blur(34px) saturate(180%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 .5px rgba(80,55,25,.08), 0 22px 46px -22px rgba(90,60,25,.40), 0 4px 12px -6px rgba(90,60,25,.14); }
+.wh{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:8px; }
+.wt{ font-size:13px; font-weight:800; letter-spacing:.005em; display:flex; align-items:center; gap:6px; }
+.wt .ic{ width:18px; height:18px; border-radius:6px; display:grid; place-items:center; font-size:11px; color:#fff; }
+.wm{ font-size:11.5px; color:var(--ink3); font-weight:700; white-space:nowrap; }
+.grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.grid2 .w{ margin-bottom:12px; }
+@media (prefers-reduced-transparency: reduce){ .w, .w.hero, .sheet, .mini{ background:#fffdfa !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; } }
+
+/* hero */
+.hero-h{ display:flex; align-items:center; justify-content:space-between; margin:0 2px 4px; }
+.hero-h .day{ font-size:15px; font-weight:800; letter-spacing:-.01em; display:flex; gap:6px; align-items:center; }
+.hero-h .day i{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+.gate{ font-size:10.5px; font-weight:800; letter-spacing:.08em; padding:4px 8px; border-radius:20px; background:rgba(60,45,25,.06); color:var(--ink2); transition:background-color 300ms ease, color 300ms ease; }
+.gate.ready{ background:linear-gradient(135deg,var(--gold-a),var(--gold-b)); color:#fff; box-shadow:0 4px 12px -4px rgba(217,132,27,.6); }
+.hero-viz{ display:grid; grid-template-columns:104px 104px 1fr; gap:10px; align-items:start; margin-top:4px; }
+.pillar{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+.ring{ width:104px; height:104px; display:block; cursor:pointer; overflow:visible; transition:transform 200ms var(--ease-out); }
+.ring:active{ transform:scale(.97); }
+.prim{ display:flex; gap:4px; height:22px; }
+.chip{ font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:20px; background:rgba(60,45,25,.06); color:var(--ink2); white-space:nowrap; cursor:pointer; letter-spacing:.02em; }
+.chip.ok{ background:rgba(224,145,58,.16); color:#a85c12; }
+.chip.sk{ opacity:.6; text-decoration:line-through; }
+.chip.x{ background:transparent; color:var(--ink3); padding:4px 4px; }
+.prism-w{ display:flex; flex-direction:column; align-items:center; }
+.prism{ width:100%; max-width:112px; overflow:visible; display:block; }
+.prism .k, .prism .c{ cursor:pointer; }
+.plab{ font-size:10px; font-weight:800; letter-spacing:.09em; color:var(--ink3); margin-top:2px; transition:color 300ms ease; }
+.plab.on{ color:var(--gold-ink); }
+.hero-next{ display:flex; align-items:center; gap:10px; margin-top:10px; padding:10px 10px 10px 12px; border-radius:18px; background:rgba(255,255,255,.62); box-shadow: inset 0 0 0 .5px rgba(80,55,25,.08); }
+.hero-next .t{ flex:1; min-width:0; }
+.hero-next .k{ font-size:10.5px; font-weight:800; letter-spacing:.08em; color:var(--ink3); text-transform:uppercase; }
+.hero-next .n{ font-size:15px; font-weight:800; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.go{ appearance:none; border:0; font:800 14px/1 var(--round); color:#fff; background:#1d1b18; border-radius:14px; padding:0 16px; height:40px; cursor:pointer; white-space:nowrap; transition:transform 160ms var(--ease-out), background-color 300ms ease; }
+.go:active{ transform:scale(.97); }
+.go.gold{ background:linear-gradient(135deg,var(--gold-a),var(--gold-b)); box-shadow:0 6px 16px -6px rgba(217,132,27,.7); }
+.go.soft{ background:rgba(60,45,25,.07); color:var(--ink); }
+.upnext-rise{ animation:rise 550ms var(--ease-out) both; }
+@keyframes rise{ from{ opacity:0; transform:translateY(10px); } }
+@keyframes risein{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+
+/* ring animations */
+.dr{ stroke-dasharray:1; stroke-dashoffset:1; animation:draw var(--dur,.6s) var(--ease-draw) var(--dl,0s) forwards; }
+@keyframes draw{ to{ stroke-dashoffset:0; } }
+.fadeout{ animation:fo 450ms ease forwards; } @keyframes fo{ to{ opacity:0; } }
+.fadein{ opacity:0; animation:fi 450ms ease forwards; } @keyframes fi{ to{ opacity:1; } }
+.pulse{ transform-box:fill-box; transform-origin:center; animation:pulse 600ms var(--ease-out) .35s; } @keyframes pulse{ 40%{ transform:scale(1.045); } }
+.breath{ animation:breath 2.8s ease-in-out infinite; } @keyframes breath{ 50%{ filter:drop-shadow(0 0 7px var(--bc,rgba(217,132,27,.45))); } }
+.sync{ animation:sync 1s var(--ease-out) .2s 2; } @keyframes sync{ 50%{ transform:scale(1.05); } }
+.shock{ fill:none; stroke:var(--gold-a); stroke-width:3; transform-box:fill-box; transform-origin:center; opacity:0; animation:shock 850ms var(--ease-out) .55s; }
+@keyframes shock{ 0%{ opacity:.9; transform:scale(.9); } 100%{ opacity:0; transform:scale(1.5); } }
+.flash{ animation:flash 700ms var(--ease-out); } @keyframes flash{ 30%{ transform:scale(1.08); filter:drop-shadow(0 0 10px rgba(243,184,71,.7)); } }
+.tc-pop{ transform-box:fill-box; transform-origin:center; animation:tcpop 520ms var(--ease-spring) both; } @keyframes tcpop{ from{ opacity:0; transform:scale(.4); } }
+.kpop{ transform-box:fill-box; transform-origin:center; animation:kpop 620ms var(--ease-spring); } @keyframes kpop{ 0%{ transform:scale(.55); } 55%{ transform:scale(1.18); } }
+.glow{ animation:glow 2.4s ease-in-out infinite; } @keyframes glow{ 50%{ stroke-opacity:.45; fill-opacity:.4; } }
+
+/* stats + clocks */
+.stat{ display:flex; flex-direction:column; gap:7px; }
+.stat .r{ display:flex; align-items:baseline; justify-content:space-between; }
+.stat .v{ font-size:22px; font-weight:800; letter-spacing:-.02em; }
+.stat .v small{ font-size:12px; color:var(--ink3); font-weight:700; margin-left:2px; }
+.stat .l{ font-size:11.5px; font-weight:700; color:var(--ink3); }
+.stat .v.gold{ color:var(--gold-ink); }
+.clk{ display:flex; align-items:center; gap:8px; }
+.clk svg{ width:78px; height:78px; flex:none; overflow:visible; }
+.clk ul{ list-style:none; margin:0; padding:0; font-size:11px; font-weight:700; color:var(--ink2); display:grid; gap:3px; }
+.clk li{ display:flex; align-items:center; gap:5px; white-space:nowrap; }
+.clk li i{ width:7px; height:7px; border-radius:50%; flex:none; }
+.clk li b{ font-weight:800; color:var(--ink); }
+
+/* ladder (staircase) */
+.chips{ display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -14px 10px; padding:0 14px; }
+.chips::-webkit-scrollbar{ display:none; }
+.xc{ flex:none; display:flex; align-items:center; gap:5px; font-size:12px; font-weight:800; padding:7px 10px; border-radius:20px; background:rgba(60,45,25,.05); color:var(--ink2); cursor:pointer; transition:background-color 200ms ease, color 200ms ease, transform 160ms var(--ease-out); }
+.xc:active{ transform:scale(.97); }
+.xc i{ width:7px; height:7px; border-radius:50%; }
+.xc.on{ background:#1d1b18; color:#fff; }
+.stairs{ display:block; width:100%; overflow:visible; }
+.stairs .bar{ transform-box:fill-box; transform-origin:50% 100%; }
+.stairs .lift{ animation:lift 520ms var(--ease-spring) var(--d,0ms) both; } @keyframes lift{ 0%{ transform:scaleY(.86); } 60%{ transform:scaleY(1.04); } }
+.stairs .dot-new{ transform-box:fill-box; transform-origin:center; animation:dotpop 420ms var(--ease-spring) var(--d,0ms) both; } @keyframes dotpop{ from{ opacity:0; transform:scale(.3); } }
+.stairs .flood{ animation:flood 900ms var(--ease-out) var(--d,0ms) both; } @keyframes flood{ from{ opacity:0; } 40%{ opacity:1; filter:drop-shadow(0 0 8px rgba(243,184,71,.9)); } }
+.stairs .one{ animation:onebr 2.4s ease-in-out infinite; } @keyframes onebr{ 50%{ opacity:.35; } }
+.stairs .clinch{ animation:onebr 1.1s ease-in-out infinite; }
+.lcap{ font-size:12.5px; color:var(--ink2); font-weight:700; margin-top:8px; display:flex; justify-content:space-between; gap:8px; }
+.lcap em{ font-style:normal; color:var(--ink); font-weight:800; }
+.lcap .gold{ color:var(--gold-ink); }
+
+/* functions */
+.fn{ display:grid; grid-template-columns:118px 1fr; gap:12px; align-items:center; }
+.fn svg{ width:118px; height:118px; overflow:visible; }
+.fn .seg{ transition:transform 420ms var(--ease-out), opacity 300ms ease; cursor:pointer; }
+.fnl{ display:grid; gap:4px; font-size:12px; font-weight:700; }
+.fnr{ display:flex; align-items:center; gap:7px; padding:5px 8px; border-radius:12px; cursor:pointer; transition:background-color 200ms ease; }
+.fnr.on{ background:rgba(255,255,255,.8); box-shadow:inset 0 0 0 .5px rgba(80,55,25,.1); }
+.fnr i{ width:8px; height:8px; border-radius:3px; flex:none; }
+.fnr .nm{ flex:1; }
+.fnr .d{ color:var(--ink3); font-size:11px; }
+.fnr .d.today{ color:#3f8a2c; }
+.sibs{ display:flex; flex-wrap:wrap; gap:4px; padding:2px 0 4px 23px; }
+.sib{ font-size:11px; font-weight:700; padding:3px 7px; border-radius:10px; background:rgba(60,45,25,.05); color:var(--ink2); cursor:pointer; }
+.sib.cur{ background:#1d1b18; color:#fff; }
+.sib b{ font-weight:800; opacity:.55; margin-right:3px; }
+.gtabs{ display:flex; gap:4px; }
+.gtab{ width:26px; height:26px; border-radius:9px; display:grid; place-items:center; font-size:10px; font-weight:800; cursor:pointer; color:var(--ink3); background:rgba(60,45,25,.04); transition:background-color 200ms ease, color 200ms ease; }
+.gtab.on{ color:#fff; }
+
+/* timeline */
+.strip{ display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -14px; padding:2px 14px 4px; scroll-snap-type:x proximity; }
+.strip::-webkit-scrollbar{ display:none; }
+.dayc{ flex:none; width:44px; padding:7px 0 6px; border-radius:15px; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; scroll-snap-align:end; background:rgba(255,255,255,.4); transition:background-color 200ms ease, transform 160ms var(--ease-out); }
+.dayc:active{ transform:scale(.96); }
+.dayc .wd{ font-size:10px; font-weight:800; color:var(--ink3); }
+.dayc .dn{ font-size:16px; font-weight:800; letter-spacing:-.02em; }
+.dayc .dots{ display:flex; gap:2px; height:8px; }
+.dayc .dots i{ width:8px; height:8px; border-radius:50%; }
+.dayc .dots i.rec{ background:transparent !important; border:1.5px dashed #5e9c47; width:8px; height:8px; box-sizing:border-box; }
+.dayc .ns{ font-size:9.5px; font-weight:700; color:var(--ink3); }
+.dayc.on{ background:#1d1b18; color:#fff; } .dayc.on .wd, .dayc.on .ns{ color:rgba(255,255,255,.6); }
+.dayc.today{ box-shadow:inset 0 0 0 1.5px var(--gold-a); }
+.gap{ flex:none; width:10px; align-self:center; text-align:center; color:var(--ink4); font-size:10px; font-weight:800; }
+.tl{ margin-top:10px; display:grid; gap:2px; }
+.tlr{ display:grid; grid-template-columns:40px 34px 1fr auto; gap:8px; align-items:center; padding:7px 4px; border-radius:12px; font-size:13px; }
+.tlr .tm{ font-size:11.5px; color:var(--ink3); font-weight:700; }
+.tlr .nm{ font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:-.005em; }
+.tlr .ss{ display:flex; gap:3px; justify-content:flex-end; flex-wrap:wrap; max-width:130px; }
+.tlr .ss span{ font-size:11px; font-weight:800; padding:2px 6px; border-radius:8px; background:rgba(60,45,25,.06); color:var(--ink2); }
+.tlr.new{ animation:rowin 260ms var(--ease-out) both; } @keyframes rowin{ from{ opacity:0; transform:translateY(-6px); } }
+.ph{ font-size:9.5px; font-weight:800; letter-spacing:.05em; padding:3px 0; border-radius:8px; text-align:center; }
+.empty{ font-size:13px; color:var(--ink3); font-weight:700; padding:14px 4px 6px; text-align:center; }
+
+/* resume pill (sheet dismissed while loggers are open) */
+.mini{ position:absolute; left:12px; right:12px; bottom:22px; z-index:20; height:58px; border-radius:20px; display:flex; align-items:center; gap:10px; padding:0 8px 0 14px;
+  background:rgba(255,253,250,.78); -webkit-backdrop-filter:blur(28px) saturate(180%); backdrop-filter:blur(28px) saturate(180%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 .5px rgba(80,55,25,.1), 0 14px 30px -14px rgba(90,60,25,.45);
+  transform:translateY(130%); opacity:0; transition:transform 420ms var(--ease-drawer), opacity 300ms ease; cursor:pointer; }
+.mini.on{ transform:none; opacity:1; }
+.mini .t{ flex:1; min-width:0; font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mini .t small{ display:block; font-size:11px; color:var(--ink3); font-weight:700; }
+
+/* sheet */
+.scrim{ position:absolute; inset:0; z-index:30; background:#2a2016; opacity:0; pointer-events:none; }
+.sheet{ position:absolute; left:0; right:0; bottom:0; height:792px; z-index:40; border-radius:30px 30px 0 0;
+  background:rgba(252,250,246,.84); -webkit-backdrop-filter:blur(34px) saturate(190%); backdrop-filter:blur(34px) saturate(190%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 -1px 0 rgba(80,55,25,.06), 0 -18px 50px -16px rgba(70,45,20,.35);
+  transform:translateY(830px); display:flex; flex-direction:column; touch-action:none; will-change:transform; }
+.grab{ height:22px; flex:none; display:grid; place-items:center; cursor:grab; }
+.grab i{ width:38px; height:5px; border-radius:3px; background:rgba(60,45,25,.22); }
+.sh-h{ flex:none; display:flex; align-items:center; gap:8px; padding:0 14px 8px; }
+.seg{ position:relative; flex:1; min-width:0; display:flex; height:36px; padding:2px; border-radius:11px; background:rgba(60,45,25,.07); }
+.seg .ind{ position:absolute; top:2px; bottom:2px; left:2px; border-radius:9px; background:#fff; box-shadow:0 3px 8px -2px rgba(60,40,20,.18), 0 0 0 .5px rgba(60,40,20,.06); will-change:transform; }
+.seg button{ position:relative; z-index:1; flex:1; min-width:0; appearance:none; border:0; background:none; font:800 12px/1 var(--round); color:var(--ink2); display:flex; align-items:center; justify-content:center; gap:5px; padding:0 6px; cursor:pointer; }
+.seg button span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.seg button.on{ color:var(--ink); }
+.seg button b{ flex:none; min-width:17px; height:17px; border-radius:9px; font-size:10px; display:grid; place-items:center; background:rgba(60,45,25,.08); color:var(--ink2); }
+.seg button b.ok{ background:var(--gold-tint); color:var(--gold-ink); }
+.single{ flex:1; min-width:0; font-size:12px; font-weight:800; color:var(--ink3); letter-spacing:.06em; text-transform:uppercase; }
+.ib{ width:36px; height:36px; flex:none; border-radius:12px; display:grid; place-items:center; background:rgba(60,45,25,.07); color:var(--ink); font-size:17px; font-weight:800; cursor:pointer; position:relative; transition:transform 160ms var(--ease-out), background-color 300ms ease, color 300ms ease; }
+.ib:active{ transform:scale(.95); }
+.ib.locked{ color:var(--ink4); }
+.ib .lk{ position:absolute; right:4px; bottom:4px; width:12px; height:12px; }
+.ib.unlock{ animation:unl 900ms var(--ease-spring); background:var(--gold-tint); color:var(--gold-ink); }
+@keyframes unl{ 0%{ transform:scale(.8); } 50%{ transform:scale(1.12); } }
+.rest{ flex:none; margin:0 14px 8px; height:0; overflow:hidden; border-radius:14px; transition:height 300ms var(--ease-out); }
+.rest.on{ height:40px; }
+.rest .in{ height:40px; display:flex; align-items:center; gap:9px; padding:0 12px; background:rgba(60,45,25,.05); border-radius:14px; font-size:12.5px; font-weight:800; }
+.rest svg{ width:24px; height:24px; flex:none; transform:rotate(-90deg); }
+.rest .lab{ flex:1; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rest .t{ font-size:15px; letter-spacing:-.01em; }
+.pager{ position:relative; flex:1; overflow:hidden; }
+.track{ position:absolute; top:0; bottom:0; left:0; display:flex; will-change:transform; }
+.page{ width:390px; height:100%; overflow:hidden; padding:2px 16px 40px; }
+.sheet.large .page{ overflow-y:auto; touch-action:pan-y; scrollbar-width:none; }
+.page::-webkit-scrollbar{ display:none; }
+.ex-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.ex-n{ font-size:22px; font-weight:800; letter-spacing:-.025em; line-height:1.1; }
+.ex-tags{ display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+.tag{ font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:20px; letter-spacing:.02em; display:inline-flex; align-items:center; gap:4px; }
+.tag i{ width:6px; height:6px; border-radius:50%; }
+.ex-x{ font-size:11.5px; color:var(--ink3); font-weight:800; cursor:pointer; padding:6px 2px; white-space:nowrap; }
+.mini-l{ margin-top:12px; padding:10px 10px 6px; border-radius:16px; background:rgba(255,255,255,.66); box-shadow:inset 0 0 0 .5px rgba(80,55,25,.08); }
+.tgt{ display:flex; justify-content:space-between; font-size:11.5px; font-weight:800; color:var(--ink3); margin-bottom:4px; }
+.tgt b{ color:var(--ink); }
+.steppers{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+.stp{ border-radius:18px; background:rgba(255,255,255,.75); box-shadow:inset 0 0 0 .5px rgba(80,55,25,.09); padding:8px; display:grid; grid-template-columns:40px 1fr 40px; align-items:center; }
+.stp button{ width:40px; height:44px; border-radius:13px; border:0; background:rgba(60,45,25,.06); font:800 20px/1 var(--round); color:var(--ink); cursor:pointer; transition:transform 120ms var(--ease-out), background-color 160ms ease; }
+.stp button:active{ transform:scale(.94); background:rgba(60,45,25,.12); }
+.stp .v{ text-align:center; }
+.stp .v b{ display:block; font-size:24px; font-weight:800; letter-spacing:-.03em; line-height:1.1; }
+.stp .v small{ font-size:10.5px; font-weight:800; color:var(--ink3); letter-spacing:.06em; text-transform:uppercase; }
+.acts{ display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:12px; }
+.log{ position:relative; height:54px; border:0; border-radius:17px; background:#1d1b18; color:#fff; font:800 16px/1 var(--round); letter-spacing:-.01em; cursor:pointer; overflow:hidden; transition:transform 160ms var(--ease-out), box-shadow 300ms ease; }
+.log:active{ transform:scale(.97); }
+.log small{ display:block; font-size:10.5px; letter-spacing:.1em; margin-top:4px; color:rgba(255,255,255,.6); }
+.log.clinch{ box-shadow:0 0 0 2px var(--gold-a), 0 10px 22px -10px rgba(217,132,27,.8); }
+.log.clinch small{ color:var(--gold-hi); }
+.log .sheen{ position:absolute; inset:0; background:linear-gradient(105deg, transparent 35%, rgba(255,226,160,.45) 50%, transparent 65%); transform:translateX(-100%); }
+.log.clinch .sheen{ animation:sheen 2.2s linear infinite; } @keyframes sheen{ to{ transform:translateX(100%); } }
+.fin{ height:54px; padding:0 16px; border:0; border-radius:17px; background:rgba(60,45,25,.07); color:var(--ink); font:800 14px/1 var(--round); cursor:pointer; transition:transform 160ms var(--ease-out); }
+.fin:active{ transform:scale(.97); }
+.sets{ display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; min-height:30px; }
+.set{ font-size:12.5px; font-weight:800; padding:6px 10px; border-radius:12px; background:rgba(255,255,255,.8); box-shadow:inset 0 0 0 .5px rgba(80,55,25,.1); display:flex; gap:5px; align-items:center; }
+.set .n{ color:var(--ink3); font-size:10.5px; }
+.set.new{ animation:setin 300ms var(--ease-out) both; } @keyframes setin{ from{ opacity:0; transform:translateX(-8px) scale(.96); } }
+.set.warm{ opacity:.6; }
+.band{ margin-top:10px; height:0; overflow:hidden; transition:height 300ms var(--ease-out); }
+.band.on{ height:46px; }
+.band .in{ height:40px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; color:#fff; font-size:12px; font-weight:800; letter-spacing:.1em;
+  background:linear-gradient(135deg,var(--gold-a),var(--gold-b)); box-shadow:0 8px 18px -8px rgba(217,132,27,.8); transform-origin:center; animation:bandin 600ms var(--ease-out) both; }
+@keyframes bandin{ from{ transform:scaleX(.6); opacity:0; } }
+.nw{ display:flex; gap:8px; margin-top:10px; }
+.nw button{ flex:1; height:44px; border-radius:14px; border:0; font:800 14px/1 var(--round); color:var(--gold-ink); background:var(--gold-tint); box-shadow:inset 0 0 0 1px rgba(217,132,27,.35); cursor:pointer; animation:tcpop 520ms var(--ease-spring) both; }
+.sec-t{ font-size:11px; font-weight:800; letter-spacing:.09em; color:var(--ink3); text-transform:uppercase; margin:18px 2px 8px; }
+.hist{ display:grid; gap:4px; }
+.hr{ display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:center; font-size:12.5px; padding:7px 10px; border-radius:12px; background:rgba(255,255,255,.55); }
+.hr .d{ font-weight:800; color:var(--ink2); font-size:11.5px; }
+.hr .s{ font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hr .p{ font-size:10.5px; font-weight:800; color:var(--gold-ink); }
+.hr.today{ background:var(--gold-tint); }
+.picker{ position:absolute; right:12px; top:60px; width:270px; z-index:5; border-radius:20px; padding:6px; max-height:420px; overflow-y:auto;
+  background:rgba(255,253,250,.95); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px);
+  box-shadow:0 0 0 .5px rgba(80,55,25,.12), 0 22px 40px -16px rgba(70,45,20,.45);
+  transform-origin:calc(100% - 32px) 0; transform:scale(.96); opacity:0; pointer-events:none; transition:transform 200ms var(--ease-out), opacity 160ms ease; }
+.picker.on{ transform:none; opacity:1; pointer-events:auto; }
+.picker .h{ font-size:10.5px; font-weight:800; letter-spacing:.09em; color:var(--ink3); padding:8px 10px 4px; text-transform:uppercase; }
+.picker button{ width:100%; text-align:left; appearance:none; border:0; background:none; font:700 13.5px/1.2 var(--round); color:var(--ink); padding:10px; border-radius:12px; display:flex; align-items:center; gap:8px; cursor:pointer; }
+.picker button:active{ background:rgba(60,45,25,.06); }
+.picker button i{ width:8px; height:8px; border-radius:50%; flex:none; }
+.picker button span{ flex:1; }
+.picker button small{ color:var(--ink3); font-weight:800; font-size:11px; }
+
+/* toast */
+.toast{ position:absolute; left:50%; top:60px; z-index:90; max-width:320px; padding:10px 14px; border-radius:16px; font-size:13px; font-weight:700; color:#fff; background:rgba(30,26,20,.88);
+  -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); transform:translate(-50%,-12px); opacity:0; pointer-events:none; transition:transform 300ms var(--ease-out), opacity 200ms ease; text-align:center; }
+.toast.on{ transform:translate(-50%,0); opacity:1; }
+
+/* ghost card fold (D61 '*') */
+.ghost{ position:absolute; z-index:85; border-radius:22px; background:rgba(255,253,250,.95); box-shadow:0 20px 40px -14px rgba(70,45,20,.45); padding:14px 16px; pointer-events:none; transform-origin:0 0; }
+.ghost .ex-n{ font-size:20px; }
+
+/* ceremony */
+.cer{ position:absolute; inset:0; z-index:95; display:none; flex-direction:column; align-items:center; padding:96px 26px 40px; cursor:pointer;
+  background:rgba(250,246,239,.82); -webkit-backdrop-filter:blur(30px) saturate(170%); backdrop-filter:blur(30px) saturate(170%); }
+.cer.on{ display:flex; animation:fi 300ms ease forwards; }
+.cer .stage{ position:relative; width:200px; height:200px; }
+.cer .cr{ position:absolute; left:50%; top:50%; width:150px; height:150px; margin:-75px 0 0 -75px; }
+.cer h2{ margin:22px 0 2px; font-size:30px; font-weight:800; letter-spacing:-.03em; opacity:0; animation:risein 600ms var(--ease-out) 1.5s forwards; }
+.cer .sub{ font-size:14px; color:var(--ink2); font-weight:700; opacity:0; animation:risein 600ms var(--ease-out) 1.6s forwards; }
+.cer .sg{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; width:100%; margin-top:22px; }
+.cer .sc{ border-radius:18px; padding:12px 14px; background:rgba(255,255,255,.75); box-shadow:inset 0 0 0 .5px rgba(80,55,25,.08); opacity:0; animation:risein 500ms var(--ease-out) var(--d) forwards; }
+.cer .sc b{ display:block; font-size:24px; font-weight:800; letter-spacing:-.03em; }
+.cer .sc span{ font-size:11.5px; font-weight:800; color:var(--ink3); }
+.cer .sc.g b{ color:var(--gold-ink); }
+.cer .ms{ width:100%; margin-top:12px; display:flex; gap:6px; flex-wrap:wrap; justify-content:center; opacity:0; animation:risein 500ms var(--ease-out) 2.5s forwards; }
+.cer .ms span{ font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:20px; color:var(--gold-ink); background:var(--gold-tint); box-shadow:inset 0 0 0 1px rgba(217,132,27,.3); }
+.cer .hint{ position:absolute; bottom:34px; font-size:12px; font-weight:800; color:var(--ink3); letter-spacing:.06em; }
+.cer.skip *{ animation-delay:0s !important; animation-duration:1ms !important; }
+.cer .ra{ animation:mergeA 760ms var(--ease-io) both; } .cer .rb{ animation:mergeB 760ms var(--ease-io) both; }
+@keyframes mergeA{ from{ transform:translateX(-64px) scale(.72); } 75%{ opacity:1; } to{ transform:none; opacity:0; } }
+@keyframes mergeB{ from{ transform:translateX(64px) scale(.72); } 75%{ opacity:1; } to{ transform:none; opacity:0; } }
+.cer .rg{ opacity:0; animation:ringin 700ms var(--ease-out) .5s forwards; }
+.cer .sweep{ transform-origin:64px 64px; animation:sweep 1.3s var(--ease-io) .6s both; }
+@keyframes ringin{ from{ opacity:0; transform:scale(.92); } to{ opacity:1; transform:none; } }
+@keyframes sweep{ from{ transform:rotate(-120deg); } to{ transform:rotate(0); } }
+.round{ flex:none; margin:-2px 16px 8px; font-size:11px; font-weight:800; color:var(--ink3); letter-spacing:.04em; display:flex; justify-content:space-between; }
+.round b{ color:var(--ink); }
+
+@media (prefers-reduced-motion: reduce){
+  .gx-screen *, .gx-screen *::before, .gx-screen *::after{ animation-duration:1ms !important; animation-delay:0s !important; transition-duration:1ms !important; }
+  .dr{ stroke-dashoffset:0; }
+}
+html.gx-reduce .dr{ stroke-dashoffset:0; }
+</style>
+</head>
+<body class="gx">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6c45c"/><stop offset="1" stop-color="#d9841b"/></linearGradient>
+    <linearGradient id="gGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c862"/><stop offset="1" stop-color="#dd8d22"/></linearGradient>
+    <linearGradient id="gGlass" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".55" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#f3ece2" stop-opacity=".7"/></linearGradient>
+    <linearGradient id="gEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e6ddd0"/></linearGradient>
+    <radialGradient id="gCer" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#ffe7ad" stop-opacity="0"/><stop offset="1" stop-color="#f3b847" stop-opacity=".35"/></radialGradient>
+  </defs>
+</svg>
+<div class="gx-device" id="device">
+  <div class="gx-island"></div>
+  <div class="gx-status"><span id="gx-time">18:10</span><span class="gx-sig"><i></i><b></b></span></div>
+  <div class="gx-screen" id="screen">
+    <div class="wash"></div>
+    <div class="edge" id="edge"></div>
+    <main class="scr" id="scr">
+      <header class="top">
+        <div><div class="eyebrow">Wednesday 16 December</div><h1>Today</h1><div class="sub" id="sub">Legs + Shoulders · cycle 48 h</div></div>
+      </header>
+      <section class="w hero" id="hero"></section>
+      <div class="grid2"><section class="w" id="clocks"></section><section class="w" id="stats"></section></div>
+      <section class="w" id="ladder"></section>
+      <section class="w" id="fns"></section>
+      <section class="w" id="tl"></section>
+    </main>
+    <div class="mini press" id="mini"></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet">
+      <div class="grab" id="grab"><i></i></div>
+      <div class="sh-h" id="shh"></div>
+      <div class="rest" id="rest"><div class="in"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(60,45,25,.12)" stroke-width="3"/><circle id="restArc" cx="12" cy="12" r="9.5" fill="none" stroke="#1d1b18" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"/></svg><span class="lab" id="restLab">Rest</span><span class="t" id="restT">0:00</span></div></div>
+      <div class="pager" id="pager"><div class="track" id="track"></div></div>
+      <div class="picker" id="picker"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="cer" id="cer"></div>
+  </div>
+  <div class="gx-home"></div>
+</div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="kit.js"></script>
+<script>
+/* ═══ 02 · Daylight ═══════════════════════════════════════════════════════
+   Light bento dashboard. Everything renders from sim.subscribe(); animation
+   classes are only ever added from that call's events (never on re-render). */
+const sim = GymSim.create();
+const EX = GymSim.EX, D = GymSim.DATA, fmtW = GymSim.fmtW, fmtClock = GymSim.fmtClock;
+const $ = s => document.querySelector(s);
+const LCOL = {chest:'#d46767', back:'#4f80c2', legs:'#5e9c47', shoulders:'#c98a4b', arms:'#3d9b90', core:'#9069b4'};
+const col = g => LCOL[g] || '#8a8f98';
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+const GL = g => (GymSim.group(g) || {label: g}).label;
+const GOLD = '#e7a332', GOLD_HI = '#ffd98a';
+const STEPKEYS = ['pr1','t1a','pr2','t1b','t2','sh','ar','co'];
+const PLBL = {sh:'SH', ar:'AR', co:'CO'}, PART = {sh:'shoulders', ar:'arms', co:'core'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const short = n => n.replace(/^Fa Jin : /, 'FJ · ').replace(' (heavy)', '').replace(' (wide-grip)', '').replace(/ \(\d+s, \d+s\)/, '');
+const rm = () => GymKit.reduced();
+const buzz = p => { if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return; GymKit.buzz(p); };   // no haptics before a real tap (Chrome intervention)
+
+let S = null, PREV = null;
+const ui = { inputs: {}, ladderEx: null, ladderPinned: false, fnGroup: null, fnSel: null, tlSel: 'today', sheetY: 830, detent: 'hidden', dismissed: false,
+  pickerOpen: false, restEnd: 0, restDur: 0, restLabel: '', band: null, nextW: null, ended: false, lastSetUid: 0, sigs: {} };
+
+/* ── small springs (critically damped by default, interruptible, velocity-aware) ── */
+function Spring(apply, v0){ this.v = v0; this.vel = 0; this.t = v0; this.raf = 0; this.apply = apply; apply(v0); }
+Spring.prototype.set = function(v){ cancelAnimationFrame(this.raf); this.v = this.t = v; this.vel = 0; this.apply(v); };
+Spring.prototype.to = function(t, o){ o = o || {}; this.t = t; if(o.v != null) this.vel = o.v;
+  if(rm()){ this.set(t); return; }
+  const resp = o.response || .38, damp = o.damping == null ? 1 : o.damping, k = Math.pow(2 * Math.PI / resp, 2), c = 4 * Math.PI * damp / resp;
+  cancelAnimationFrame(this.raf); let last = performance.now();
+  const tick = now => { const dt = Math.min(.032, (now - last) / 1000); last = now;
+    const a = -k * (this.v - this.t) - c * this.vel; this.vel += a * dt; this.v += this.vel * dt; this.apply(this.v);
+    if(Math.abs(this.v - this.t) > .3 || Math.abs(this.vel) > 8) this.raf = requestAnimationFrame(tick); else { this.v = this.t; this.vel = 0; this.apply(this.v); } };
+  this.raf = requestAnimationFrame(tick); };
+const project = (v, d = .998) => (v / 1000) * d / (1 - d);           // apple-design §6
+const rubber = (o, dim, c = .55) => (o * dim * c) / (dim + c * Math.abs(o)); // §9
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(ui.toastT); ui.toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ── geometry helpers (ported from train_cycle.js) ── */
+const ptA = (cx, cy, r, a) => [cx + Math.cos(a * Math.PI / 180) * r, cy + Math.sin(a * Math.PI / 180) * r];
+function arcDir(cx, cy, r, a0, a1, ccw){ const [x0, y0] = ptA(cx, cy, r, ccw ? a1 : a0), [x1, y1] = ptA(cx, cy, r, ccw ? a0 : a1), big = (a1 - a0) > 180 ? 1 : 0;
+  return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + big + ' ' + (ccw ? 0 : 1) + ' ' + x1.toFixed(2) + ' ' + y1.toFixed(2); }
+function circDir(cx, cy, r, ccw){ const t = ptA(cx, cy, r, -90), b = ptA(cx, cy, r, 90), sw = ccw ? 0 : 1;
+  return 'M' + t[0].toFixed(2) + ' ' + t[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 1 ' + sw + ' ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 1 ' + sw + ' ' + t[0].toFixed(2) + ' ' + t[1].toFixed(2); }
+function sections(n, gap, ccw){ const span = 360 / n, out = [];
+  for(let k = 0; k < n; k++){ let a0 = -90 + k * span + gap / 2, a1 = -90 + (k + 1) * span - gap / 2;
+    if(ccw){ const m0 = -180 - a1, m1 = -180 - a0; a0 = m0; a1 = m1; } out.push([a0, a1]); }
+  return out; }
+const DR = (dur, dl) => ' class="dr" style="--dur:' + dur + 's' + (dl ? ';--dl:' + dl + 's' : '') + '"';
+
+/* ── Twin pillars as activity rings (ui-components § Pillars tracker) ── */
+function ring(slot, pr, prev, anim, i){
+  const flip = i === 1, dIn = !flip, dMid = flip, dOut = !flip;
+  const c = col(slot.group), n = slot.sets, pv = prev.n, R = 44, BW = 12, pn = slot.passN;
+  let s = '<svg class="ring' + (anim.on ? ' breath' : '') + (anim.sync ? ' sync' : '') + (anim.flash ? ' flash' : '') + '" style="--bc:' + hexA(c, .5) + '" viewBox="0 0 128 128" data-ring="' + i + '">';
+  s += '<circle cx="64" cy="64" r="58" fill="rgba(255,255,255,.55)"/>';
+  // inner: the primer (2 sections)
+  if(pr.na) s += '<circle cx="64" cy="64" r="29" stroke="#d8d0c4" stroke-width="2" stroke-dasharray="2 3" fill="none"/>';
+  else { const fs = Math.min(pr.sets, 2), pc = pr.kind === 'warmup' ? '#e2a462' : '#e3862c';
+    s += sections(2, 16, dIn).map(([a0, a1], k) => { const f = k < fs, nw = f && k >= prev.pr;
+      return '<path d="' + arcDir(64, 64, 29, a0, a1, dIn) + '" pathLength="1" fill="none" stroke="' + (f ? pc : (pr.skipped ? '#ebe5dc' : '#efe2d0')) + '" stroke-width="5" stroke-linecap="round"' + (nw ? DR(.55) : '') + '/>'; }).join(''); }
+  // middle: the T1's sets
+  const mid = [];
+  if(n === 0){ mid.push('<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + hexA(c, .1) + '" stroke-width="' + BW + '"/>');
+    [R - BW / 2, R + BW / 2].forEach(r => mid.push('<circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + hexA(c, .45) + '" stroke-width="1.2" stroke-dasharray="3 3"/>')); }
+  else if(n === 1){ const nw = pv < 1;
+    mid.push('<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + hexA(c, .12) + '" stroke-width="' + BW + '"/>');
+    [R - BW / 2, R + BW / 2].forEach((r, k) => mid.push('<path d="' + circDir(64, 64, r, dMid) + '" pathLength="1" fill="none" stroke="' + c + '" stroke-width="2"' + (nw ? DR(.9, k * .08) : '') + '/>')); }
+  else if(n === 2){ const nw = pv < 2;
+    mid.push('<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + hexA(c, .12) + '" stroke-width="' + BW + '"/>');
+    if(nw && pv === 1) [R - BW / 2, R + BW / 2].forEach(r => mid.push('<circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="2" class="fadeout"/>'));
+    mid.push('<path d="' + circDir(64, 64, R, dMid) + '" pathLength="1" fill="none" stroke="' + c + '" stroke-width="' + BW + '" stroke-linecap="round"' + (nw ? DR(.8) : '') + '/>'); }
+  else { const nw = pv < n && pv > 0;
+    mid.push('<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + hexA(c, .12) + '" stroke-width="' + BW + '"/>');
+    if(nw) mid.push(pv === 1 ? '' : pv === 2 ? '<path d="' + circDir(64, 64, R, dMid) + '" fill="none" stroke="' + c + '" stroke-width="' + BW + '" class="fadeout"/>'
+      : sections(pv, 7, dMid).map(([a0, a1]) => '<path d="' + arcDir(64, 64, R, a0, a1, dMid) + '" fill="none" stroke="' + c + '" stroke-width="' + BW + '" class="fadeout"/>').join(''));
+    sections(n, 7, dMid).forEach(([a0, a1], k) => { const last = k === n - 1;
+      mid.push('<path d="' + arcDir(64, 64, R, a0, a1, dMid) + '" pathLength="1" fill="none" stroke="' + c + '" stroke-width="' + BW + '"'
+        + (pv < n ? (last ? DR(.5, nw ? .35 : 0) : (nw ? ' class="fadein"' : '')) : '') + '/>'); }); }
+  s += '<g class="' + (n >= 3 && pv < n && pv > 0 ? 'pulse' : '') + '">' + mid.join('') + '</g>';
+  // outer: gold pass halo + a tick per extra rung passed today
+  if(pn > 0){ const nw = prev.pass < 1;
+    s += '<path d="' + circDir(64, 64, 59, dOut) + '" pathLength="1" fill="none" stroke="url(#gGold)" stroke-width="3" stroke-linecap="round"' + (nw ? DR(1, .3) : '') + '/>';
+    for(let k = 1; k < Math.min(pn, 12); k++){ const a = -90 + (dOut ? -1 : 1) * k * 20, p0 = ptA(64, 64, 55.5, a), p1 = ptA(64, 64, 62.5, a), tn = k >= prev.pass;
+      s += '<line x1="' + p0[0].toFixed(2) + '" y1="' + p0[1].toFixed(2) + '" x2="' + p1[0].toFixed(2) + '" y2="' + p1[1].toFixed(2) + '" stroke="#d9841b" stroke-width="2.4" stroke-linecap="round"' + (tn && !nw ? ' class="fadein"' : (nw ? ' class="fadein" style="animation-delay:1.1s"' : '')) + '/>'; }
+  } else s += '<circle cx="64" cy="64" r="59" fill="none" stroke="rgba(120,95,60,.10)" stroke-width="2"/>';
+  if(anim.shock) s += '<circle class="shock" cx="64" cy="64" r="48"/>';
+  // centre
+  s += '<text x="64" y="55" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".8" fill="' + c + '">' + GL(slot.group).toUpperCase() + '</text>';
+  s += n ? '<text x="64" y="73" text-anchor="middle" font-size="19" font-weight="800" fill="#1d1b18">' + n + '<tspan font-size="9" font-weight="700" fill="#9d968b"> set' + (n > 1 ? 's' : '') + '</tspan></text>'
+         : '<text x="64" y="71" text-anchor="middle" font-size="9.5" font-weight="800" fill="#9d968b">T1 #' + (i + 1) + '</text>';
+  const nm = short(slot.name || 'pick a lift');
+  s += pn ? '<text x="64" y="85" text-anchor="middle" font-size="8.5" font-weight="800" fill="#a8620c">★ ' + esc(slot.best) + '</text>'
+          : '<text x="64" y="85" text-anchor="middle" font-size="7.5" font-weight="700" fill="' + (n ? '#5f5a52' : '#9d968b') + '" font-style="' + (n ? 'normal' : 'italic') + '">' + esc(nm.length > 16 ? nm.slice(0, 15) + '…' : nm) + '</text>';
+  return s + '</svg>';
+}
+
+/* ── Goal triangle as a glass prism (D52/D60) ── */
+function prism(sk, prev, anim){
+  const w = 108, h = w * .866, P0 = {t: [w / 2, 3], l: [3, h], r: [w - 3, h]}, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const mL = m(P0.t, P0.l), mR = m(P0.t, P0.r), mB = m(P0.l, P0.r), poly = pts => 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L') + ' Z';
+  const unl = sk.unlocked, corner = {sh: [P0.t, mL, mR], ar: [mL, P0.l, mB], co: [mR, mB, P0.r]};
+  let s = '<svg class="prism' + (anim.flash ? ' flash' : '') + '" viewBox="-6 -6 ' + (w + 12) + ' ' + (h + 12) + '">';
+  s += '<path d="' + poly([P0.t, P0.l, P0.r]) + '" fill="url(#gGlass)" stroke="url(#gEdge)" stroke-width="1.5" stroke-linejoin="round" style="filter:drop-shadow(0 6px 10px rgba(90,60,25,.16))"/>';
+  Object.keys(corner).forEach(k => { const gl = sk.goals[k], met = gl.ok, c = corner[k], cl = col(PART[k]), open = unl && !met;
+    const cx = (c[0][0] + c[1][0] + c[2][0]) / 3, cy = (c[0][1] + c[1][1] + c[2][1]) / 3, just = anim.goal && anim.goal.includes(k);
+    s += '<g class="k' + (just ? ' kpop' : '') + '" data-goal="' + k + '">'
+      + '<path d="' + poly(c) + '" fill="' + (met ? hexA(cl, .78) : (open ? 'rgba(243,184,71,.12)' : 'rgba(255,255,255,.35)')) + '" stroke="' + (met ? cl : (open ? GOLD : 'rgba(150,130,100,.28)')) + '" stroke-width="' + (open ? 1.6 : 1) + '" stroke-linejoin="round"' + (open ? ' class="glow"' : '') + '/>'
+      + (met ? '<path d="' + poly(c.map(q => [q[0] + (cx - q[0]) * .25, q[1] + (cy - q[1]) * .25])) + '" fill="rgba(255,255,255,.18)"/>' : '')
+      + '<text x="' + cx.toFixed(1) + '" y="' + (cy + 3.4).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="800" fill="' + (met ? '#fff' : (open ? '#a8620c' : '#b8afa2')) + '">' + (met ? '✓' : (unl ? PLBL[k] : PLBL[k])) + '</text></g>'; });
+  // centre: supporting T2, nested levels filling outer → inner
+  const C = [mL, mR, mB], n = sk.t2.n, Lv = Math.max(3, n), ready = sk.ready, lit = anim.ready;
+  const cen = [(C[0][0] + C[1][0] + C[2][0]) / 3, (C[0][1] + C[1][1] + C[2][1]) / 3], sc = (q, f) => [cen[0] + (q[0] - cen[0]) * f, cen[1] + (q[1] - cen[1]) * f];
+  const grow = n > prev.t2, resplit = grow && n > 3 && anim.t2;
+  s += '<g class="c" data-centre="1"><path d="' + poly(C) + '" fill="rgba(255,255,255,.7)" stroke="' + (n ? '#9aa3b0' : 'rgba(150,130,100,.3)') + '" stroke-linejoin="round"/>';
+  for(let k = 0; k < Lv; k++){ const f = .9 * (Lv - k) / Lv, on = k < n, isNew = anim.t2 && grow && k === n - 1, inner = k === Lv - 1;
+    const op = .22 + .78 * (k + 1) / Lv;
+    if(on) s += '<path d="' + poly(C.map(x => sc(x, f))) + '" fill="' + (ready ? 'url(#gGold)' : '#7d8795') + '" fill-opacity="' + (inner ? 1 : op).toFixed(2) + '" stroke="' + (ready ? '#fff1cf' : '#fff') + '" stroke-width=".7" stroke-linejoin="round"'
+      + (isNew ? ' class="tc-pop"' : (lit && inner ? ' class="kpop"' : (resplit ? ' class="fadein"' : ''))) + '/>';
+    else s += '<path d="' + poly(C.map(x => sc(x, f))) + '" fill="none" stroke="' + (unl ? 'rgba(217,132,27,.45)' : 'rgba(150,130,100,.3)') + '" stroke-width=".6" stroke-dasharray="1.6 1.6"/>'; }
+  s += '</g>';
+  if(ready) s += '<path pathLength="1" d="' + poly([P0.t, P0.l, P0.r]) + '" fill="none" stroke="url(#gGold)" stroke-width="2.4" stroke-linejoin="round"' + (lit ? DR(1.1, .25) : '') + '/>';
+  if(sk.allGoals) s += '<path d="' + poly([P0.t, P0.l, P0.r]) + '" fill="none" stroke="#fff1cf" stroke-width=".8" stroke-linejoin="round" opacity=".9"/>';
+  return s + '</svg>';
+}
+
+/* ── state snapshot for diff-driven ring/prism animation ── */
+function snapOf(s){ const sk = s.skeleton; return {n: sk.slots.map(x => x.sets), pass: sk.slots.map(x => x.passN), pr: sk.primers.map(p => Math.min(p.sets, 2)),
+  t2: sk.t2.n, ready: sk.ready, unl: sk.unlocked, goals: {sh: sk.goals.sh.ok, ar: sk.goals.ar.ok, co: sk.goals.co.ok}}; }
+const evOf = (ev, t) => ev.filter(e => e.type === t);
+const has = (ev, t) => ev.some(e => e.type === t);
+const KEY_RING = {pr1: 0, t1a: 0, pr2: 1, t1b: 1};
+
+function stepKeyFor(exId){
+  const sk = S.skeleton, e = EX[exId]; if(!e) return null;
+  for(let i = 0; i < 2; i++){ if(sk.primers[i].exId === exId) return sk.primers[i].key;
+    if(sk.slots[i].exId === exId || (e.tier === 1 && sk.slots[i].group === e.g)) return sk.slots[i].key;
+    if(e.tier === 4 && sk.slots[i].group === e.g) return sk.primers[i].key; }
+  if(sk.t2.exId === exId) return 't2';
+  for(const k of ['sh', 'ar', 'co']) if(sk.goals[k].exId === exId && !sk.goals[k].via) return k;
+  const last = S.sets.filter(s => s.id === exId).slice(-1)[0];
+  if(last){ if(last.phase === 't2') return 't2'; if(last.phase && last.phase.startsWith('goal:')) return last.phase.slice(5); }
+  return null;
+}
+
+function openStep(n){
+  if(!n) return; const sk = S.skeleton;
+  if(n.key === 't2' && sk.phase2 && !S.tabs.ids.length){
+    const ids = [sk.t2.exId, sk.goals.ar.via ? null : sk.goals.ar.exId, sk.goals.co.via ? null : sk.goals.co.exId, sk.goals.sh.via ? null : sk.goals.sh.exId].filter(Boolean);
+    if(ids.length > 1){ sim.superset(ids); return; } }
+  if(n.exId) sim.open(n.exId);
+}
+
+/* ── hero ── */
+function renderHero(ev, silent){
+  const sk = S.skeleton, now = snapOf(S), pv = (silent || !PREV) ? now : PREV;
+  const closed = evOf(ev, 'closed').map(e => e.key);
+  const sig = JSON.stringify([now, S.tabs.active, sk.slots.map(s => [s.name, s.best, s.closed]), sk.primers.map(p => [p.name, p.skipped, p.done, p.closed]),
+    S.next && S.next.key, S.ended, sk.phase2, S.closed, S.tabs.ids.length]);
+  if(sig === ui.sigs.hero && !ev.length) return; ui.sigs.hero = sig;
+  const act = S.tabs.active;
+  const rings = [0, 1].map(i => { const sl = sk.slots[i], pr = sk.primers[i];
+    const on = !S.ended && (act === sl.exId || act === pr.exId || (act && EX[act] && EX[act].tier === 1 && EX[act].g === sl.group));
+    const anim = silent ? {on} : {on, shock: evOf(ev, 'slotPass').some(e => e.slot === i), sync: has(ev, 'ready'), flash: closed.some(k => KEY_RING[k] === i)};
+    const L = pr.kind === 'warmup' ? 'WU' : 'FJ';
+    const chip = pr.na ? '<span class="chip">no primer</span>'
+      : pr.done ? '<span class="chip ok" data-open="' + pr.exId + '">' + L + ' ✓</span>'
+      : pr.skipped ? '<span class="chip sk">' + L + ' skipped</span>'
+      : '<span class="chip" data-open="' + pr.exId + '">' + L + ' ' + pr.sets + '/2</span><span class="chip x" data-skip="' + i + '">skip</span>';
+    return '<div class="pillar">' + ring(sl, pr, {n: pv.n[i], pr: pv.pr[i], pass: pv.pass[i]}, anim, i) + '<div class="prim">' + chip + '</div></div>'; }).join('');
+  const panim = silent ? {} : {goal: evOf(ev, 'goal').map(e => e.k), ready: has(ev, 'ready'), t2: has(ev, 't2Set'), flash: closed.some(k => ['t2', 'sh', 'ar', 'co'].includes(k))};
+  const lab = sk.ready ? 'GOAL ✓' : sk.unlocked ? 'T2 · ' + Math.min(sk.t2.n, 3) + '/3' : 'T1 · T1 · T2';
+  let nx;
+  if(S.ended){ nx = '<div class="t"><div class="k">Session complete</div><div class="n">' + S.stats.working + ' working sets · ' + S.stats.passes + ' passes</div></div><button class="go gold" data-act="summary">Summary</button>'; }
+  else { const n = S.next, sup = n && n.key === 't2' && sk.phase2 && !S.tabs.ids.length;
+    nx = '<div class="t"><div class="k">' + (n ? (sup ? 'Up next · phase 2 superset' : 'Up next · ' + esc(n.label)) : (sk.ready ? 'All steps closed' : 'Free pick')) + '</div><div class="n">'
+      + (n ? esc(sup ? [sk.t2.name, sk.goals.ar.via ? null : sk.goals.ar.name, sk.goals.co.via ? null : sk.goals.co.name].filter(Boolean).map(short).join(' + ') : n.name) : (sk.ready ? 'Day goal met' : 'Change exercise')) + '</div></div>'
+      + (n ? '<button class="go' + (sk.ready ? ' soft' : '') + '" data-act="next">' + (sup ? 'Superset' : (S.tabs.active === n.exId ? 'Resume' : 'Open')) + '</button>' : '')
+      + (sk.ready ? '<button class="go gold" data-act="finish">Finish</button>' : ''); }
+  $('#hero').innerHTML = '<div class="hero-h"><span class="day"><i style="background:' + col(sk.slots[0].group) + '"></i><i style="background:' + col(sk.slots[1].group) + '"></i>'
+    + GL(sk.slots[0].group) + ' + ' + GL(sk.slots[1].group) + '</span><span class="gate' + (sk.ready ? ' ready' : '') + '">' + (sk.phase2 ? 'PHASE 2' : 'PHASE 1') + '</span></div>'
+    + '<div class="hero-viz">' + rings + '<div class="prism-w">' + prism(sk, {t2: pv.t2}, panim) + '<div class="plab' + (sk.unlocked || sk.ready ? ' on' : '') + '">' + lab + '</div></div></div>'
+    + '<div class="hero-next' + (closed.length && !silent ? ' upnext-rise' : '') + '">' + nx + '</div>';
+}
+
+/* ── cycle clocks (4 arcs, 48 h) ── */
+function renderClocks(){
+  const sk = S.skeleton, H = D.cycleHours, order = ['chest', 'shoulders', 'legs', 'back'];
+  const hrs = g => { const sl = sk.slots.find(s => s.group === g); return sl && sl.sets ? 0 : D.clocks[g]; };
+  const sig = order.map(hrs).join(','); if(sig === ui.sigs.clk) return; ui.sigs.clk = sig;
+  let s = '<svg viewBox="0 0 80 80">', due = 0;
+  order.forEach((g, k) => { const h = hrs(g), f = Math.min(h / H, 1), c = col(g), a0 = -135 + k * 90 + 6, a1 = a0 + 78, over = Math.floor(h / H) - 1;
+    if(h >= H) due++;
+    s += '<path d="' + arcDir(40, 40, 30, a0, a1, false) + '" fill="none" stroke="' + hexA(c, .14) + '" stroke-width="7" stroke-linecap="round"/>';
+    if(f > 0) s += '<path d="' + arcDir(40, 40, 30, a0, a0 + 78 * f, false) + '" fill="none" stroke="' + c + '" stroke-opacity="' + (h >= H ? 1 : .55) + '" stroke-width="7" stroke-linecap="round"/>';
+    for(let j = 0; j < Math.min(over, 9); j++){ const p = ptA(40, 40, 38.5, a0 + 6 + j * 8); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="1.3" fill="' + c + '"/>'; }
+    if(h === 0){ const p = ptA(40, 40, 30, a0 + 39); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5" fill="#fff" stroke="' + c + '" stroke-width="1.5"/><text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 2.6).toFixed(1) + '" text-anchor="middle" font-size="7" font-weight="800" fill="' + c + '">✓</text>'; } });
+  s += '<text x="40" y="42" text-anchor="middle" font-size="16" font-weight="800" fill="#1d1b18">' + due + '</text><text x="40" y="52" text-anchor="middle" font-size="7" font-weight="800" fill="#9d968b" letter-spacing=".5">DUE</text></svg>';
+  const fmt = h => h === 0 ? 'reset' : h >= 72 ? Math.round(h / 24) + ' d' : Math.round(h) + ' h';
+  $('#clocks').innerHTML = '<div class="wh"><span class="wt"><span class="ic" style="background:#1d1b18">◷</span>Cycle</span><span class="wm">48 h</span></div><div class="clk">' + s + '<ul>'
+    + order.map(g => '<li><i style="background:' + col(g) + '"></i>' + ({chest:'Chest',shoulders:'Shldr',legs:'Legs',back:'Back'}[g]) + ' <b>' + fmt(hrs(g)) + '</b></li>').join('') + '</ul></div>';
+}
+
+/* ── stats ── */
+function renderStats(silent){
+  const st = S.stats;
+  if(!$('#st-sets')){ $('#stats').innerHTML = '<div class="wh"><span class="wt"><span class="ic" style="background:url(#gGold);background:linear-gradient(135deg,#f3b847,#d9841b)">★</span>Session</span><span class="wm" id="st-time">—</span></div>'
+    + '<div class="stat"><div class="r"><span class="l">Working sets</span><span class="v" id="st-sets">0</span></div><div class="r"><span class="l">Volume</span><span class="v"><span id="st-vol">0</span><small>kg</small></span></div><div class="r"><span class="l">Passes</span><span class="v gold" id="st-pass">0</span></div></div>'; }
+  const set = (id, v) => { const el = $(id); if(silent){ el.dataset.v = v; el.textContent = v.toLocaleString(); } else GymKit.roll(el, v, 600); };
+  set('#st-sets', st.working); set('#st-vol', st.volume); set('#st-pass', st.passes);
+  $('#st-time').textContent = st.start != null ? st.mins + ' min' : '—';
+}
+
+/* ── ladder: rungs as a staircase (step height = volume) ── */
+function stairs(t, g, o){
+  const n = t.rungs.length, W = o.w, H = o.h, gap = o.mini ? 2.5 : 3.5, bw = (W - gap * (n - 1)) / n, labH = o.mini ? 8 : 24, floor = o.mini ? .42 : .3;
+  const vols = t.pairs.map(p => p[0] * p[1]), lo = Math.min(...vols), hi = Math.max(...vols), M = t.mastery, c = col(g);
+  const A = o.anim || {gained: [], mastered: []};
+  let s = '<svg class="stairs" viewBox="0 0 ' + W + ' ' + (H + labH) + '" height="' + (H + labH) + '">';
+  t.rungs.forEach((lab, i) => {
+    const x = i * (bw + gap), bh = H * (floor + (1 - floor) * (vols[i] - lo) / ((hi - lo) || 1)), y = H - bh, a = t.after[i], b = t.before[i], m = a >= M;
+    const gi = A.gained.indexOf(i), gained = gi >= 0, d = 280 + Math.max(gi, 0) * 120, newM = A.mastered.includes(i), rx = Math.min(o.mini ? 4 : 6, bw / 3);
+    s += '<g class="bar' + (gained ? ' lift' : '') + '" style="--d:' + d + 'ms">';
+    s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + rx + '" fill="rgba(90,65,30,.07)"/>';
+    if(a > 0){ const op = m ? 1 : .3 + .5 * Math.min(a, M) / M;
+      s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + rx + '" fill="' + (m && !newM ? 'url(#gGoldV)' : c) + '" fill-opacity="' + (m && !newM ? 1 : op).toFixed(2) + '"/>';
+      if(newM) s += '<rect class="flood" style="--d:' + (d + 380) + 'ms" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + rx + '" fill="url(#gGoldV)"/>'; }
+    const dots = Math.min(a, M), r = o.mini ? 1.25 : 1.9, sp = o.mini ? 3.6 : 5.2, cx = x + bw / 2;
+    for(let k = 0; k < dots; k++){ const cy = H - (o.mini ? 3.5 : 5.5) - k * sp; if(cy < y + r) break; const nw = gained && k >= Math.min(b, M);
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r + '" fill="#fff" fill-opacity=".95"' + (nw ? ' class="dot-new" style="--d:' + (d + 60) + 'ms"' : '') + '/>'; }
+    s += '</g>';
+    const ol = (cls, colr, dash) => '<rect class="' + cls + '" x="' + (x - 1.5).toFixed(1) + '" y="' + (y - 1.5).toFixed(1) + '" width="' + (bw + 3).toFixed(1) + '" height="' + (bh + 3).toFixed(1) + '" rx="' + (rx + 1.5) + '" fill="none" stroke="' + colr + '" stroke-width="1.4"' + (dash ? ' stroke-dasharray="2.5 2"' : '') + '/>';
+    if(o.clinch && o.clinch.includes(i)) s += ol('clinch', GOLD);
+    else if(!m && a === M - 1) s += ol('one', GOLD);
+    else if(!o.mini && i === t.suggested && !m) s += ol('', 'rgba(60,45,25,.35)', true);
+    if(i === t.hi) s += '<path d="M' + (cx - (o.mini ? 3 : 4)).toFixed(1) + ' ' + (H + (o.mini ? 7 : 8)).toFixed(1) + ' L' + cx.toFixed(1) + ' ' + (H + 2.5).toFixed(1) + ' L' + (cx + (o.mini ? 3 : 4)).toFixed(1) + ' ' + (H + (o.mini ? 7 : 8)).toFixed(1) + ' Z" fill="' + (m ? GOLD : c) + '"/>';
+    if(!o.mini) s += '<text x="' + cx.toFixed(1) + '" y="' + (H + 20) + '" text-anchor="middle" font-size="' + (n > 10 ? 7.5 : 8.5) + '" font-weight="800" fill="' + (i === t.hi ? '#1d1b18' : '#a39c91') + '">' + lab + '</text>';
+  });
+  return s + '</svg>';
+}
+function capOf(t){
+  const M = t.mastery, hi = t.hi, lowM = t.after.findIndex(v => v < M);
+  if(t.mastered) return '<span class="gold"><em class="gold">Weight mastered</em> · +5 / +10 kg</span>';
+  if(hi < 0) return '<span>First pass at <em>' + t.rungs[0] + '</em> starts the stairs</span>';
+  const one = t.oneAway.filter(i => t.after[i] < M);
+  return '<span>Here <em>' + t.rungs[hi] + '</em>' + (lowM >= 0 ? ' · master <em>' + t.rungs[lowM] + '</em> in ' + (M - t.after[lowM]) : '') + '</span>'
+    + (one.length ? '<span class="gold">' + t.rungs[one[0]] + ' one away</span>' : '');
+}
+function ladderList(){
+  const sk = S.skeleton, p = S.plan, ids = [sk.primers[0].exId, sk.slots[0].exId, sk.primers[1].exId, sk.slots[1].exId, sk.t2.exId, p.p2.goals.ar, p.p2.goals.co];
+  S.sets.forEach(s => ids.push(s.id)); S.tabs.ids.forEach(i => ids.push(i));
+  return [...new Set(ids.filter(Boolean))];
+}
+function renderLadder(ev, silent){
+  const lst = ladderList(); if(!ui.ladderEx || !lst.includes(ui.ladderEx)) ui.ladderEx = S.tabs.active || (S.next && S.next.exId) || lst[1];
+  const id = ui.ladderEx, e = EX[id], t = sim.track(id);
+  const pe = ev.find(x => x.type === 'pass' && x.exId === id), me = ev.find(x => x.type === 'mastered' && x.exId === id);
+  const anim = silent ? null : {gained: pe ? pe.rungs : [], mastered: me ? me.rungs : []};
+  const sig = JSON.stringify([id, lst, t && t.after, t && t.weight]); if(sig === ui.sigs.lad && !pe) return; ui.sigs.lad = sig;
+  const chips = lst.map(i => '<span class="xc' + (i === id ? ' on' : '') + '" data-lad="' + i + '"><i style="background:' + col(EX[i].g) + '"></i>' + esc(short(EX[i].name)) + '</span>').join('');
+  let body;
+  if(!t || t.kind !== 'ladder') body = '<div class="empty">Fa Jin is a primer: 2 sets, no ladder (D21).</div>';
+  else body = stairs(t, e.g, {w: 330, h: 104, anim}) + '<div class="lcap">' + capOf(t) + '</div>';
+  $('#ladder').innerHTML = '<div class="wh"><span class="wt"><span class="ic" style="background:' + col(e.g) + '">▟</span>Ladder</span><span class="wm">'
+    + (t && t.kind === 'ladder' ? fmtW(t.weight, e) + ' · T' + e.tier + ' · ' + t.rungs.length + ' rungs · master ' + t.mastery : 'primer') + '</span></div><div class="chips">' + chips + '</div>' + body;
+}
+
+/* ── functions: movement patterns as a donut ── */
+function recencyOp(f){ if(f.hitToday) return 1; if(f.days == null) return 0; return f.days <= 3 ? .8 : f.days <= 7 ? .6 : f.days <= 14 ? .42 : .26; }
+function renderFns(){
+  const act = S.tabs.active && EX[S.tabs.active], g = ui.fnGroup || (act ? act.g : S.skeleton.slots[0].group);
+  const fs = sim.functions(g), sel = ui.fnSel && fs.some(f => f.key === ui.fnSel) ? ui.fnSel : (act && act.g === g ? act.fn : (fs.find(f => f.exercises.length) || fs[0]).key);
+  const sig = JSON.stringify([g, sel, S.tabs.active, fs.map(f => [f.days, f.hitToday])]); if(sig === ui.sigs.fn) return; ui.sigs.fn = sig;
+  const c = col(g), n = fs.length, gapA = n > 1 ? 5 : 0;
+  let s = '<svg viewBox="0 0 120 120">';
+  fs.forEach((f, k) => { const a0 = -90 + k * 360 / n + gapA / 2, a1 = -90 + (k + 1) * 360 / n - gapA / 2, mid = (a0 + a1) / 2, on = f.key === sel, op = recencyOp(f);
+    const off = on ? ptA(0, 0, 5, mid) : [0, 0];
+    s += '<g class="seg" data-fn="' + f.key + '" style="transform:translate(' + off[0].toFixed(1) + 'px,' + off[1].toFixed(1) + 'px)">'
+      + '<path d="' + arcDir(60, 60, 44, a0, a1, false) + '" fill="none" stroke="' + hexA(c, .12) + '" stroke-width="16"/>'
+      + (op ? '<path d="' + arcDir(60, 60, 44, a0, a1, false) + '" fill="none" stroke="' + c + '" stroke-opacity="' + op + '" stroke-width="16"/>' : '<path d="' + arcDir(60, 60, 44, a0, a1, false) + '" fill="none" stroke="' + hexA(c, .5) + '" stroke-width="1" stroke-dasharray="2 2"/>')
+      + (f.hitToday ? (() => { const p = ptA(60, 60, 44, mid); return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5.5" fill="#fff"/><text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 3).toFixed(1) + '" text-anchor="middle" font-size="7.5" font-weight="800" fill="' + c + '">✓</text>'; })() : '')
+      + '</g>'; });
+  s += '<text x="60" y="58" text-anchor="middle" font-size="12" font-weight="800" fill="#1d1b18">' + GL(g) + '</text><text x="60" y="71" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9d968b">' + n + ' patterns</text></svg>';
+  const dtxt = f => f.hitToday ? 'today ✓' : f.days == null ? 'never' : f.days < 1 ? '<1 d' : Math.round(f.days) + ' d';
+  const list = fs.map(f => '<div class="fnr' + (f.key === sel ? ' on' : '') + '" data-fn="' + f.key + '"><i style="background:' + c + ';opacity:' + Math.max(.2, recencyOp(f)) + '"></i><span class="nm">' + esc(f.label.charAt(0).toUpperCase() + f.label.slice(1)) + '</span><span class="d' + (f.hitToday ? ' today' : '') + '">' + dtxt(f) + '</span></div>'
+    + (f.key === sel ? '<div class="sibs">' + (f.exercises.length ? f.exercises.map(x => '<span class="sib' + (x.id === S.tabs.active ? ' cur' : '') + '" data-open="' + x.id + '"><b>' + (x.tier === 4 ? 'FJ' : 'T' + x.tier) + '</b>' + esc(short(x.name)) + '</span>').join('') : '<span class="sib">no exercises filed</span>') + '</div>' : '')).join('');
+  const gt = D.groups.map(x => '<span class="gtab' + (x.key === g ? ' on' : '') + '" data-fg="' + x.key + '" style="' + (x.key === g ? 'background:' + col(x.key) : '') + '">' + x.label.slice(0, 2).toUpperCase() + '</span>').join('');
+  $('#fns').innerHTML = '<div class="wh"><span class="wt"><span class="ic" style="background:' + c + '">◔</span>Functions</span><span class="gtabs">' + gt + '</span></div><div class="fn">' + s + '<div class="fnl">' + list + '</div></div>';
+}
+
+/* ── timeline: sessions strip + today's chronological log ── */
+const PH_STYLE = k => { if(!k) return ['rgba(60,45,25,.06)', '#5f5a52'];
+  if(k === 't1a' || k === 't1b') return null;
+  if(/^(pr|fj|warm)/.test(k)) return ['rgba(227,134,44,.14)', '#a85c12'];
+  if(k === 't2') return ['rgba(125,135,149,.16)', '#4f5866'];
+  const g = PART[k.slice(5)]; return g ? [hexA(col(g), .16), col(g)] : ['rgba(60,45,25,.06)', '#5f5a52']; };
+function phPill(k, g, label){ const st = PH_STYLE(k) || [hexA(col(g), .16), col(g)]; return '<span class="ph" style="background:' + st[0] + ';color:' + st[1] + '">' + label + '</span>'; }
+const setTxt = i => (i.ex.bw && !i.w ? 'BW' : (i.w % 1 ? i.w : i.w | 0)) + '×' + (i.r != null ? i.r : i.s + 's');
+function runs(items){ const out = []; items.forEach(i => { const t = setTxt(i), l = out[out.length - 1]; if(l && l.txt === t) l.items.push(i); else out.push({txt: t, items: [i]}); }); return out; }
+function renderTimeline(ev, silent){
+  const tl = sim.timeline(), newUid = !silent && evOf(ev, 'set').length ? evOf(ev, 'set')[0].set.uid : 0;
+  const sig = JSON.stringify([ui.tlSel, tl.map(x => x.uid + x.tagKey)]); if(sig === ui.sigs.tl) return; ui.sigs.tl = sig;
+  const sess = D.sessions.slice().reverse(), wd = d => new Date(d + 'T12:00:00').toLocaleDateString('en-AU', {weekday: 'short'}).slice(0, 2), dn = d => +d.slice(8);
+  let strip = '', prev = null;
+  sess.forEach(x => { if(prev){ const gap = (new Date(x.day) - new Date(prev)) / 864e5; if(gap >= 4) strip += '<span class="gap">' + gap + 'd</span>'; } prev = x.day;
+    const dots = x.kind === 'recovery' ? '<i class="rec"></i>' : x.t1.map(t => '<i style="background:' + col(t.g) + '"></i>').join('');
+    strip += '<div class="dayc' + (ui.tlSel === x.id ? ' on' : '') + '" data-tl="' + x.id + '"><span class="wd">' + wd(x.day) + '</span><span class="dn">' + dn(x.day) + '</span><span class="dots">' + dots + '</span><span class="ns">' + x.sets + '</span></div>'; });
+  const sk = S.skeleton;
+  strip += '<span class="gap">2d</span><div class="dayc today' + (ui.tlSel === 'today' ? ' on' : '') + '" data-tl="today"><span class="wd">We</span><span class="dn">16</span><span class="dots">'
+    + sk.slots.map(s => '<i style="background:' + col(s.group) + ';opacity:' + (s.sets ? 1 : .3) + '"></i>').join('') + '</span><span class="ns">' + (tl.length || '·') + '</span></div>';
+  let list = '';
+  if(ui.tlSel === 'today'){
+    if(!tl.length) list = '<div class="empty">Nothing logged yet. Sets appear here in the order you lift them.</div>';
+    else { const groups = []; tl.forEach(x => { const g = groups[groups.length - 1]; if(g && g.id === x.id && g.tagKey === x.tagKey) g.items.push(x); else groups.push({id: x.id, tagKey: x.tagKey, tag: x.tag, ex: x.ex, t: x.t, items: [x]}); });
+      list = groups.map(g => { const isNew = g.items.some(i => i.uid === newUid), rowNew = isNew && g.items.length === 1;
+        return '<div class="tlr' + (rowNew ? ' new' : '') + '"><span class="tm">' + fmtClock(g.t) + '</span>' + phPill(g.tagKey, g.ex.g, g.tag.short) + '<span class="nm">' + esc(short(g.ex.name)) + '</span><span class="ss">'
+          + runs(g.items).map(rn => '<span' + (rn.items.some(i => i.uid === newUid) && !rowNew ? ' class="set new"' : '') + '>' + rn.txt + (rn.items.length > 1 ? ' <b style="opacity:.5">×' + rn.items.length + '</b>' : '') + '</span>').join('') + '</span></div>'; }).join(''); }
+  } else { const x = D.sessions.find(s => s.id === ui.tlSel);
+    list = '<div class="tlr" style="grid-template-columns:1fr auto"><span class="nm" style="color:#5f5a52">' + GymSim.fmtDay(x.day) + ' · ' + (x.kind === 'recovery' ? 'active recovery' : x.t1.map(t => GL(t.g)).join(' + ')) + '</span><span class="tm">' + x.mins + ' min · ' + x.vol.toLocaleString() + ' kg</span></div>'
+      + x.blocks.map(b => '<div class="tlr"><span class="tm">' + b.ts + '</span>' + phPill(b.phase === 'warm' ? 'warm' : b.phase, b.g, b.phase ? (GymSim.PHASE[b.phase] || {short: '?'}).short : '·') + '<span class="nm">' + esc(short(b.name)) + '</span><span class="ss"><span>' + b.n + ' set' + (b.n > 1 ? 's' : '') + '</span></span></div>').join(''); }
+  const st = $('#tl .strip'), sl = st ? st.scrollLeft : null;
+  $('#tl').innerHTML = '<div class="wh"><span class="wt"><span class="ic" style="background:#6b7480">≋</span>Timeline</span><span class="wm">' + D.sessions.length + ' sessions · Oct–Dec</span></div><div class="strip">' + strip + '</div><div class="tl">' + list + '</div>';
+  const ns = $('#tl .strip'); ns.scrollLeft = sl == null ? ns.scrollWidth : sl;
+}
+
+/* ═══ the logger sheet (detents, 1:1 drag, velocity projection, rubber-band) ═══ */
+const sheet = $('#sheet'), scrim = $('#scrim'), track = $('#track'), scr = $('#scr');
+const DET = {large: 8, medium: 272, hidden: 840};
+const sheetSp = new Spring(y => { ui.sheetY = y; sheet.style.transform = 'translateY(' + y.toFixed(2) + 'px)';
+  const k = Math.max(0, Math.min(1, (DET.medium - y) / (DET.medium - DET.large))); scrim.style.opacity = (k * .26).toFixed(3); scrim.style.pointerEvents = k > .5 ? 'auto' : 'none'; }, 840);
+const pagerSp = new Spring(x => { track.style.transform = 'translateX(' + x.toFixed(2) + 'px)'; const ind = $('#segInd');
+  if(ind){ const n = S.tabs.ids.length, w = (ind.parentNode.clientWidth - 4) / n; ind.style.width = w + 'px'; ind.style.transform = 'translateX(' + (Math.max(0, Math.min(n - 1, -x / 390)) * w).toFixed(2) + 'px)'; } }, 0);
+function setDetent(d, o){ o = o || {}; ui.detent = d; sheet.classList.toggle('large', d === 'large');
+  if(o.instant) sheetSp.set(DET[d]); else sheetSp.to(DET[d], {v: o.v, damping: o.v && Math.abs(o.v) > 700 ? .84 : 1, response: d === 'hidden' ? .34 : .42}); updateMini(); }
+function dismissSheet(v){ ui.dismissed = true; setDetent('hidden', {v}); }
+
+let drag = null;
+sheet.addEventListener('pointerdown', e => { if(e.button || e.target.closest('.picker')) return;
+  drag = {id: e.pointerId, x0: e.clientX, y0: e.clientY, sy: ui.sheetY, px: pagerSp.v, mode: null, hist: [{t: performance.now(), x: e.clientX, y: e.clientY}], target: e.target}; });
+sheet.addEventListener('pointermove', e => {
+  if(!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  drag.hist.push({t: performance.now(), x: e.clientX, y: e.clientY}); if(drag.hist.length > 6) drag.hist.shift();
+  if(!drag.mode){
+    if(Math.hypot(dx, dy) < 10) return;                                     // hysteresis before committing (§10)
+    const inPager = drag.target.closest('.pager'), page = drag.target.closest('.page');
+    if(Math.abs(dx) > Math.abs(dy) && inPager && S.tabs.ids.length > 1) drag.mode = 'x';
+    else if(Math.abs(dy) >= Math.abs(dx)){
+      if(ui.detent === 'large' && page && (page.scrollTop > 0 || dy < 0)){ drag = null; return; }   // let the page scroll
+      drag.mode = 'y';
+    } else { drag = null; return; }
+    try { sheet.setPointerCapture(e.pointerId); } catch(_){}
+    drag.sy = ui.sheetY; drag.px = pagerSp.v; drag.x0 = e.clientX; drag.y0 = e.clientY; return;
+  }
+  if(drag.mode === 'y'){ let y = drag.sy + dy; if(y < DET.large) y = DET.large - rubber(DET.large - y, 260); sheetSp.set(y); }
+  else { const n = S.tabs.ids.length, min = -(n - 1) * 390; let x = drag.px + dx; if(x > 0) x = rubber(x, 390); else if(x < min) x = min - rubber(min - x, 390); pagerSp.set(x); }
+});
+const vel = (h, k) => { const a = h[0], b = h[h.length - 1], dt = (b.t - a.t) || 16; return (b[k] - a[k]) / dt * 1000; };
+function endDrag(e){
+  if(!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if(!d.mode) return;
+  ui.suppress = true;
+  if(d.mode === 'y'){ const v = vel(d.hist, 'y'), proj = ui.sheetY + project(v, .995);
+    const best = [['large', DET.large], ['medium', DET.medium], ['hidden', DET.hidden]].reduce((a, b) => Math.abs(b[1] - proj) < Math.abs(a[1] - proj) ? b : a);
+    if(best[0] === 'hidden') dismissSheet(v); else setDetent(best[0], {v}); }
+  else { const v = vel(d.hist, 'x'), cur = S.tabs.ids.indexOf(S.tabs.active), proj = pagerSp.v + project(v, .995);
+    let idx = Math.round(-proj / 390); idx = Math.max(cur - 1, Math.min(cur + 1, idx)); idx = Math.max(0, Math.min(S.tabs.ids.length - 1, idx));
+    pagerSp.to(-idx * 390, {v, response: .36}); if(S.tabs.ids[idx] !== S.tabs.active) sim.focusTab(S.tabs.ids[idx]); }
+}
+sheet.addEventListener('pointerup', endDrag); sheet.addEventListener('pointercancel', endDrag);
+sheet.addEventListener('click', e => { if(ui.suppress){ ui.suppress = false; e.stopPropagation(); e.preventDefault(); } }, true);
+sheet.addEventListener('pointerdown', () => { ui.suppress = false; }, true);
+scrim.addEventListener('click', () => setDetent('medium'));
+scr.addEventListener('scroll', () => $('#edge').classList.toggle('on', scr.scrollTop > 8), {passive: true});
+
+/* candidates for a new superset tab (phase 2: supporting T2 + standing goals) */
+function candidates(){
+  const sk = S.skeleton, p = S.plan, inTabs = new Set(S.tabs.ids), planned = [p.p2.t2, p.p2.goals.ar, p.p2.goals.co, p.p2.goals.sh].filter(Boolean);
+  const day = sk.slots.map(s => s.group), more = D.exercises.filter(e => (e.tier === 2 || e.tier === 3) && (day.includes(e.g) || ['arms', 'core'].includes(e.g)) && !planned.includes(e.id));
+  return {planned: planned.filter(i => !inTabs.has(i)), more: more.filter(e => !inTabs.has(e.id)).map(e => e.id)};
+}
+function renderPicker(){
+  const c = candidates(), row = i => { const e = EX[i], t = sim.track(i); return '<button data-pick="' + i + '"><i style="background:' + col(e.g) + '"></i><span>' + esc(short(e.name)) + '</span><small>' + GL(e.g) + (t && t.weight != null ? ' · ' + fmtW(t.weight, e) : '') + '</small></button>'; };
+  $('#picker').innerHTML = '<div class="h">Planned · phase 2</div>' + (c.planned.length ? c.planned.map(row).join('') : '<div class="h" style="text-transform:none;letter-spacing:0">All planned loggers are open</div>')
+    + '<div class="h">Day groups · arms · core</div>' + c.more.slice(0, 12).map(row).join('');
+}
+
+function roleOf(id){
+  const k = stepKeyFor(id), last = S.sets.filter(s => s.id === id).slice(-1)[0];
+  if(last && last.phase){ const tl = sim.timeline().filter(x => x.id === id).slice(-1)[0]; return tl ? tl.tag.label : (GymSim.PHASE[last.phase] || {}).label; }
+  return k ? (GymSim.PHASE[k] || {label: k}).label : 'Free pick';
+}
+function inputsFor(id){ if(!ui.inputs[id]){ const p = sim.prefill(id); ui.inputs[id] = {w: p.w || 0, r: p.r || (GymSim.timed(EX[id].tt) ? 30 : 8)}; } return ui.inputs[id]; }
+
+function pageHTML(id, ev, silent){
+  const e = EX[id], t = sim.track(id), inp = inputsFor(id), timedEx = GymSim.timed(e.tt), fnL = (D.functions.find(f => f.g === e.g && f.key === e.fn) || {label: e.fn || '—'}).label;
+  const today = S.sets.filter(s => s.id === id), tl = sim.timeline().filter(x => x.id === id), newUid = !silent && evOf(ev, 'set').length ? evOf(ev, 'set')[0].set.uid : 0;
+  const pe = ev.find(x => x.type === 'pass' && x.exId === id), me = ev.find(x => x.type === 'mastered' && x.exId === id);
+  const c = col(e.g), cl = t && t.kind === 'ladder' ? sim.clinch(id, inp.w, inp.r) : [];
+  let lad;
+  if(t && t.kind === 'ladder'){ const [sn, sr] = t.pairs[t.suggested], [tn, tr] = t.pairs[t.stretch];
+    lad = '<div class="mini-l"><div class="tgt"><span>Target <b>' + t.rungs[t.suggested] + '</b> · stretch ' + t.rungs[t.stretch] + '</span><span>' + (t.weight != null ? '@ <b>' + fmtW(t.weight, e) + '</b>' : 'new weight') + '</span></div>'
+      + stairs(t, e.g, {w: 330, h: 56, mini: true, clinch: cl, anim: silent ? null : {gained: pe ? pe.rungs : [], mastered: me ? me.rungs : []}}) + '</div>'; }
+  else lad = '<div class="mini-l"><div class="tgt"><span>Primer · <b>' + Math.min(today.length, 2) + '/2</b> sets</span><span>no ladder</span></div><div style="display:flex;gap:6px;padding:6px 0 4px">'
+    + [0, 1].map(k => '<span style="flex:1;height:10px;border-radius:5px;background:' + (k < today.length ? '#e3862c' : 'rgba(90,65,30,.08)') + '"></span>').join('') + '</div></div>';
+  const band = ui.band && ui.band.id === id ? '<div class="band on"><div class="in">★ MASTERED ' + ui.band.text + '</div></div>' : '<div class="band"></div>';
+  const nw = ui.nextW && ui.nextW[id] ? '<div class="nw">' + ui.nextW[id].map(w => '<button data-nw="' + id + '" data-w="' + w + '">+' + (w - (t.weight || 0)) + ' kg → ' + w + '</button>').join('') + '</div>' : '';
+  const nSet = today.length + 1, tgtN = t && t.kind === 'ladder' ? t.pairs[t.suggested][0] : 2;
+  const sub = cl.length ? 'CLINCHES ' + cl.map(i => t.rungs[i]).join(' · ') : (t && t.kind === 'ladder' ? 'TARGET ' + t.rungs[t.suggested] + ' · SET ' + nSet + ' OF ' + tgtN : 'PRIMER · SET ' + nSet + ' OF 2');
+  const wTxt = e.bw && !inp.w ? 'BW' : (inp.w % 1 ? inp.w.toFixed(1) : inp.w), multi = S.tabs.ids.length > 1;
+  const hist = sim.history(id).slice(0, 6).map(h => { const pc = h.passes ? Object.values(h.passes).reduce((a, x) => a + x.length, 0) : (pe && h.today ? '' : '');
+    const todayP = h.today && t && t.kind === 'ladder' ? t.today.reduce((a, v) => a + v, 0) : null;
+    return '<div class="hr' + (h.today ? ' today' : '') + '"><span class="d">' + (h.today ? 'Today' : GymSim.fmtDay(h.d).replace(/^\w+ /, '')) + '</span><span class="s">' + h.sets.map(x => (x[0] ? (x[0] % 1 ? x[0] : x[0] | 0) : (e.bw ? 'BW' : 0)) + '×' + x[1]).join('  ') + '</span><span class="p">'
+      + ((todayP != null ? todayP : pc) ? '★ ' + (todayP != null ? todayP : pc) : '') + '</span></div>'; }).join('');
+  const sibs = D.exercises.filter(x => x.g === e.g && x.fn === e.fn).map(x => '<span class="sib' + (x.id === id ? ' cur' : '') + '" data-open="' + x.id + '"><b>' + (x.tier === 4 ? 'FJ' : 'T' + x.tier) + '</b>' + esc(short(x.name)) + '</span>').join('');
+  return '<div class="page" data-page="' + id + '">'
+    + '<div class="ex-h"><div style="min-width:0"><div class="ex-n">' + esc(e.name) + '</div><div class="ex-tags">'
+    + '<span class="tag" style="background:' + hexA(c, .15) + ';color:' + c + '"><i style="background:' + c + '"></i>' + GL(e.g) + ' · ' + esc(fnL.charAt(0).toUpperCase() + fnL.slice(1)) + '</span>'
+    + '<span class="tag" style="background:rgba(60,45,25,.06);color:#5f5a52">' + (e.tier === 4 ? 'Fa Jin' : 'T' + e.tier) + '</span>'
+    + '<span class="tag" style="background:rgba(60,45,25,.06);color:#1d1b18">' + esc(roleOf(id)) + '</span></div></div>'
+    + (multi ? '<span class="ex-x" data-rmtab="' + id + '">Remove</span>' : '') + '</div>'
+    + lad + band + nw
+    + '<div class="steppers"><div class="stp"><button data-step="w-" data-id="' + id + '">−</button><div class="v"><b data-wv="' + id + '">' + wTxt + '</b><small>' + (e.bw && !inp.w ? 'bodyweight' : 'kg') + '</small></div><button data-step="w+" data-id="' + id + '">+</button></div>'
+    + '<div class="stp"><button data-step="r-" data-id="' + id + '">−</button><div class="v"><b data-rv="' + id + '">' + inp.r + '</b><small>' + (timedEx ? 'seconds' : 'reps') + '</small></div><button data-step="r+" data-id="' + id + '">+</button></div></div>'
+    + '<div class="acts"><button class="log' + (cl.length ? ' clinch' : '') + '" data-log="' + id + '"><span class="sheen"></span>Log set ' + nSet + '<small>' + sub + '</small></button><button class="fin" data-fin="' + id + '">Finished</button></div>'
+    + '<div class="sets">' + (tl.length ? tl.map((x, k) => '<span class="set' + (x.uid === newUid ? ' new' : '') + (x.phase === 'warm' && !/^pr/.test(x.tagKey) ? ' warm' : '') + '"><span class="n">' + (k + 1) + '</span>' + (e.bw && !x.w ? 'BW' : (x.w % 1 ? x.w : x.w | 0)) + ' × ' + (x.r != null ? x.r : x.s + 's') + '</span>').join('') : '<span class="set" style="color:#9d968b;box-shadow:none;background:transparent;padding-left:0">No sets yet · prefilled from ' + (t && t.kind === 'ladder' ? 'your target rung' : 'last time') + '</span>') + '</div>'
+    + '<div class="sec-t">History · ' + esc(short(e.name)) + '</div><div class="hist">' + (hist || '<div class="empty">First time logging this.</div>') + '</div>'
+    + '<div class="sec-t">Pattern · ' + GL(e.g) + ' ' + esc(fnL) + '</div><div class="sibs" style="padding-left:0">' + sibs + '</div>'
+    + '</div>';
+}
+function refreshDyn(id){
+  const e = EX[id], inp = inputsFor(id), t = sim.track(id), pg = track.querySelector('[data-page="' + id + '"]'); if(!pg) return;
+  const wb = pg.querySelector('[data-wv]'); wb.textContent = e.bw && !inp.w ? 'BW' : (inp.w % 1 ? inp.w.toFixed(1) : inp.w); wb.nextElementSibling.textContent = e.bw && !inp.w ? 'bodyweight' : 'kg';
+  pg.querySelector('[data-rv]').textContent = inp.r;
+  if(t && t.kind === 'ladder'){ const cl = sim.clinch(id, inp.w, inp.r), lg = pg.querySelector('.log'), nSet = S.sets.filter(s => s.id === id).length + 1;
+    lg.classList.toggle('clinch', !!cl.length); lg.querySelector('small').textContent = cl.length ? 'CLINCHES ' + cl.map(i => t.rungs[i]).join(' · ') : 'TARGET ' + t.rungs[t.suggested] + ' · SET ' + nSet + ' OF ' + t.pairs[t.suggested][0];
+    pg.querySelector('.mini-l svg').outerHTML = stairs(t, e.g, {w: 330, h: 56, mini: true, clinch: cl}); }
+}
+
+function renderSheet(ev, silent){
+  const want = S.tabs.ids.length > 0 && !S.ended;
+  if(!want){ if(ui.detent !== 'hidden') setDetent('hidden', {instant: silent}); ui.dismissed = false; ui.pickerOpen = false; $('#picker').classList.remove('on'); return; }
+  const ids = S.tabs.ids, idx = Math.max(0, ids.indexOf(S.tabs.active)), multi = ids.length > 1;
+  const sig = JSON.stringify([ids, S.tabs.active, S.sets.length, S.canSuperset, ui.band && ui.band.id, ui.nextW && Object.keys(ui.nextW), S.closed]);
+  if(sig !== ui.sigs.sheet || ev.length){ ui.sigs.sheet = sig;
+    const add = '<span class="ib' + (S.canSuperset ? (has(ev, 'phase2') ? ' unlock' : '') : ' locked') + '" id="addTab" title="Add a superset logger">+' + (S.canSuperset ? '' : '<svg class="lk" viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="6" rx="1.6" fill="#9d968b"/><path d="M3.9 5.4V4a2.1 2.1 0 0 1 4.2 0v1.4" fill="none" stroke="#9d968b" stroke-width="1.4"/></svg>') + '</span>';
+    const head = multi ? '<div class="seg" id="seg"><span class="ind" id="segInd"></span>' + ids.map((i, k) => { const n = S.sets.filter(s => s.id === i).length;
+        return '<button class="' + (i === S.tabs.active ? 'on' : '') + '" data-tab="' + i + '"><span>' + esc(short(EX[i].name)) + '</span><b class="' + (n >= 3 ? 'ok' : '') + '">' + n + '</b></button>'; }).join('') + '</div>'
+      : '<div class="single">' + esc(roleOf(ids[0])) + (S.canSuperset ? '' : ' · single logger') + '</div>';
+    $('#shh').innerHTML = head + add + '<span class="ib" data-act="dismiss" title="Hide">⌄</span>';
+    const rl = $('#roundLine'); if(rl) rl.remove();
+    if(multi) $('#shh').insertAdjacentHTML('afterend', '<div class="round" id="roundLine"><span>Superset · <b>round ' + S.tabs.round + '</b></span><span>auto-advance · swipe</span></div>');
+    track.style.width = (ids.length * 390) + 'px';
+    track.innerHTML = ids.map(i => pageHTML(i, ev, silent)).join('');
+  }
+  if(ui.detent === 'hidden' && !ui.dismissed){ setDetent('medium', {instant: silent});
+    if(!silent) scr.scrollTo({top: Math.max(0, $('#hero').offsetTop - 54), behavior: rm() ? 'auto' : 'smooth'}); else scr.scrollTop = Math.max(0, $('#hero').offsetTop - 54); }
+  const target = -idx * 390;
+  if(silent || !multi) pagerSp.set(target); else if(Math.abs(pagerSp.t - target) > 1 || Math.abs(pagerSp.v - target) > 1) pagerSp.to(target, {response: .42});
+  else pagerSp.apply(pagerSp.v);
+  if(ui.pickerOpen) renderPicker();
+}
+function updateMini(){
+  const m = $('#mini'), on = S && S.tabs.ids.length && ui.dismissed && !S.ended;
+  if(on){ const ids = S.tabs.ids, a = EX[S.tabs.active] || EX[ids[0]], n = S.sets.filter(s => s.id === a.id).length;
+    m.innerHTML = '<span style="width:10px;height:10px;border-radius:50%;background:' + col(a.g) + '"></span><span class="t">' + esc(ids.length > 1 ? 'Superset · ' + ids.map(i => short(EX[i].name)).join(' + ') : a.name) + '<small>' + (ids.length > 1 ? 'round ' + S.tabs.round + ' · next ' + esc(short(a.name)) : n + ' set' + (n === 1 ? '' : 's') + ' logged') + '</small></span><button class="go" data-act="resume">Resume</button>'; }
+  m.classList.toggle('on', !!on);
+}
+
+/* ── rest timer (real seconds for the demo; engine decides the length) ── */
+function startRest(r){
+  ui.restDur = r.superset && !r.roundDone ? 15 : r.dur; ui.restEnd = performance.now() + ui.restDur * 1000;
+  const a = EX[S.tabs.active];
+  ui.restLabel = r.superset ? (r.roundDone ? 'Round ' + (S.tabs.round - 1) + ' done · rest ' + Math.round(r.dur / 60) + ' min' : 'Transition → ' + (a ? short(a.name) : '')) : 'Rest · ' + (r.dur >= 180 ? 'T1 3 min' : r.dur >= 120 ? 'T2 2 min' : '90 s');
+  $('#restLab').textContent = ui.restLabel; $('#rest').classList.add('on');
+}
+setInterval(() => { if(!ui.restEnd) return; const left = Math.max(0, (ui.restEnd - performance.now()) / 1000);
+  $('#restT').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+  $('#restArc').style.strokeDashoffset = (1 - left / ui.restDur).toFixed(3);
+  if(left <= 0){ ui.restEnd = 0; $('#restLab').textContent = 'Rest done · go when ready'; setTimeout(() => { if(!ui.restEnd) $('#rest').classList.remove('on'); }, 2500); } }, 250);
+
+/* ── D61 '*': the card folds into the ring it fed ── */
+function captureGhost(){
+  const pg = track.querySelector('[data-page="' + S.tabs.active + '"] .ex-h'); if(!pg || ui.detent === 'hidden') return null;
+  const dev = $('#device').getBoundingClientRect(), r = pg.getBoundingClientRect(), g = document.createElement('div');
+  g.className = 'ghost'; g.innerHTML = pg.innerHTML; g.style.left = (r.left - dev.left - 4) + 'px'; g.style.top = (r.top - dev.top - 6) + 'px'; g.style.width = (r.width + 8) + 'px';
+  return g;
+}
+function foldGhost(g, key){
+  if(!g || rm()) return; const dev = $('#device'); dev.appendChild(g);
+  const tgt = KEY_RING[key] != null ? $('#hero [data-ring="' + KEY_RING[key] + '"]') : key === 't2' ? $('#hero [data-centre]') : $('#hero [data-goal="' + key + '"]');
+  if(!tgt){ g.remove(); return; }
+  const a = g.getBoundingClientRect(), b = tgt.getBoundingClientRect(), dx = b.left + b.width / 2 - a.left, dy = b.top + b.height / 2 - a.top;
+  g.animate([{transform: 'translate(0,0) scale(1)', opacity: 1}, {transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.08)', opacity: .15}], {duration: 560, easing: 'cubic-bezier(.77,0,.175,1)', fill: 'forwards'}).onfinish = () => g.remove();
+  GymKit.embers(g, tgt, 8, GOLD_HI, {delay: 120});
+}
+
+/* ── L4: session finished ("Dusk", D36) ── */
+function showCeremony(skip){
+  const st = S.stats, sk = S.skeleton, c = $('#cer'), names = st.mastered.map(m => short(EX[m.id].name) + ' ' + m.rung);
+  const ringMini = (g, cls) => '<svg class="cr ' + cls + '" viewBox="0 0 128 128"><circle cx="64" cy="64" r="44" fill="none" stroke="' + col(g) + '" stroke-width="12"/><circle cx="64" cy="64" r="59" fill="none" stroke="url(#gGold)" stroke-width="3"/></svg>';
+  c.innerHTML = '<div class="stage">' + ringMini(sk.slots[0].group, 'ra') + ringMini(sk.slots[1].group, 'rb')
+    + '<svg class="cr rg" viewBox="0 0 128 128"><circle cx="64" cy="64" r="62" fill="url(#gCer)"/><g class="sweep"><path d="' + circDir(64, 64, 48, false) + '" pathLength="1" fill="none" stroke="url(#gGold)" stroke-width="14" stroke-linecap="round" class="dr" style="--dur:1.1s;--dl:.6s"/></g>'
+    + '<text x="64" y="60" text-anchor="middle" font-size="6.4" font-weight="800" fill="#a8620c" letter-spacing=".6">' + GL(sk.slots[0].group).toUpperCase() + ' + ' + GL(sk.slots[1].group).toUpperCase() + '</text><text x="64" y="80" text-anchor="middle" font-size="22" font-weight="800" fill="#1d1b18">✓</text></svg></div>'
+    + '<h2>Session complete</h2><div class="sub">' + fmtClock(st.start) + '–' + fmtClock(st.end) + ' · ' + st.mins + ' min · day goal met</div>'
+    + '<div class="sg"><div class="sc" style="--d:1.8s"><b data-to="' + st.working + '">0</b><span>Working sets</span></div><div class="sc" style="--d:1.9s"><b data-to="' + st.volume + '">0</b><span>Working kg</span></div>'
+    + '<div class="sc g" style="--d:2s"><b data-to="' + st.passes + '">0</b><span>Passes banked</span></div><div class="sc g" style="--d:2.1s"><b data-to="' + st.mastered.length + '">0</b><span>Rungs mastered</span></div></div>'
+    + (names.length ? '<div class="ms">' + names.map(n => '<span>★ ' + esc(n) + '</span>').join('') + '</div>' : '')
+    + '<div class="hint" id="cerHint">Tap to skip</div>';
+  c.classList.add('on'); c.classList.toggle('skip', !!skip || rm()); ui.cerDone = false;
+  const finish = () => { ui.cerDone = true; c.querySelectorAll('[data-to]').forEach(b => { b.dataset.v = 0; GymKit.roll(b, +b.dataset.to, 700); }); $('#cerHint').textContent = 'Tap to close'; };
+  clearTimeout(ui.cerT);
+  if(skip || rm()){ c.querySelectorAll('[data-to]').forEach(b => { b.textContent = (+b.dataset.to).toLocaleString(); }); ui.cerDone = true; $('#cerHint').textContent = 'Tap to close'; }
+  else { ui.cerT = setTimeout(finish, 1800); setTimeout(() => GymKit.embers(c.querySelector('.rg'), null, 26, GOLD_HI), 1500); buzz([10, 30, 10, 30, 24]); }
+}
+$('#cer').addEventListener('click', () => { const c = $('#cer');
+  if(!ui.cerDone){ clearTimeout(ui.cerT); c.classList.add('skip'); c.querySelectorAll('[data-to]').forEach(b => { b.textContent = (+b.dataset.to).toLocaleString(); }); ui.cerDone = true; $('#cerHint').textContent = 'Tap to close'; }
+  else c.classList.remove('on'); });
+
+/* ── interaction (event delegation inside the phone) ── */
+function openEx(id){
+  id = +id; if(!EX[id]) return;
+  if(S.canSuperset && S.tabs.ids.length && !S.tabs.ids.includes(id)){ const r = sim.addTab(id); if(!r.ok) toast(r.reason); return; }
+  ui.dismissed = false; sim.open(id);
+}
+function stepVal(id, k){
+  const e = EX[id], inp = inputsFor(id), tm = GymSim.timed(e.tt);
+  if(k[0] === 'w'){ const st = e.tier === 1 || inp.w >= 20 ? 2.5 : 1; inp.w = Math.max(0, Math.round((inp.w + (k[1] === '+' ? st : -st)) * 4) / 4); }
+  else inp.r = Math.max(1, inp.r + (k[1] === '+' ? (tm ? 5 : 1) : (tm ? -5 : -1)));
+  refreshDyn(id); buzz(6);
+}
+$('#screen').addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-open],[data-skip],[data-ring],[data-goal],[data-centre],[data-lad],[data-fn],[data-fg],[data-tl],[data-step],[data-log],[data-fin],[data-tab],[data-rmtab],[data-pick],[data-nw],#addTab,#grab,#mini');
+  if(!t) { if(ui.pickerOpen && !e.target.closest('.picker')){ ui.pickerOpen = false; $('#picker').classList.remove('on'); } return; }
+  const d = t.dataset, sk = S.skeleton;
+  if(t.id === 'grab'){ setDetent(ui.detent === 'large' ? 'medium' : 'large'); return; }
+  if(t.id === 'mini' || d.act === 'resume'){ ui.dismissed = false; setDetent('medium'); return; }
+  if(t.id === 'addTab'){ if(!S.canSuperset){ toast('Supersets unlock in phase 2, once both T1s are Finished.'); t.animate([{transform: 'translateX(0)'}, {transform: 'translateX(-4px)'}, {transform: 'translateX(4px)'}, {transform: 'translateX(0)'}], {duration: 260, easing: 'ease-out'}); return; }
+    ui.pickerOpen = !ui.pickerOpen; if(ui.pickerOpen) renderPicker(); $('#picker').classList.toggle('on', ui.pickerOpen); return; }
+  if(d.pick){ ui.pickerOpen = false; $('#picker').classList.remove('on'); const r = sim.addTab(+d.pick); if(!r.ok) toast(r.reason); else sim.focusTab(+d.pick); return; }
+  if(d.act === 'next') return openStep(S.next);
+  if(d.act === 'finish') return sim.end();
+  if(d.act === 'summary') return showCeremony(true);
+  if(d.act === 'dismiss') return dismissSheet(0);
+  if(d.skip != null){ sim.skipPrimer(+d.skip); return; }
+  if(d.ring != null){ const sl = sk.slots[+d.ring]; if(sl.exId) openEx(sl.exId); return; }
+  if(d.goal){ const g = sk.goals[d.goal];
+    if(g.via) return toast('Shoulders is covered by ' + g.via + ' · ' + short(g.name));
+    if(!sk.unlocked) return toast('Standing goals unlock once both T1s have a set.');
+    if(g.exId) return openEx(g.exId); return toast('Pick a ' + GL(PART[d.goal]) + ' T2/T3 from Functions.'); }
+  if(d.centre){ if(!sk.unlocked) return toast('The supporting T2 opens once both T1s have a set.'); if(sk.t2.exId) openEx(sk.t2.exId); return; }
+  if(d.open){ openEx(d.open); return; }
+  if(d.lad){ ui.ladderEx = +d.lad; ui.sigs.lad = null; renderLadder([], true); return; }
+  if(d.fg){ ui.fnGroup = d.fg; ui.fnSel = null; renderFns(); return; }
+  if(d.fn){ ui.fnSel = d.fn; renderFns(); return; }
+  if(d.tl){ ui.tlSel = d.tl === 'today' ? 'today' : +d.tl; renderTimeline([], true); return; }
+  if(d.step){ stepVal(+d.id, d.step); return; }
+  if(d.log){ const id = +d.log, inp = inputsFor(id); sim.logSet(id, GymSim.timed(EX[id].tt) ? {w: inp.w, s: inp.r} : {w: inp.w, r: inp.r}); return; }
+  if(d.fin){ const id = +d.fin, k = stepKeyFor(id), multi = S.tabs.ids.length > 1;
+    if(k) sim.finishStep(k); if(multi || !k) sim.closeTab(id); return; }
+  if(d.tab){ sim.focusTab(+d.tab); return; }
+  if(d.rmtab){ sim.closeTab(+d.rmtab); return; }
+  if(d.nw){ inputsFor(+d.nw).w = +d.w; delete ui.nextW[+d.nw]; ui.sigs.sheet = null; renderSheet([], true); return; }
+});
+
+/* ── effects: L1–L3 extras on one timeline (motion § 4) ── */
+function effects(ev){
+  const page = track.querySelector('[data-page="' + S.tabs.active + '"]') || track.querySelector('.page');
+  const setE = ev.find(x => x.type === 'set'); if(setE) buzz(10);
+  ev.forEach(x => {
+    if(x.type === 'pass'){ const src = track.querySelector('[data-page="' + x.exId + '"] .mini-l') || $('#ladder .stairs');
+      const sk = S.skeleton, si = sk.slots.findIndex(s => s.exId === x.exId), dst = si >= 0 ? $('#hero [data-ring="' + si + '"]') : $('#hero .prism');
+      GymKit.embers(src, dst, 6 + x.rungs.length * 2, GOLD_HI, {delay: 420}); }
+    if(x.type === 'mastered'){ GymKit.embers(track.querySelector('[data-page="' + x.exId + '"] .band') || page, null, 18, GOLD, {delay: 700, spread: 60}); setTimeout(() => buzz([12, 40, 18]), 700); }
+    if(x.type === 'slotPass') GymKit.embers($('#hero [data-ring="' + x.slot + '"]'), null, 16, GOLD_HI, {delay: 1000});
+    if(x.type === 'goal') GymKit.embers($('#hero [data-goal="' + x.k + '"]'), null, 10, col(PART[x.k]), {delay: 500});
+    if(x.type === 'unlock'){ GymKit.embers($('#hero .prism'), null, 10, GOLD_HI, {delay: 1200}); setTimeout(() => buzz([8, 24, 8]), 1200); }
+    if(x.type === 'ready'){ [0, 1].forEach(i => GymKit.embers($('#hero [data-ring="' + i + '"]'), $('#hero .prism'), 7, GOLD_HI, {delay: 1300}));
+      GymKit.embers($('#hero .prism'), null, 18, GOLD, {delay: 1650}); setTimeout(() => buzz([10, 30, 10, 30, 24]), 1400); }
+    if(x.type === 'phase2') setTimeout(() => toast('Phase 2 · superset loggers unlocked (+)'), 400);
+    if(x.type === 'tabRefused') toast(x.reason);
+  });
+}
+
+/* ── the one render entry point ── */
+sim.subscribe((state, events, meta) => {
+  const silent = !!meta.silent || !PREV, ev = silent ? [] : events;
+  const closedEv = ev.find(e => e.type === 'closed');
+  const ghost = closedEv && S && S.tabs.ids.length === 1 ? captureGhost() : null;
+  S = state;
+  if(events.some(e => e.type === 'jump') || !PREV){
+    Object.assign(ui, {inputs: {}, band: null, nextW: {}, ladderEx: null, fnGroup: null, fnSel: null, tlSel: 'today', restEnd: 0, dismissed: false, pickerOpen: false, sigs: {}});
+    $('#rest').classList.remove('on'); $('#cer').classList.remove('on'); $('#picker').classList.remove('on'); }
+  if(events.some(e => e.type === 'undo')){ ui.sigs = {}; const u = events.find(e => e.type === 'undo'); delete ui.inputs[u.set.id]; }
+  const setE = ev.find(e => e.type === 'set'); if(setE){ ui.ladderEx = setE.set.id; ui.inputs[setE.set.id] = {w: setE.set.w, r: setE.set.r != null ? setE.set.r : setE.set.s}; }
+  if(ev.some(e => ['open', 'focus', 'superset', 'tabAdded'].includes(e.type))){ ui.ladderEx = S.tabs.active; ui.dismissed = false; ui.fnSel = null; ui.fnGroup = null; }
+  const r = ev.find(e => e.type === 'rest'); if(r) startRest(r);
+  const me = ev.find(e => e.type === 'mastered'); if(me){ ui.band = {id: me.exId, text: me.labels.join(' · ')}; clearTimeout(ui.bandT);
+    ui.bandT = setTimeout(() => { ui.band = null; document.querySelectorAll('.band.on').forEach(b => b.classList.remove('on')); }, 3600); }
+  const wm = ev.find(e => e.type === 'weightMastered'); if(wm){ ui.nextW[wm.exId] = wm.next; }
+  if(silent) document.querySelectorAll('.band.on').forEach(b => b.classList.remove('on'));
+  renderHero(ev, silent); renderClocks(); renderStats(silent); renderLadder(ev, silent); renderFns(); renderTimeline(ev, silent); renderSheet(ev, silent); updateMini();
+  if(ghost) foldGhost(ghost, closedEv.key);
+  if(!silent) effects(ev);
+  if(ev.some(e => e.type === 'sessionEnd')) setTimeout(() => showCeremony(false), 250);
+  PREV = snapOf(S);
+});
+
+GymKit.stage({sim, title: 'Daylight', kind: 'Dashboard · 02',
+  blurb: 'A light, widget-bento landing in the spirit of Apple Fitness. Frosted materials over pastel group washes; the twin pillars become activity rings, the goal triangle a glass prism. Logging lives in an iOS sheet with detents, and supersets swipe as pages inside it.',
+  notes: [
+    '<b>Hero</b>: rings grow hollow → outline → filled → n sections, gold halo on the first pass. The prism unlocks on both T1s and traces gold on the day goal.',
+    '<b>Ladder</b>: every rung is a stair, height = volume. Today\'s passes lift the stairs and pop tally dots; mastery floods gold. Steppers preview <b>CLINCHES</b> live.',
+    '<b>Sheet</b>: drag the handle 1:1. A flick projects momentum to medium, large or dismiss (rubber-band at the top). Medium keeps the hero visible with no scrim; large dims.',
+    '<b>Supersets</b>: + stays locked until both T1s are Finished. Then segments + swipeable pages; logging auto-advances to the next tab, and rest starts when the round wraps.',
+    '<b>Functions</b>: donut of movement patterns per group, opacity by recency, today\'s hits ticked; the open exercise\'s pattern pops out with its siblings.',
+    '<b>Timeline</b>: 14 real sessions with T1-pair dots, today\'s log chronological below. Tap a day to read it.'
+  ]});
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+/* Shared presentation kit: iPhone frame + demo panel. Concepts style everything
+   INSIDE .gx-screen themselves; this file only owns the stage around it. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body.gx {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 40px;
+  padding: 32px 24px; background: var(--gx-page, #0b0b0c); flex-wrap: wrap;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.gx-device {
+  position: relative; width: 390px; height: 844px; flex: none;
+  border-radius: 56px; padding: 0; overflow: hidden;
+  background: var(--gx-screen-bg, #000);
+  box-shadow: 0 0 0 11px #1b1b1d, 0 0 0 12px #3a3a3e, 0 40px 80px -20px rgba(0,0,0,.6), 0 80px 140px -40px rgba(0,0,0,.5);
+  isolation: isolate;
+}
+.gx-island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; border-radius: 20px; background: #000; z-index: 50; pointer-events: none; }
+.gx-status {
+  position: absolute; inset: 0 0 auto 0; height: 54px; z-index: 49; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 44px;
+  font: 600 16px/1 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; letter-spacing: -.01em;
+  color: var(--gx-status-ink, #fff); font-variant-numeric: tabular-nums;
+}
+.gx-status .gx-sig { display: flex; gap: 6px; align-items: center; }
+.gx-status .gx-sig i { display: block; width: 17px; height: 11px; border-radius: 2px; background: currentColor; opacity: .95; clip-path: polygon(0 75%, 22% 75%, 22% 100%, 0 100%, 0 75%, 26% 50%, 48% 50%, 48% 100%, 26% 100%, 26% 50%, 52% 25%, 74% 25%, 74% 100%, 52% 100%, 52% 25%, 78% 0, 100% 0, 100% 100%, 78% 100%); }
+.gx-status .gx-sig b { display: block; width: 25px; height: 12px; border-radius: 3.5px; border: 1.2px solid currentColor; position: relative; opacity: .95; }
+.gx-status .gx-sig b::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; border-radius: 1.5px; background: currentColor; }
+.gx-screen { position: absolute; inset: 0; overflow: hidden; }
+.gx-home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--gx-status-ink, #fff); opacity: .9; z-index: 60; pointer-events: none; }
+.gx-fx { position: absolute; inset: 0; z-index: 70; pointer-events: none; }
+
+/* demo panel (outside the phone) */
+.gx-panel {
+  width: 300px; color: #c9c9cf; font-size: 13px;
+  font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+}
+.gx-panel h1 { margin: 0 0 2px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: #f4f4f6; }
+.gx-panel .gx-kind { font: 600 10.5px/1 ui-monospace, "SF Mono", "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #8a8a92; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
+.gx-panel .gx-kind a { color: inherit; text-decoration: none; border-bottom: 1px solid #3a3a40; }
+.gx-panel p { margin: 0 0 14px; color: #a2a2aa; line-height: 1.5; }
+.gx-panel .gx-sec { font: 600 10px/1 ui-monospace, "SF Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #6c6c74; margin: 18px 0 8px; }
+.gx-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.gx-btn {
+  appearance: none; border: 1px solid #2e2e33; background: #161618; color: #e6e6ea; border-radius: 10px;
+  padding: 8px 11px; font: 500 12.5px/1 inherit; font-family: inherit; cursor: pointer;
+  transition: transform 140ms cubic-bezier(.23,1,.32,1), background-color 160ms ease, border-color 160ms ease;
+}
+.gx-btn:active { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) { .gx-btn:hover { background: #1e1e21; border-color: #3c3c42; } }
+.gx-btn.on { background: #e6e6ea; color: #111; border-color: #e6e6ea; }
+.gx-btn.primary { background: #f4f4f6; color: #0b0b0c; border-color: #f4f4f6; font-weight: 650; width: 100%; padding: 12px; font-size: 13.5px; }
+.gx-next { margin-top: 6px; font-size: 12px; color: #8a8a92; min-height: 32px; }
+.gx-next b { color: #dcdce0; font-weight: 600; }
+.gx-meter { height: 3px; border-radius: 2px; background: #222226; overflow: hidden; margin-top: 10px; }
+.gx-meter i { display: block; height: 100%; background: #e6e6ea; transform-origin: left; transition: transform 300ms cubic-bezier(.23,1,.32,1); }
+.gx-notes { margin: 0; padding-left: 16px; color: #93939b; line-height: 1.5; }
+.gx-notes li { margin-bottom: 5px; }
+.gx-notes b { color: #d6d6da; font-weight: 600; }
+.gx-keys { font: 11px ui-monospace, "SF Mono", monospace; color: #6c6c74; margin-top: 10px; }
+.gx-keys kbd { border: 1px solid #333338; border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; color: #a2a2aa; }
+
+html.gx-reduce *, html.gx-reduce *::before, html.gx-reduce *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+@media (max-width: 760px) { body.gx { padding: 16px 8px; } .gx-panel { width: 390px; } }

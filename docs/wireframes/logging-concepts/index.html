@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/train logging — five concepts</title>
+<style>
+  :root { --ink: #0c0c0d; --card: #141416; --line: #26262a; --txt: #e9e9ec; --mut: #8e8e96; --gilt: #e6b877; --ease: cubic-bezier(.23,1,.32,1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--txt); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 56px 28px 80px; }
+  .eyebrow { font: 600 11px/1 ui-monospace, "SF Mono", "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--mut); }
+  h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.02; letter-spacing: -.035em; margin: 14px 0 14px; font-weight: 700; }
+  h1 em { font-style: normal; color: var(--gilt); }
+  .lede { max-width: 760px; color: #b4b4bb; font-size: 16.5px; margin: 0 0 26px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 56px; }
+  .facts div { background: var(--card); padding: 14px 16px; box-shadow: inset -1px -1px 0 var(--line); }
+  .facts b { display: block; font-size: 13px; color: var(--txt); margin-bottom: 2px; }
+  .facts span { font-size: 12.5px; color: var(--mut); }
+  h2 { display: flex; align-items: baseline; gap: 14px; font-size: 22px; letter-spacing: -.02em; margin: 0 0 18px; }
+  h2 .eyebrow { font-size: 10.5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; margin-bottom: 56px; }
+  a.card { display: block; color: inherit; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden;
+    transition: transform 200ms var(--ease), border-color 200ms ease; }
+  a.card:active { transform: scale(.985); }
+  @media (hover: hover) and (pointer: fine) { a.card:hover { border-color: #3a3a40; transform: translateY(-2px); } }
+  .thumb { position: relative; height: 430px; overflow: hidden; background: #070708; border-bottom: 1px solid var(--line); }
+  .thumb iframe { position: absolute; top: 0; left: 50%; width: 820px; height: 960px; border: 0; transform: translateX(-50%) scale(.44); transform-origin: top center; pointer-events: none; margin-top: 4px; }
+  .meta { padding: 16px 18px 18px; }
+  .meta .eyebrow { display: flex; justify-content: space-between; }
+  .meta h3 { margin: 8px 0 6px; font-size: 20px; letter-spacing: -.02em; }
+  .meta p { margin: 0 0 12px; color: #a5a5ad; font-size: 14px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags span { font-size: 11.5px; color: #c6c6cc; border: 1px solid #2c2c31; border-radius: 999px; padding: 3px 9px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 10.5px/1.2 ui-monospace, "SF Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
+  td:first-child { color: var(--txt); font-weight: 600; white-space: nowrap; }
+  td { color: #a9a9b0; }
+  .foot { color: var(--mut); font-size: 13px; margin-top: 40px; }
+  code { font: 12.5px ui-monospace, "SF Mono", monospace; color: #d6d6da; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">/train · logging flow · concepts · 16 Dec 2026</div>
+  <h1>Five ways to log a session,<br>all built on <em>your</em> bank.</h1>
+  <p class="lede">Each concept runs the same simulated session: Wednesday 16 Dec, <b>Legs + Shoulders</b> (the two most overdue groups on the 48-hour cycle clocks). It uses the real exercise bank, real rung tracks and real history from <code>tracker.db</code>. Tap inside the phone to log, or use <b>▶ Next step</b> on the side panel to play the session through: primers, two T1s, a phase-2 superset, then finish.</p>
+  <div class="facts">
+    <div><b>Accumulation</b><span>D64 grid · T1 13 rungs (mastery 3) · T2 12 · T3 8 (mastery 5)</span></div>
+    <div><b>Skeleton</b><span>Twin pillars (primer · T1 sets · gold pass halo) + goal triangle (SH · AR · CO, T2 centre)</span></div>
+    <div><b>Supersets</b><span>Multiple logger tabs, phase 2 only: Calf Raises + DB Skullcrusher + Cable Crunch</span></div>
+    <div><b>Functions</b><span>Movement patterns from <code>gym_functions</code>, with recency per pattern</span></div>
+    <div><b>Big moment</b><span>DB Bulgarian SS 40 kg · 3rd set masters 3×4, 3×5 and 3×6 at once</span></div>
+  </div>
+
+  <h2>Dashboard landing <span class="eyebrow">01 – 03</span></h2>
+  <div class="grid">
+    <a class="card" href="01-cockpit.html"><div class="thumb"><iframe loading="lazy" src="01-cockpit.html" tabindex="-1" title="Cockpit"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>Dashboard · 01</span><span>dark instrument</span></div><h3>Cockpit</h3>
+      <p>A glass-cockpit dashboard: pillar gauges around a triangle attitude indicator, a step-sequencer accumulation matrix, a flight-recorder timeline and mixer channel strips for supersets.</p>
+      <div class="tags"><span>gauge cluster</span><span>sequencer matrix</span><span>tape timeline</span><span>channel-strip supersets</span><span>pattern bus</span></div></div></a>
+    <a class="card" href="02-daylight.html"><div class="thumb"><iframe loading="lazy" src="02-daylight.html" tabindex="-1" title="Daylight"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>Dashboard · 02</span><span>light glass bento</span></div><h3>Daylight</h3>
+      <p>Apple-Fitness-style bento on frosted widgets: activity-ring pillars, a glass prism triangle, a staircase ladder chart, and a sheet with detents where supersets page by swipe.</p>
+      <div class="tags"><span>bento widgets</span><span>ring pillars</span><span>staircase ladder</span><span>sheet + swipe pager</span><span>pattern donuts</span></div></div></a>
+    <a class="card" href="03-blueprint.html"><div class="thumb"><iframe loading="lazy" src="03-blueprint.html" tabindex="-1" title="Blueprint"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>Dashboard · 03</span><span>architectural</span></div><h3>Blueprint</h3>
+      <p>The pillars and triangle taken literally: a temple facade on drafting paper. Each set adds a column drum, the pediment holds the goals, gold leaf marks what's earned. Supersets sit in a card file.</p>
+      <div class="tags"><span>temple facade</span><span>survey ladder</span><span>site diary</span><span>index-card supersets</span><span>floor-plan patterns</span></div></div></a>
+  </div>
+
+  <h2>Application <span class="eyebrow">04 – 05</span></h2>
+  <div class="grid">
+    <a class="card" href="04-native.html"><div class="thumb"><iframe loading="lazy" src="04-native.html" tabindex="-1" title="Native"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>App · 04</span><span>iOS first-party</span></div><h3>Native</h3>
+      <p>Built like a first-party Apple app: a large-title nav whose skeleton docks into the bar on scroll, pushed logger views with edge-swipe back, a Health-style ladder chart and a Safari-style tab strip for supersets.</p>
+      <div class="tags"><span>large title</span><span>nav stack</span><span>Health chart</span><span>tab-strip supersets</span><span>Live Activity rest</span></div></div></a>
+    <a class="card" href="05-summit.html"><div class="thumb"><iframe loading="lazy" src="05-summit.html" tabindex="-1" title="Summit"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>App · 05</span><span>athletic focus</span></div><h3>Summit</h3>
+      <p>One exercise at a time, with giant numerals you drag to set. The pillars rise to a triangular peak, a left-edge spine holds the timeline, and supersets are a card stack you swipe through.</p>
+      <div class="tags"><span>drag numerals</span><span>summit skeleton</span><span>staircase climb</span><span>card-stack supersets</span><span>pattern pictograms</span></div></div></a>
+  </div>
+
+  <h2>How each concept covers the brief</h2>
+  <table>
+    <tr><th></th><th>Scheme accumulation</th><th>Timeline history</th><th>Skeleton (pillars + triangle)</th><th>Supersets (phase 2)</th><th>Movement pattern</th></tr>
+    <tr><td>01 Cockpit</td><td>LED sequencer matrix, all lifts × rungs</td><td>Flight-recorder tape → past sessions</td><td>Two gauges + attitude-indicator triangle</td><td>Mixer channel strips CH1–CH3</td><td>Segment-LED pattern bus</td></tr>
+    <tr><td>02 Daylight</td><td>Staircase ladder widget</td><td>Calendar strip + today list</td><td>Activity-ring pairs + glass prism</td><td>Segmented control + swipe pager</td><td>Pattern donut per group</td></tr>
+    <tr><td>03 Blueprint</td><td>Survey-ladder elevation, inked tallies</td><td>Site diary with rubber stamps</td><td>Temple: column drums + pediment</td><td>Index-card file tabs</td><td>Floor plan, rooms = patterns</td></tr>
+    <tr><td>04 Native</td><td>Health-style chart card</td><td>History tab: grouped list + sessions</td><td>Ring glyphs, docks into the nav bar</td><td>Safari-style tab strip + paging</td><td>Group › pattern row + segmented bar</td></tr>
+    <tr><td>05 Summit</td><td>Climbing staircase under the numerals</td><td>Left-edge spine, drag open</td><td>Capsule pillars rising to a peak</td><td>Swipeable card stack</td><td>Pictogram badges + strip</td></tr>
+  </table>
+
+  <p class="foot">Shared layer: <code>data.js</code> (generated from a copy of tracker.db), <code>engine.js</code> (classification, passes, skeleton state, superset tabs, scripted session), <code>kit.js / kit.css</code> (phone frame, demo panel, embers, springs). See <code>README.md</code>.</p>
+</div>
+</body>
+</html>
