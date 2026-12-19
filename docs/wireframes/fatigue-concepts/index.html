@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fatigue, check-ins and set schemes · concepts</title>
+<style>
+:root{
+  --bg:#050608; --panel:#0c0e11; --panel2:#101317; --line:#1a1e24; --line2:#2a3039;
+  --text:#c9d1da; --strong:#e9edf2; --muted:#9aa3ae; --dim:#7b8490; --dimmer:#4a525d; --sub:#5d6672;
+  --accent:#8fd0ff; --gold:#e9b35f; --gold-hi:#ffe3a6; --live:#48d17a; --sys:#b9a3d6;
+  --ease:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(120% 40% at 50% -6%,rgba(143,208,255,.05),transparent 60%),repeating-linear-gradient(45deg,rgba(255,255,255,.012) 0 2px,transparent 2px 4px),#050608;min-height:100vh}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1500px;margin:0 auto;padding:28px 20px 80px}
+.top h1{font:700 26px/1.1 var(--sans);letter-spacing:-.02em;color:var(--strong);margin:0 0 6px}
+.top p{margin:0;color:var(--muted);font-size:14px;max-width:760px;line-height:1.5}
+.k{font:600 10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--sub)}
+.tabs{display:flex;gap:6px;margin:22px 0 18px;flex-wrap:wrap;position:sticky;top:0;z-index:20;padding:10px 0;background:linear-gradient(var(--bg) 70%,transparent)}
+.tab{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:transform 140ms var(--ease)}
+.tab:active{transform:scale(.96)}
+.tab[aria-selected=true]{color:var(--strong);border-color:var(--accent);box-shadow:inset 0 0 0 1px rgba(143,208,255,.25)}
+.pane{display:none}.pane.on{display:block}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.concept{width:390px;flex:0 0 390px}
+.ch{margin:0 0 10px;padding:0 2px}
+.ch .n{font:700 11px/1 var(--mono);letter-spacing:.14em;color:var(--accent)}
+.ch h2{margin:6px 0 4px;font:700 17px/1.2 var(--sans);color:var(--strong);letter-spacing:-.01em}
+.ch .where{display:inline-flex;gap:6px;margin:2px 0 6px}
+.pill{font:600 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:5px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--muted)}
+.ch p{margin:0;color:var(--dim);font-size:12.5px;line-height:1.45}
+.phone{width:390px;height:760px;border-radius:44px;padding:10px;background:linear-gradient(160deg,#20242b,#0b0d10 40%,#15181d);box-shadow:0 30px 60px rgba(0,0,0,.5),inset 0 0 0 1px #2c323b}
+.screen{position:relative;width:100%;height:100%;border-radius:35px;overflow:hidden;background:var(--bg)}
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:46px 14px 28px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sb{position:absolute;top:0;left:0;right:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 26px 0 30px;font:600 13px/1 var(--sans);color:var(--strong);z-index:5;pointer-events:none}
+.sb::after{content:"";position:absolute;left:50%;top:9px;width:108px;height:30px;margin-left:-54px;border-radius:18px;background:#000}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;margin:4px 2px 12px}
+.hd .t{font:700 22px/1.05 var(--sans);letter-spacing:-.02em;color:var(--strong)}
+.hd .s{font:600 9px/1 var(--mono);letter-spacing:.18em;color:var(--sub);text-transform:uppercase;margin-bottom:6px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;position:relative}
+.card .k{margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.ghost{height:62px;border-radius:14px;border:1px dashed #1c2027;margin-bottom:12px;display:flex;align-items:center;padding:0 14px;color:var(--dimmer);font:600 9px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.led{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle}
+.led.ok{background:var(--live);box-shadow:0 0 6px rgba(72,209,122,.7)}
+.led.rec{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.led.hot{background:var(--accent);box-shadow:0 0 6px rgba(143,208,255,.7)}
+.st{font:600 10px/1.2 var(--mono);letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.st b{color:var(--strong);font-weight:600}
+.gname{font:600 13px/1 var(--sans);color:var(--strong);display:flex;align-items:center;gap:7px}
+.gdot{width:8px;height:8px;border-radius:2px;flex:none}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font:500 10px/1.3 var(--mono);color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.press{transition:transform 140ms var(--ease);cursor:pointer}
+.press:active{transform:scale(.97)}
+/* tooltip */
+.tip{position:absolute;pointer-events:none;background:#0e1115;border:1px solid var(--line2);border-radius:10px;padding:8px 10px;font:500 11px/1.45 var(--mono);color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(4px) scale(.98);transition:opacity 125ms var(--ease),transform 125ms var(--ease);z-index:9;min-width:140px}
+.tip.on{opacity:1;transform:none}
+.tip b{color:var(--strong)}
+/* concept 1 strips */
+.strip{display:grid;grid-template-columns:76px 1fr 84px;align-items:center;gap:8px;height:46px;border-top:1px solid #14171c}
+.strip:first-of-type{border-top:0}
+.strip svg{display:block;width:100%;height:40px;overflow:visible}
+.strip .st{text-align:right}
+.x-axis{display:grid;grid-template-columns:76px 1fr 84px;gap:8px;font:500 9px/1 var(--mono);color:var(--dimmer);margin-top:4px}
+.x-axis div{display:flex;justify-content:space-between}
+/* concept 2 body */
+.bodywrap{display:flex;justify-content:center;position:relative;margin-top:4px}
+.bodywrap svg{width:100%;max-width:300px;height:auto;overflow:visible}
+.mus{cursor:pointer;transition:opacity 160ms ease}
+.mus:active{opacity:.75}
+.seg2{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg2 button{height:28px;padding:0 10px;background:transparent;border:0;font:600 9px/1 var(--mono);letter-spacing:.14em;color:var(--dim);cursor:pointer}
+.seg2 button[aria-pressed=true]{background:#161a20;color:var(--strong)}
+.dsheet{margin-top:10px;border-radius:14px;border:1px solid var(--line2);background:#0e1115;padding:12px;transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
+.dsheet.swap{opacity:0;transform:translateY(6px)}
+.big{font:700 30px/1 var(--sans);letter-spacing:-.03em;color:var(--strong)}
+.big small{font:600 11px/1 var(--mono);letter-spacing:.08em;color:var(--dim);margin-left:4px}
+/* check-in chips */
+.feel{display:inline-flex;gap:4px;padding:3px;border-radius:11px;background:#0a0c0f;border:1px solid var(--line)}
+.feel button{min-width:44px;height:30px;padding:0 8px;border-radius:8px;border:0;background:transparent;font:600 10px/1 var(--mono);letter-spacing:.08em;color:var(--dim);cursor:pointer;transition:transform 140ms var(--ease),background-color 160ms ease,color 160ms ease}
+.feel button:active{transform:scale(.94)}
+.feel button[aria-pressed=true]{background:#1a1f26;color:var(--strong);box-shadow:inset 0 0 0 1px var(--line2)}
+.feel button[data-v=sore][aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(143,208,255,.55);color:var(--accent)}
+.feel button[data-v=fresh][aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(72,209,122,.55);color:var(--live)}
+/* concept 3 cells */
+.hero{display:flex;align-items:baseline;gap:10px;margin:2px 0 12px}
+.cell{display:grid;grid-template-columns:82px 1fr;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #14171c}
+.cell:first-of-type{border-top:0}
+.bar{position:relative;height:22px;border-radius:7px;background:#121519;overflow:hidden;box-shadow:inset 0 0 0 1px #1a1e24}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px 0 0 7px;transition:transform 360ms var(--ease);transform-origin:left center;width:100%}
+.bar .ld{position:absolute;right:0;top:0;bottom:0;border-radius:0 7px 7px 0;opacity:.9;transition:width 360ms var(--ease)}
+.bar .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--strong);opacity:.55;border-radius:1px}
+.bar em{position:absolute;right:8px;top:0;bottom:0;display:flex;align-items:center;font:600 10px/1 var(--mono);font-style:normal;color:var(--strong);text-shadow:0 1px 2px #000}
+.cell>div{min-width:0}
+.cell .meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:6px}
+.cell .meta .feel{margin-left:auto}
+.slider{margin:6px 0 2px}
+.slider input{width:100%;accent-color:var(--accent);height:28px}
+.slider .k{display:flex;justify-content:space-between}
+/* concept 4 radar */
+.radar{display:flex;justify-content:center}
+.radar svg{width:100%;max-width:340px;height:auto;touch-action:none;overflow:visible;user-select:none;-webkit-user-select:none}
+.ro{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;margin-top:6px}
+/* concept 5 runway */
+.rw{position:relative}
+.rw svg{width:100%;height:auto;display:block;overflow:visible}
+.go{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(143,208,255,.06);border:1px solid rgba(143,208,255,.22);margin-bottom:12px}
+/* check-in pane */
+.ci-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #14171c}
+.ci-row:first-of-type{border-top:0}
+.ci-sub{font:500 10px/1.3 var(--mono);color:var(--dim);margin-top:4px}
+.toast{position:absolute;left:14px;right:14px;bottom:18px;padding:12px 14px;border-radius:14px;background:rgba(18,21,26,.86);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--line2);font:500 11px/1.45 var(--mono);color:var(--text);transform:translateY(130%);transition:transform 420ms var(--drawer);z-index:8}
+.toast.on{transform:none}
+.doc{flex:1 1 420px;min-width:320px;max-width:620px}
+.doc h3{font:700 15px/1.2 var(--sans);color:var(--strong);margin:18px 0 8px}
+.doc p,.doc li{font-size:13px;line-height:1.55;color:var(--muted)}
+.doc ul{padding-left:18px;margin:6px 0}
+.doc code{font:500 11.5px/1 var(--mono);color:var(--accent);background:#0e1218;padding:2px 5px;border-radius:5px}
+table.t{width:100%;border-collapse:collapse;font:500 11px/1.4 var(--mono);margin:6px 0 4px}
+table.t th{color:var(--sub);text-align:left;font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:9px;padding:6px 8px;border-bottom:1px solid var(--line2)}
+table.t td{padding:6px 8px;border-bottom:1px solid #14171c;color:var(--text);vertical-align:top}
+table.t td:first-child{color:var(--accent);white-space:nowrap}
+/* schemes */
+.bankrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);margin-bottom:8px}
+.bankrow .nm{font:600 13.5px/1.2 var(--sans);color:var(--strong)}
+.bankrow .sub{font:500 10px/1.3 var(--mono);color:var(--dim);margin-top:4px}
+.thumb{display:grid;gap:2px}
+.thumb i{width:7px;height:7px;border-radius:2px;background:#15181d}
+.thumb i.on{background:#3b4a57}
+.thumb i.pass{background:var(--accent)}
+.thumb i.gold{background:var(--gold)}
+.thumb i.x{background:transparent}
+.grid{display:grid;gap:4px;margin-top:6px}
+.gl{font:600 9px/1 var(--mono);letter-spacing:.08em;color:var(--sub);display:flex;align-items:center;justify-content:center}
+.rc{position:relative;aspect-ratio:1;min-width:0;padding:0;border-radius:8px;border:1px solid #1d2229;background:#0e1115;display:flex;align-items:center;justify-content:center;font:600 8.5px/1 var(--mono);letter-spacing:-.02em;color:var(--dimmer);cursor:pointer;transition:transform 140ms var(--ease),background-color 160ms ease,border-color 160ms ease,color 160ms ease;-webkit-tap-highlight-color:transparent}
+.rc:active{transform:scale(.92)}
+.rc.na{cursor:default;background:repeating-linear-gradient(45deg,#0b0d10 0 3px,#0e1014 3px 6px);border-color:#14171c}
+.rc.na:active{transform:none}
+.rc.on{background:#16202a;border-color:#2c4253;color:var(--strong)}
+.rc.on.def::before{content:"";position:absolute;inset:3px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(143,208,255,.12)}
+.rc.add{border-color:var(--accent);box-shadow:0 0 0 1px rgba(143,208,255,.25)}
+.rc.add::after{content:"+";position:absolute;top:3px;right:5px;font-size:9px;color:var(--accent)}
+.rc.off{color:var(--dimmer);border-style:dashed}
+.rc.off.def::after{content:"";position:absolute;left:22%;right:22%;top:50%;height:1px;background:var(--dim);transform:rotate(-35deg)}
+.rc .dots{position:absolute;bottom:4px;left:0;right:0;display:flex;justify-content:center;gap:2px}
+.rc .dots b{width:4px;height:4px;border-radius:50%;background:#2a3540}
+.rc .dots b.p{background:var(--accent)}
+.rc.gold{border-color:var(--gold);color:var(--gold-hi)}
+.rc.gold .dots b.p{background:var(--gold)}
+.ladder{display:flex;gap:3px;align-items:flex-end;height:60px;margin:8px 0 2px}
+.ladder div{flex:1;border-radius:3px 3px 1px 1px;background:#1a222b;position:relative;transition:height 260ms var(--ease),background-color 160ms ease}
+.ladder div.p{background:#2f5d78}
+.ladder div.m{background:var(--gold)}
+.ladder div.nx{box-shadow:0 0 0 1.5px var(--accent)}
+.impact{border-radius:12px;border:1px solid var(--line2);background:#0d1014;padding:10px 12px;font:500 11px/1.55 var(--mono);color:var(--text);margin-top:10px}
+.impact .warn{color:var(--accent)}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:transform 140ms var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:#dfe8f0;color:#0a0c0f;border-color:#dfe8f0}
+.btn:disabled{opacity:.4;cursor:default}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;border-radius:22px 22px 0 0;background:rgba(14,16,20,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line2);box-shadow:0 -20px 50px rgba(0,0,0,.6);transform:translateY(102%);transition:transform 420ms var(--drawer);z-index:7;display:flex;flex-direction:column}
+.sheet.on{transform:none}
+.sheet .grab{width:38px;height:5px;border-radius:3px;background:#2c323b;margin:8px auto 6px;flex:none}
+.sheet .in{overflow-y:auto;padding:6px 16px 22px;scrollbar-width:none}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity 300ms ease;z-index:6}
+.scrim.on{opacity:1;pointer-events:auto}
+select.pick{height:40px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--strong);font:500 16px/1 var(--sans);padding:0 10px;width:100%;margin-bottom:12px}
+.notes{margin-top:30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.note{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.note h4{margin:0 0 6px;font:700 13px/1.2 var(--sans);color:var(--strong)}
+.note p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-property:opacity,background-color,color,border-color!important;transition-duration:150ms!important;animation:none!important}}
+@media (max-width:440px){.wrap{padding:16px 8px 60px}.concept{width:100%;flex:1 1 100%}.phone{width:100%;height:740px;padding:6px;border-radius:38px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="k" style="margin-bottom:10px">Concepts · real data from your log · <span id="asof"></span></div>
+    <h1>Fatigue, check-ins and set schemes</h1>
+    <p>Five ways to see how much work each muscle group is still carrying (two for Home / Today, three for the Train cockpit), the one-tap check-in with what it records for learning, and an editor for the set schemes each exercise allows. Load uses one cyan scale, dark to bright; groups are always named, never told apart by colour alone. Everything is tappable.</p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-p="fz">Fatigue · 5 concepts</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="ci">Check-ins + learning</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="sc">Set schemes</button>
+  </div>
+
+  <section class="pane on" id="p-fz">
+    <div class="row">
+      <div class="concept">
+        <div class="ch"><div class="n">01</div><h2>Recovery strips</h2><div class="where"><span class="pill">Home / Today</span></div>
+          <p>One small chart per group: the last 4 days of load and the next 2 if you rest. Drag across any strip: one crosshair reads every group at that hour.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="c1"></div></div></div>
+      </div>
+      <div class="concept">
+        <div class="ch"><div class="n">02</div><h2>Body map</h2><div class="where"><span class="pill">Home / Today</span></div>
+          <p>The figure is the chart: each muscle fills with its load. Tap a muscle for when it's ready and a one-tap check-in. Front / back flips.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="c2"></div></div></div>
+      </div>
+      <div class="concept">
+        <div class="ch"><div class="n">03</div><h2>Charge cells</h2><div class="where"><span class="pill">Home / Today</span><span class="pill">Train start</span></div>
+          <p>Freshness as charge, sorted by who's ready first. Slide time forward to see what will be ready when you're back. Check in from the same row.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="c3"></div></div></div>
+      </div>
+      <div class="concept">
+        <div class="ch"><div class="n">04</div><h2>Load radar</h2><div class="where"><span class="pill">Train cockpit</span></div>
+          <p>An instrument: the shape is today's load, the dashed ring is the ready line, the bezel is each group's 48 h clock. Drag the bezel knob to look ahead.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="c4"></div></div></div>
+      </div>
+      <div class="concept">
+        <div class="ch"><div class="n">05</div><h2>Ready runway</h2><div class="where"><span class="pill">Train cockpit · plan</span></div>
+          <p>The next 48 h as a schedule: each group's load drains to ready, its clock turns due, and where both hold is its go window. It shows the planner's own reasoning.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="c5"></div></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>What every concept shares</h4><p>Load is one cyan scale (lightness rises with load), with its number beside it. Group colour is identity only, always next to its name. Ready (load ≤ 35) is a green LED and the word "Ready". Gold stays for earned things, so it never appears here.</p></div>
+      <div class="note"><h4>Motion</h4><p>Fills draw once on load (ease-out, under 400 ms). Scrubbing and tapping update instantly, with no animation, because they happen often. Reduced motion keeps only fades.</p></div>
+      <div class="note"><h4>Pairs well</h4><p>02 or 03 on Home, with 04 or 05 in the cockpit. 01 is the honest detail view: it fits where the current "load sheet" lives (tap the clock centre).</p></div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-ci">
+    <div class="row">
+      <div class="concept">
+        <div class="ch"><div class="n">CHECK-IN</div><h2>One tap per group</h2><div class="where"><span class="pill">Home / Today</span><span class="pill">Train start</span></div>
+          <p>Fresh, normal or sore, once a day. Each answer nudges that group's drain time and is saved with a snapshot of what the model thought, so the model can be checked against you.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="ci"></div><div class="toast" id="ci-toast"></div></div></div>
+      </div>
+      <div class="doc" id="ci-doc"></div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-sc">
+    <div class="row">
+      <div class="concept">
+        <div class="ch"><div class="n">BANK</div><h2>Schemes at a glance + editor</h2><div class="where"><span class="pill">Exercise bank</span></div>
+          <p>Each row shows a small map of the sets × reps it allows, lit where you've banked passes. Tap one to edit: cells toggle, the ladder and its effects update as you go.</p></div>
+        <div class="phone"><div class="screen"><div class="sb"><span>12:17</span><span>●●●</span></div><div class="scroll" id="sc"></div>
+          <div class="scrim" id="sc-scrim"></div><div class="sheet" id="sc-sheet"><div class="grab"></div><div class="in" id="sc-in"></div></div></div></div>
+      </div>
+      <div class="doc" id="sc-doc"></div>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.FZ;
+const G = ['chest','back','legs','shoulders','arms','core'];
+const CYC = ['chest','back','legs','shoulders'];
+const COL = {chest:'#e07a7a',back:'#6b93c9',legs:'#7fb069',shoulders:'#d4a574',arms:'#6bb0a8',core:'#a785c2'};
+const LBL = {chest:'Chest',back:'Back',legs:'Legs',shoulders:'Shoulders',arms:'Arms',core:'Core'};
+const READY = D.ready_line, LOADED = D.loaded_line, S = D.series, NOWI = (0 - S.start_h) / S.step_h;
+const NOW = new Date(D.now.replace(' ', 'T'));
+document.getElementById('asof').textContent = 'as of ' + NOW.toLocaleString('en-AU', {weekday:'short', hour:'numeric', minute:'2-digit'});
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// one sequential hue: load 0..100 -> dark slate-cyan .. bright cyan .. ice
+const STOPS = [[0,[29,52,66]],[50,[79,143,179]],[80,[143,208,255]],[100,[214,240,255]]];
+function ramp(l){ l = Math.max(0, Math.min(100, l)); for(let i = 1; i < STOPS.length; i++){ const [a, ca] = STOPS[i-1], [b, cb] = STOPS[i];
+  if(l <= b){ const t = (l - a) / (b - a); return 'rgb(' + ca.map((v, k) => Math.round(v + (cb[k] - v) * t)).join(',') + ')'; } } return 'rgb(214,240,255)'; }
+const at = h => new Date(NOW.getTime() + h * 3600e3);
+const fmtT = d => d.toLocaleTimeString('en-AU', {hour:'numeric', minute:'2-digit'}).replace(' ', '').toLowerCase();
+const fmtD = d => { const days = Math.round((new Date(d.toDateString()) - new Date(NOW.toDateString())) / 864e5);
+  return (days === 0 ? 'today' : days === 1 ? 'tmrw' : d.toLocaleDateString('en-AU', {weekday:'short'})) + ' ' + fmtT(d); };
+const fmtW = d => d.toDateString() === NOW.toDateString() ? fmtT(d) : fmtD(d);
+const fmtH = h => h < 1 ? Math.round(h * 60) + 'm' : h < 48 ? Math.round(h) + 'h' : Math.round(h / 24) + 'd';
+// The check-in what-if: a feel changes the drain time from now on (sore +15%, fresh -15%).
+const FEEL = {}; const FEEL_K = {sore: 1.15, normal: 1, fresh: 0.85};
+const rec = g => D.groups[g].recovery_h * (FEEL_K[FEEL[g]] || 1);
+function loadAt(g, h){ // h hours from now; future = linear drain with no new work
+  if(h <= 0){ const i = Math.max(0, Math.min(S.groups[g].length - 1, Math.round((h - S.start_h) / S.step_h))); return S.groups[g][i]; }
+  return Math.max(0, D.groups[g].load - h / rec(g) * 100); }
+const readyIn = g => { const L = D.groups[g].load; return L <= READY ? 0 : (L - READY) / 100 * rec(g); };
+const status = l => l <= READY ? 'ok' : l > LOADED ? 'hot' : 'rec';
+const stWord = l => l <= READY ? 'Ready' : l > LOADED ? 'Loaded' : 'Recovering';
+const sysAt = h => { if(h <= 0){ const i = Math.round((h - S.start_h) / S.step_h); return S.groups.systemic[Math.max(0, i)]; } return Math.max(0, D.systemic - h / 48 * 100); };
+const tip = $('tip');
+function showTip(html, x, y){ tip.innerHTML = html; tip.classList.add('on'); const w = tip.offsetWidth, hgt = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + 'px'; tip.style.top = Math.max(8, y - hgt - 14) + window.scrollY + 'px'; }
+const hideTip = () => tip.classList.remove('on');
+const feelChips = g => '<div class="feel" data-g="'+g+'">' + ['fresh','normal','sore'].map(v => '<button type="button" data-v="'+v+'" aria-pressed="'+(FEEL[g] === v)+'">'+v.toUpperCase()+'</button>').join('') + '</div>';
+const listeners = [];
+function onFeel(fn){ listeners.push(fn); }
+document.addEventListener('click', e => { const b = e.target.closest('.feel button'); if(!b) return;
+  const g = b.parentNode.dataset.g, v = b.dataset.v; FEEL[g] = FEEL[g] === v ? undefined : v; listeners.forEach(f => f(g)); });
+const home = (t, s) => '<div class="hd"><div><div class="s">'+s+'</div><div class="t">'+t+'</div></div><div class="st" style="margin-bottom:4px">'+NOW.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'</div></div>';
+const sorted = () => G.slice().sort((a, b) => readyIn(a) - readyIn(b) || D.groups[a].load - D.groups[b].load);
+
+// ── 01 Recovery strips ────────────────────────────────────────────────────
+function c1(){
+  const W = 200, H = 40, n = S.groups.chest.length, x = i => i / (n - 1) * W, y = v => H - v / 100 * (H - 4);
+  const rows = G.map(g => { const v = S.groups[g], L = D.groups[g].load, ri = readyIn(g);
+    const past = v.slice(0, NOWI + 1).map((p, i) => [x(i), y(p)]), fut = v.slice(NOWI).map((p, i) => [x(NOWI + i), y(p)]);
+    const area = 'M0 '+H+' '+past.map(p => 'L'+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')+' L'+x(NOWI)+' '+H+' Z';
+    const line = 'M'+past.map(p => p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L');
+    const fl = 'M'+fut.map(p => p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L');
+    const peak = Math.max(...v.slice(0, NOWI + 1));
+    return '<div class="strip" data-g="'+g+'"><div class="gname"><i class="gdot" style="background:'+COL[g]+'"></i>'+LBL[g]+'</div>'
+      + '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="g1'+g+'" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="'+ramp(5)+'" stop-opacity=".25"/><stop offset="1" stop-color="'+ramp(Math.max(peak, 40))+'" stop-opacity=".9"/></linearGradient></defs>'
+      + '<line x1="0" x2="'+W+'" y1="'+y(READY)+'" y2="'+y(READY)+'" stroke="#3f4651" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>'
+      + '<path d="'+area+'" fill="url(#g1'+g+')"/><path d="'+line+'" fill="none" stroke="'+ramp(Math.max(peak, 55))+'" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'
+      + '<path d="'+fl+'" fill="none" stroke="'+ramp(70)+'" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" opacity=".8"/>'
+      + '<line x1="'+x(NOWI)+'" x2="'+x(NOWI)+'" y1="0" y2="'+H+'" stroke="#edf0f3" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>'
+      + '<line class="xh" x1="0" x2="0" y1="0" y2="'+H+'" stroke="#8fd0ff" vector-effect="non-scaling-stroke" opacity="0"/><circle class="xd" r="2.5" fill="#8fd0ff" opacity="0"/></svg>'
+      + '<div class="st"><span class="led '+status(L)+'"></span> '+(L <= READY ? '<b>Ready</b>' : '<b>'+fmtW(at(ri))+'</b>')+'<br><span style="color:var(--dim)">load '+Math.round(L)+'</span></div></div>'; }).join('');
+  $('c1').innerHTML = home('Today', 'Home')
+    + '<div class="card"><div class="k"><span>Recovery</span><span id="c1r" style="color:var(--muted)">drag to read</span></div>'+rows
+    + '<div class="x-axis"><span></span><div><span>−4d</span><span>−2d</span><span style="color:var(--muted)">now</span><span>+2d</span></div><span></span></div>'
+    + '<div class="legend"><span><svg width="16" height="8"><rect width="16" height="8" rx="2" fill="'+ramp(70)+'" opacity=".8"/></svg>load (0–100)</span><span><svg width="16" height="6"><line x1="0" x2="16" y1="3" y2="3" stroke="'+ramp(70)+'" stroke-dasharray="3 3"/></svg>if you rest</span><span><svg width="16" height="6"><line x1="0" x2="16" y1="3" y2="3" stroke="#3f4651" stroke-dasharray="2 3"/></svg>ready ≤ 35</span></div></div>'
+    + '<div class="ghost">Week board</div><div class="ghost">Food · today</div>';
+  const card = $('c1').querySelector('.card');
+  const read = e => { const sv = card.querySelector('.strip svg'), r = sv.getBoundingClientRect(), px = (e.touches ? e.touches[0].clientX : e.clientX);
+    const t = Math.max(0, Math.min(1, (px - r.left) / r.width)), i = Math.round(t * (n - 1)), h = S.start_h + i * S.step_h;
+    card.querySelectorAll('.strip').forEach(st => { const g = st.dataset.g, svg = st.querySelector('svg'), xl = svg.querySelector('.xh'), dt = svg.querySelector('.xd');
+      xl.setAttribute('x1', x(i)); xl.setAttribute('x2', x(i)); xl.setAttribute('opacity', 1); dt.setAttribute('cx', x(i)); dt.setAttribute('cy', y(S.groups[g][i])); dt.setAttribute('opacity', 1); });
+    $('c1r').textContent = (h === 0 ? 'now' : fmtD(at(h)));
+    showTip('<b>'+(h === 0 ? 'Now' : fmtD(at(h)))+'</b>'+(h > 0 ? ' · if you rest' : '')+'<br>' + G.map(g => LBL[g].padEnd(10, '\u00a0')+' <b>'+Math.round(S.groups[g][i])+'</b>').join('<br>'), px, r.top + window.scrollY - window.scrollY); };
+  const end = () => { hideTip(); card.querySelectorAll('.xh,.xd').forEach(el => el.setAttribute('opacity', 0)); $('c1r').textContent = 'drag to read'; };
+  card.addEventListener('pointermove', e => { if(e.target.closest('.strip')) read(e); });
+  card.addEventListener('pointerleave', end); card.addEventListener('pointerup', e => { if(e.pointerType !== 'mouse') end(); });
+}
+
+// ── 02 Body map ───────────────────────────────────────────────────────────
+let side = 'front', sel2 = 'legs';
+const SHAPES = {   // abstract, geometric muscle plates on a 200×300 figure
+  front: [ ['shoulders','M58 70 q-14 4 -18 22 l14 6 q4 -16 12 -20 Z M142 70 q14 4 18 22 l-14 6 q-4 -16 -12 -20 Z'],
+           ['chest','M72 72 h26 v28 q-14 6 -30 -2 q-4 -18 4 -26 Z M102 72 h26 q8 8 4 26 q-16 8 -30 2 Z'],
+           ['arms','M38 100 l14 6 l-6 46 l-12 -4 Z M162 100 l-14 6 l6 46 l12 -4 Z M32 158 l12 4 l-6 34 l-10 -3 Z M168 158 l-12 4 l6 34 l10 -3 Z'],
+           ['core','M76 106 q24 8 48 0 l-4 58 q-20 8 -40 0 Z'],
+           ['legs','M78 170 q12 6 20 2 l-4 70 l-16 0 Z M102 172 q8 4 20 -2 l-2 70 l-16 0 Z M80 246 h14 l-2 44 h-10 Z M106 246 h14 l-2 44 h-10 Z'] ],
+  back: [ ['shoulders','M58 70 q-14 4 -18 22 l14 6 q4 -16 12 -20 Z M142 70 q14 4 18 22 l-14 6 q-4 -16 -12 -20 Z'],
+          ['back','M70 70 h60 q8 18 0 40 l-10 30 h-40 l-10 -30 q-8 -22 0 -40 Z'],
+          ['arms','M38 100 l14 6 l-6 46 l-12 -4 Z M162 100 l-14 6 l6 46 l12 -4 Z M32 158 l12 4 l-6 34 l-10 -3 Z M168 158 l-12 4 l6 34 l10 -3 Z'],
+          ['core','M80 142 h40 l-2 24 q-18 6 -36 0 Z'],
+          ['legs','M76 172 q12 8 22 2 l-2 68 l-18 0 Z M102 174 q10 6 22 -2 l-2 68 l-18 0 Z M80 246 h14 l-2 44 h-10 Z M106 246 h14 l-2 44 h-10 Z'] ] };
+function c2(){
+  const sy = D.systemic;
+  const shapes = SHAPES[side].map(([g, d]) => { const L = D.groups[g].load;
+    return '<path class="mus" data-g="'+g+'" d="'+d+'" fill="'+(L > .5 ? ramp(L) : '#14181d')+'" stroke="'+(g === sel2 ? '#edf0f3' : '#262c34')+'" stroke-width="'+(g === sel2 ? 1.6 : 1)+'" stroke-linejoin="round"/>'; }).join('');
+  const tags = {front:{shoulders:[-38,82,'l'],chest:[238,86,'r'],arms:[-38,160,'l'],core:[238,136,'r'],legs:[238,224,'r']},back:{shoulders:[-38,82,'l'],back:[238,100,'r'],arms:[-38,160,'l'],core:[238,156,'r'],legs:[238,224,'r']}}[side];
+  const tagSvg = Object.entries(tags).map(([g, [tx, ty, al]]) => { const L = Math.round(D.groups[g].load);
+    return '<text x="'+tx+'" y="'+ty+'" text-anchor="'+(al === 'l' ? 'start' : 'end')+'" font-family="JetBrains Mono,monospace" font-size="8" fill="'+(g === sel2 ? '#edf0f3' : '#9aa3ae')+'" letter-spacing=".8">'+LBL[g].toUpperCase()+'</text>'
+      + '<text x="'+tx+'" y="'+(ty + 10)+'" text-anchor="'+(al === 'l' ? 'start' : 'end')+'" font-family="JetBrains Mono,monospace" font-size="8" fill="'+(L <= READY ? '#48d17a' : '#8fd0ff')+'">'+(L <= READY ? 'ready' : 'load '+L)+'</text>'; }).join('');
+  const g = sel2, L = D.groups[g].load, ri = readyIn(g), F = D.groups[g];
+  $('c2').innerHTML = home('Today', 'Home')
+    + '<div class="card"><div class="k"><span>Body · load</span><div class="seg2"><button type="button" data-s="front" aria-pressed="'+(side==='front')+'">FRONT</button><button type="button" data-s="back" aria-pressed="'+(side==='back')+'">BACK</button></div></div>'
+    + '<div class="bodywrap"><svg viewBox="-40 10 280 290">'
+    + '<ellipse cx="100" cy="160" rx="'+(76 + sy * .12)+'" ry="'+(136 + sy * .1)+'" fill="none" stroke="#b9a3d6" stroke-opacity="'+(.08 + sy / 300)+'" stroke-width="'+(1 + sy / 25)+'"/>'
+    + '<circle cx="100" cy="44" r="16" fill="#101317" stroke="#262c34"/><path d="M90 60 h20 v10 h-20 Z" fill="#101317"/>'
+    + shapes + tagSvg + '</svg></div>'
+    + '<div class="legend" style="justify-content:space-between"><span><svg width="60" height="8"><defs><linearGradient id="lg2"><stop offset="0" stop-color="'+ramp(0)+'"/><stop offset=".5" stop-color="'+ramp(50)+'"/><stop offset="1" stop-color="'+ramp(100)+'"/></linearGradient></defs><rect width="60" height="8" rx="2" fill="url(#lg2)"/></svg>load 0 → 100</span><span><svg width="14" height="8"><ellipse cx="7" cy="4" rx="6" ry="3" fill="none" stroke="#b9a3d6" stroke-opacity=".5"/></svg>whole body '+Math.round(sy)+'</span></div>'
+    + '<div class="dsheet" id="c2d"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="gname"><i class="gdot" style="background:'+COL[g]+'"></i>'+LBL[g]+'</div>'
+    + '<div class="big" style="margin-top:8px">'+Math.round(L)+'<small>LOAD</small></div></div>'
+    + '<div class="st" style="text-align:right;margin-top:2px"><span class="led '+status(L)+'"></span> <b>'+(L <= READY ? 'Ready now' : 'Ready '+fmtD(at(ri)))+'</b><br>drains over '+Math.round(rec(g))+' h'+(F.spike ? '<br><span style="color:var(--accent)">↑ '+(F.ratio ? F.ratio.toFixed(1)+'× its usual week' : 'new this week')+'</span>' : '')+'</div></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span class="k" style="margin:0">How does it feel?</span>'+feelChips(g)+'</div></div></div>'
+    + '<div class="ghost">Week board</div>';
+  $('c2').querySelectorAll('.mus').forEach(el => el.addEventListener('click', () => { if(sel2 === el.dataset.g) return; sel2 = el.dataset.g; c2(); }));
+  $('c2').querySelectorAll('.seg2 button').forEach(b => b.addEventListener('click', () => { side = b.dataset.s; if(!SHAPES[side].some(s => s[0] === sel2)) sel2 = side === 'back' ? 'back' : 'chest'; c2(); }));
+}
+onFeel(g => { if(g === sel2) c2(); });
+
+// ── 03 Charge cells ───────────────────────────────────────────────────────
+let ahead3 = 0;
+function c3(){
+  const h = ahead3, L = g => loadAt(g, h), ready = G.filter(g => L(g) <= READY);
+  const rows = sorted().map(g => { const l = L(g), charge = 100 - l, ri = Math.max(0, readyIn(g) - h);
+    return '<div class="cell"><div><div class="gname"><i class="gdot" style="background:'+COL[g]+'"></i>'+LBL[g]+'</div>'
+      + '<div class="ci-sub"><span class="led '+status(l)+'"></span> '+stWord(l)+'</div></div>'
+      + '<div><div class="bar"><i style="transform:scaleX('+(charge / 100).toFixed(3)+');background:#3a4450"></i>'+(l > .5 ? '<b class="ld" style="width:'+l.toFixed(1)+'%;background:'+ramp(l)+'"></b>' : '')+'<span class="tick" style="left:'+(100 - READY)+'%"></span><em>'+Math.round(charge)+'%</em></div>'
+      + '<div class="meta"><span class="st">'+(l <= READY ? 'ready' : 'ready in <b>'+fmtH(ri)+'</b> · '+fmtT(at(h + ri)))+'</span>'+feelChips(g)+'</div></div></div>'; }).join('');
+  const sys = sysAt(h);
+  $('c3').innerHTML = home('Today', 'Home')
+    + '<div class="card"><div class="k"><span>Recovery</span><span style="color:var(--muted)">'+(h ? fmtD(at(h)) : 'now')+'</span></div>'
+    + '<div class="hero"><span class="big">'+ready.length+'<small>OF 6 READY</small></span><span class="st">body <b>'+Math.round(100 - sys)+'%</b></span></div>'
+    + '<div class="slider"><input type="range" min="0" max="48" step="1" value="'+h+'" id="c3s" aria-label="Hours from now"><div class="k"><span>now</span><span>+12h</span><span>+24h</span><span>+36h</span><span>+48h</span></div></div>'
+    + rows + '<div class="legend"><span><svg width="18" height="10"><rect width="18" height="10" rx="3" fill="#3a4450"/></svg>charge</span><span><svg width="18" height="10"><rect width="18" height="10" rx="3" fill="'+ramp(65)+'"/></svg>load still to drain</span><span><svg width="4" height="12"><rect width="2" height="12" fill="#e9edf2" opacity=".55"/></svg>ready line (65% charge)</span></div></div>';
+  $('c3s').addEventListener('input', e => { ahead3 = +e.target.value; c3(); $('c3s').focus(); });
+}
+onFeel(() => c3());
+
+// ── 04 Load radar ─────────────────────────────────────────────────────────
+let ahead4 = 0, drag4 = false;
+function c4(){
+  const cx = 170, cy = 170, R = 96, R0 = 31, h = ahead4, deg = i => -90 + i * 60, rr = l => R0 + (R - R0) * l / 100;
+  const P = (r, a) => [cx + Math.cos(a * Math.PI / 180) * r, cy + Math.sin(a * Math.PI / 180) * r];
+  const arc = (r, b0, b1) => { const [x0, y0] = P(r, b0), [x1, y1] = P(r, b1); return 'M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 '+((b1 - b0) > 180 ? 1 : 0)+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1); };
+  const wedge = (r, b0, b1) => { const [x0, y0] = P(r, b0), [x1, y1] = P(r, b1); return 'M'+cx+' '+cy+' L'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 0 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+' Z'; };
+  let s = '<svg viewBox="0 0 340 340" id="c4svg">';
+  [25, 50, 75, 100].forEach(r => s += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rr(r)+'" fill="none" stroke="#161a20"/>');
+  G.forEach((g, i) => { const L = loadAt(g, h), a0 = deg(i) - 26, a1 = deg(i) + 26;
+    s += '<path d="'+wedge(R, a0, a1)+'" fill="#0d1014"/>';
+    if(L > .5) s += '<path d="'+wedge(rr(L), a0, a1)+'" fill="'+ramp(L)+'" fill-opacity=".85"/><path d="'+arc(rr(L), a0, a1)+'" stroke="'+ramp(Math.min(100, L + 20))+'" stroke-width="2" fill="none"/>'; });
+  s += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rr(READY)+'" fill="none" stroke="#48d17a" stroke-opacity=".7" stroke-dasharray="3 4"/>';
+  // bezel: each cycle group's 48 h clock; arms and core have none
+  G.forEach((g, i) => { const a0 = deg(i) - 24, a1 = deg(i) + 24, rb = R + 16;
+    s += '<path d="'+arc(rb, a0, a1)+'" stroke="#15181d" stroke-width="6" fill="none" stroke-linecap="round"/>';
+    if(D.clock[g] != null){ const k = Math.min(1, (D.clock[g] + h) / D.cycle_h);
+      s += '<path d="'+arc(rb, a0, a0 + (a1 - a0) * Math.max(k, .02))+'" stroke="'+COL[g]+'" stroke-opacity="'+(k >= 1 ? 1 : .45)+'" stroke-width="6" fill="none" stroke-linecap="round"/>'; }
+    const [lx, ly] = P(R + 54, deg(i)), L = loadAt(g, h), due = CYC.includes(g) && D.clock[g] + h >= D.cycle_h;
+    s += '<text x="'+lx+'" y="'+(ly - 2)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" letter-spacing="1" fill="#c9d1da">'+LBL[g].toUpperCase()+'</text>'
+      + '<text x="'+lx+'" y="'+(ly + 10)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="'+(L <= READY ? '#48d17a' : '#8fd0ff')+'">'+(L <= READY ? 'ready' : 'load '+Math.round(L))+(due ? ' · due' : '')+'</text>'; });
+  // look-ahead track (outermost) + knob
+  const kr = R + 31, ka = -90 + h / 48 * 360, [kx, ky] = P(kr, ka);
+  s += '<circle cx="'+cx+'" cy="'+cy+'" r="'+kr+'" fill="none" stroke="#12151a" stroke-width="2"/>' + (h ? '<path d="'+arc(kr, -90, Math.max(-89, ka))+'" stroke="#e9edf2" stroke-opacity=".5" stroke-width="2" fill="none"/>' : '');
+  s += '<circle cx="'+cx+'" cy="'+cy+'" r="27" fill="#0a0c0f" stroke="#1f242b"/><text x="'+cx+'" y="'+(cy - 2)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="14" font-weight="700" fill="#e9edf2">'+Math.round(sysAt(h))+'</text><text x="'+cx+'" y="'+(cy + 11)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="7" letter-spacing="1.2" fill="#b9a3d6">BODY</text>';
+  s += '<circle id="c4k" cx="'+kx+'" cy="'+ky+'" r="11" fill="#e9edf2" stroke="#050608" stroke-width="3" style="cursor:grab"/><text x="'+kx+'" y="'+(ky + 3)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="7" font-weight="700" fill="#050608" pointer-events="none">'+(h ? '+'+h : 'NOW')+'</text></svg>';
+  const due = CYC.filter(g => D.clock[g] + h >= D.cycle_h && loadAt(g, h) <= READY);
+  $('c4').innerHTML = '<div class="hd"><div><div class="s">Train · cockpit</div><div class="t">Load</div></div><div class="st" style="margin-bottom:4px">'+(h ? fmtD(at(h)) : 'NOW')+'</div></div>'
+    + '<div class="card"><div class="k"><span>Instrument</span><span style="color:var(--muted)">drag the knob</span></div><div class="radar">'+s+'</div>'
+    + '<div class="ro"><span class="st">due + ready <b>'+(due.length ? due.map(g => LBL[g]).join(' · ') : 'none')+'</b></span><span class="st">'+(h ? 'if you rest' : 'live')+'</span></div>'
+    + '<div class="legend"><span><svg width="16" height="8"><rect width="16" height="8" fill="'+ramp(70)+'"/></svg>load (wedge length)</span><span><svg width="16" height="8"><circle cx="8" cy="4" r="3.5" fill="none" stroke="#48d17a" stroke-dasharray="2 2"/></svg>ready ≤ 35</span><span><svg width="16" height="6"><rect width="16" height="6" rx="3" fill="#7b8490"/></svg>48 h clock</span></div></div>'
+    + '<div class="ghost">Skeleton · T1 · T1 · Fa Jin</div>';
+  $('c4svg').addEventListener('pointerdown', e => { e.preventDefault(); drag4 = true; c4move(e); });
+}
+// The knob re-renders the instrument, so dragging is tracked on the document, not the (replaced) svg.
+function c4move(e){ const svg = $('c4svg'); if(!drag4 || !svg) return; const r = svg.getBoundingClientRect(), sc = 340 / r.width;
+  const px = (e.clientX - r.left) * sc - 170, py = (e.clientY - r.top) * sc - 170;
+  let a = Math.atan2(py, px) * 180 / Math.PI + 90; if(a < 0) a += 360; const nh = Math.round(a / 360 * 48) % 49; if(nh !== ahead4){ ahead4 = nh; c4(); } }
+document.addEventListener('pointermove', c4move);
+document.addEventListener('pointerup', () => drag4 = false);
+document.addEventListener('pointercancel', () => drag4 = false);
+onFeel(() => c4());
+
+// ── 05 Ready runway ───────────────────────────────────────────────────────
+function c5(){
+  const W = 340, LBW = 70, X0 = LBW, X1 = W - 6, Hh = 48, x = h => X0 + (X1 - X0) * h / Hh, RH = 34, top = 22;
+  const groups = CYC.concat(['arms','core']);
+  let s = '<svg viewBox="0 0 '+W+' '+(top + groups.length * RH + 24)+'">';
+  [0, 12, 24, 36, 48].forEach(h => { s += '<line x1="'+x(h)+'" x2="'+x(h)+'" y1="'+(top - 6)+'" y2="'+(top + groups.length * RH)+'" stroke="#14171c"/><text x="'+x(h)+'" y="'+(top - 10)+'" text-anchor="'+(h === 48 ? 'end' : h ? 'middle' : 'start')+'" font-family="JetBrains Mono,monospace" font-size="8" fill="#4a525d">'+(h ? '+'+h+'h' : 'NOW')+'</text>'; });
+  // night bands from local clock
+  for(let h = 0; h < Hh; h++){ const hr = at(h).getHours(); if(hr >= 23 || hr < 6) s += '<rect x="'+x(h)+'" y="'+(top - 4)+'" width="'+(x(1) - x(0) + .5)+'" height="'+(groups.length * RH + 4)+'" fill="#ffffff" fill-opacity=".018"/>'; }
+  groups.forEach((g, r) => { const y = top + r * RH, L = D.groups[g].load, ri = readyIn(g), cyc = CYC.includes(g);
+    const dueH = cyc ? Math.max(0, D.cycle_h - D.clock[g]) : null;
+    s += '<text x="0" y="'+(y + 14)+'" font-family="-apple-system,system-ui" font-size="11" font-weight="600" fill="#e9edf2">'+LBL[g]+'</text>'
+      + '<rect x="0" y="'+(y + 19)+'" width="8" height="3" rx="1" fill="'+COL[g]+'"/>'
+      + '<text x="12" y="'+(y + 23)+'" font-family="JetBrains Mono,monospace" font-size="7.5" fill="#7b8490">'+(cyc ? (D.clock[g] >= D.cycle_h ? fmtH(D.clock[g])+' since T1' : 'due '+fmtH(dueH)) : 'no clock')+'</text>';
+    s += '<rect x="'+X0+'" y="'+(y + 6)+'" width="'+(X1 - X0)+'" height="18" rx="5" fill="#0e1115"/>';
+    if(ri > 0){ const steps = 12; for(let k = 0; k < steps; k++){ const h0 = ri * k / steps, h1 = ri * (k + 1) / steps; if(h0 > Hh) break;
+      s += '<rect x="'+x(h0)+'" y="'+(y + 6)+'" width="'+(x(Math.min(h1, Hh)) - x(h0) + .4)+'" height="18" fill="'+ramp(loadAt(g, h0))+'" opacity=".85"/>'; } }
+    const goFrom = Math.max(ri, cyc ? dueH : 0);
+    if(cyc && goFrom < Hh){ const late = goFrom > Hh - 14;
+      s += '<rect x="'+x(goFrom)+'" y="'+(y + 6)+'" width="'+Math.max(3, X1 - x(goFrom))+'" height="18" rx="'+(late ? 1.5 : 5)+'" fill="rgba(72,209,122,.12)" stroke="#48d17a" stroke-opacity=".6"/>'
+      + '<text x="'+(late ? x(goFrom) - 5 : x(goFrom) + 6)+'" y="'+(y + 18)+'" text-anchor="'+(late ? 'end' : 'start')+'" font-family="JetBrains Mono,monospace" font-size="8" letter-spacing="1" fill="#48d17a">GO '+(goFrom < .5 ? 'NOW' : fmtW(at(goFrom)).toUpperCase())+'</text>'; }
+    else if(!cyc && ri <= 0) s += '<text x="'+(X0 + 6)+'" y="'+(y + 18)+'" font-family="JetBrains Mono,monospace" font-size="8" fill="#7b8490">ready · accessory</text>';
+    if(cyc && dueH > 0 && dueH < Hh) s += '<line x1="'+x(dueH)+'" x2="'+x(dueH)+'" y1="'+(y + 2)+'" y2="'+(y + 28)+'" stroke="'+COL[g]+'" stroke-width="2"/>';
+    if(ri > 0 && x(ri) + 70 < x(goFrom) - 80) s += '<text x="'+(x(ri) + 5)+'" y="'+(y + 18)+'" font-family="JetBrains Mono,monospace" font-size="8" fill="#c9d1da">ready '+fmtW(at(ri))+'</text>'; });
+  s += '</svg>';
+  const go = CYC.filter(g => readyIn(g) <= 0 && D.clock[g] >= D.cycle_h).sort((a, b) => D.clock[b] - D.clock[a]);
+  $('c5').innerHTML = '<div class="hd"><div><div class="s">Train · plan</div><div class="t">Next 48 h</div></div><div class="st" style="margin-bottom:4px">48 H CYCLE</div></div>'
+    + '<div class="go"><span class="led ok"></span><div><div class="gname">'+(go.length ? 'Go now: '+go.slice(0, 2).map(g => LBL[g]).join(' + ') : 'Nothing is due and ready yet')+'</div><div class="ci-sub">overdue on the clock and recovered · the planner ranks these first</div></div></div>'
+    + '<div class="card"><div class="k"><span>Runway</span><span style="color:var(--muted)">tap a row</span></div><div class="rw" id="c5rw">'+s+'</div>'
+    + '<div class="legend"><span><svg width="18" height="8"><rect width="18" height="8" rx="2" fill="'+ramp(65)+'" opacity=".85"/></svg>still loaded</span><span><svg width="18" height="8"><rect width="18" height="8" rx="2" fill="rgba(72,209,122,.12)" stroke="#48d17a"/></svg>go window: due and ready</span><span><svg width="4" height="10"><rect width="2" height="10" fill="#c9d1da"/></svg>clock turns due</span></div></div>'
+    + '<div class="ghost">Start warm-up</div>';
+  const rw = $('c5rw');
+  rw.addEventListener('pointermove', e => { const r = rw.getBoundingClientRect(), sc = W / r.width, py = (e.clientY - r.top) * sc, px = (e.clientX - r.left) * sc, i = Math.floor((py - top) / RH);
+    if(i < 0 || i >= groups.length || px < X0){ hideTip(); return; } const g = groups[i], h = Math.max(0, (px - X0) / (X1 - X0) * Hh);
+    showTip('<b>'+LBL[g]+'</b> · '+fmtD(at(h))+'<br>load <b>'+Math.round(loadAt(g, h))+'</b>'+(CYC.includes(g) ? '<br>clock <b>'+fmtH(D.clock[g] + h)+'</b> of 48h' : ''), e.clientX, e.clientY - 6); });
+  rw.addEventListener('pointerleave', hideTip);
+}
+onFeel(() => c5());
+
+// ── Check-ins ────────────────────────────────────────────────────────────
+function ci(){
+  const rows = G.map(g => { const F = D.groups[g], L = F.load;
+    return '<div class="ci-row"><div><div class="gname"><i class="gdot" style="background:'+COL[g]+'"></i>'+LBL[g]+'</div>'
+      + '<div class="ci-sub">model: <span style="color:'+(L <= READY ? 'var(--live)' : 'var(--accent)')+'">'+(L <= READY ? 'ready' : 'load '+Math.round(L))+'</span>'+(FEEL[g] && FEEL[g] !== 'normal' ? ' · drains '+(FEEL[g] === 'sore' ? '+15%' : '−15%')+' for 3 days' : '')+'</div></div>'+feelChips(g)+'</div>'; }).join('');
+  const done = G.filter(g => FEEL[g]).length;
+  $('ci').innerHTML = home('Today', 'Home')
+    + '<div class="card"><div class="k"><span>How do they feel?</span><span style="color:var(--muted)">'+done+' / 6</span></div>'+rows
+    + '<div class="ci-sub" style="margin-top:10px;line-height:1.5">One answer per group per day. "Normal" counts too: it tells the model it was right.</div></div>'
+    + '<div class="card"><div class="k"><span>Model vs you</span><span style="color:var(--muted)">calibration</span></div>'
+    + '<svg viewBox="0 0 330 120" style="width:100%;height:auto"><rect x="30" y="8" width="292" height="84" rx="8" fill="#0d1014" stroke="#1a1e24"/>'
+    + ['fresh','normal','sore'].map((v, i) => '<text x="24" y="'+(28 + i * 28)+'" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="8" fill="#5d6672">'+v+'</text>').join('')
+    + '<text x="30" y="106" font-family="JetBrains Mono,monospace" font-size="8" fill="#5d6672">load 0</text><text x="322" y="106" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="8" fill="#5d6672">100</text>'
+    + G.filter(g => FEEL[g]).map(g => { const i = ['fresh','normal','sore'].indexOf(FEEL[g]); return '<circle cx="'+(34 + D.groups[g].load / 100 * 284)+'" cy="'+(28 + i * 28 - 3)+'" r="5" fill="'+ramp(60)+'" stroke="#050608" stroke-width="2"/><text x="'+(42 + D.groups[g].load / 100 * 284)+'" y="'+(28 + i * 28)+'" font-family="JetBrains Mono,monospace" font-size="8" fill="#c9d1da">'+LBL[g]+'</text>'; }).join('')
+    + (done ? '' : '<text x="176" y="54" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a525d">no check-ins yet · fills as you answer</text>') + '</svg>'
+    + '<div class="ci-sub" style="line-height:1.5">Each dot is a check-in placed at the load the model had for that group. Sore at low load or fresh at high load means the model is off for you, and that is what it learns from.</div></div>';
+}
+onFeel(g => { ci(); const t = $('ci-toast'); if(!FEEL[g]){ t.classList.remove('on'); return; }
+  const F = D.groups[g]; t.innerHTML = '<b style="color:var(--strong)">'+LBL[g]+' · '+FEEL[g]+'</b> saved with: load '+Math.round(F.load)+', '+(D.clock[g] != null ? fmtH(D.clock[g])+' since T1, ' : '')+'drain '+Math.round(F.recovery_h)+' h, week '+(F.ratio ? F.ratio.toFixed(1)+'×' : 'n/a');
+  t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); });
+$('ci-doc').innerHTML = `
+<div class="k">Design</div>
+<h3>Check-ins come back, with an expiry</h3>
+<p>Today a check-in moves a group's drain time ±15% <b>forever</b>, and the nudges multiply. Five "sore" days in a year leave that group at 2× for good. Proposed instead:</p>
+<ul><li><b>Fresh / Normal / Sore</b>, one tap per group per training day. Normal is stored too (it says "the model was right"), so the data isn't only the extremes.</li>
+<li>A check-in's effect lasts <b>72 h, or until that group's next T1</b>, whichever comes first. The session's own performance (D47) then takes over. Nothing compounds.</li>
+<li>Long-term drain times change only through the learner below, never by stacking taps.</li></ul>
+<h3>What each check-in records</h3>
+<p>A new <code>gym_checkins</code> table, one row per answer, with the model's view <b>at that moment</b> beside it:</p>
+<table class="t"><tr><th>field</th><th>why</th></tr>
+<tr><td>group, day, feel, at</td><td>the label (fresh = −1, normal = 0, sore = +1)</td></tr>
+<tr><td>model_load, systemic</td><td>what the model predicted; the gap is the error to learn from</td></tr>
+<tr><td>hours_since_direct, hours_since_t1</td><td>time since the work, separate from load</td></tr>
+<tr><td>last_volume, last_effort</td><td>how hard the last session was (sets × effort)</td></tr>
+<tr><td>acute, chronic, ratio</td><td>is this a big week for the group</td></tr>
+<tr><td>factor, recovery_h</td><td>the drain time in force, so old rows stay interpretable when it changes</td></tr>
+<tr><td>sleep, note (optional)</td><td>room for later signals; empty by default</td></tr>
+<tr><td>outcome_perf <i>(filled later)</i></td><td>the next T1 for that group: e1RM against its recent level. Joined at finish.</td></tr></table>
+<h3>How it can learn</h3>
+<ul><li><b>Now (rules):</b> the 72 h nudge above. Zero data needed.</li>
+<li><b>~20 check-ins per group:</b> fit each group's drain time so the model's load best matches the feel. One number per group, an honest small-data fit (Bayesian, starting from today's defaults).</li>
+<li><b>~60+:</b> add hours, volume, week ratio and systemic as features (logistic or ordinal regression) and use the next T1's performance as a second target. The calibration chart on the left shows whether it's working.</li></ul>
+<p>The snapshot is the key: without it, a later change to the model would make old check-ins meaningless.</p>`;
+
+// ── Set schemes ──────────────────────────────────────────────────────────
+const GRID = D.grid, TS = D.tier_schemes;
+const SETS = Object.keys(GRID).map(Number).sort((a, b) => a - b);
+const REPS = [...new Set(Object.values(GRID).flat())].sort((a, b) => a - b);
+const timed = ex => ex.tt === 'time' || ex.tt === 'weight_time';
+const axis = ex => timed(ex) ? {sets: [3,4,5,6], reps: D.time.secs, valid: () => true, unit: 's'}
+  : {sets: SETS, reps: REPS, valid: (s, r) => (GRID[s] || []).includes(r), unit: ''};
+const defOn = (ex, s, r) => timed(ex) ? true : (TS[ex.tier].sets.includes(s) && TS[ex.tier].reps.includes(r) && axis(ex).valid(s, r));
+const label = (ex, s, r) => s + '×' + r + (timed(ex) ? 's' : '');
+const OVR = {};      // exercise id -> Set of labels on (absent = tier default)
+function onSet(ex){ if(OVR[ex.id]) return OVR[ex.id]; const A = axis(ex), on = new Set();
+  A.sets.forEach(s => A.reps.forEach(r => { if(A.valid(s, r) && defOn(ex, s, r)) on.add(label(ex, s, r)); })); return on; }
+const ladderOf = (ex, on) => [...on].map(l => l.replace('s', '').split('×').map(Number)).sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]).map(([s, r]) => label(ex, s, r));
+const passes = ex => { const m = {}; ex.rungs.forEach((l, i) => m[l] = ex.before[i] || 0); return m; };
+function thumb(ex){ const A = axis(ex), on = onSet(ex), P = passes(ex);
+  return '<div class="thumb" style="grid-template-columns:repeat('+A.reps.length+',7px)">' + A.sets.slice().reverse().map(s => A.reps.map(r => { const l = label(ex, s, r);
+    if(!A.valid(s, r)) return '<i class="x"></i>'; if(!on.has(l)) return '<i></i>'; return '<i class="'+((P[l] || 0) >= ex.mastery ? 'gold' : (P[l] || 0) > 0 ? 'pass' : 'on')+'"></i>'; }).join('')).join('') + '</div>'; }
+let cur = null, draft = null;
+const BYG = {}; D.exercises.forEach(e => (BYG[e.g] = BYG[e.g] || []).push(e));
+let scGroup = 'shoulders';
+function sc(){
+  const list = (BYG[scGroup] || []);
+  $('sc').innerHTML = '<div class="hd"><div><div class="s">Bank</div><div class="t">Exercises</div></div></div>'
+    + '<select class="pick" id="scg" aria-label="Group">'+Object.keys(BYG).map(g => '<option value="'+g+'"'+(g === scGroup ? ' selected' : '')+'>'+LBL[g]+'</option>').join('')+'</select>'
+    + list.map(ex => { const on = onSet(ex), n = on.size, P = passes(ex), mastered = ladderOf(ex, on).filter(l => (P[l] || 0) >= ex.mastery).length, custom = !!OVR[ex.id];
+      return '<div class="bankrow press" data-id="'+ex.id+'"><div><div class="nm">'+esc(ex.name)+'</div><div class="sub">T'+ex.tier+' · '+esc(ex.fn || '—')+' · '+n+' schemes'+(custom ? ' · <span style="color:var(--accent)">custom</span>' : '')+(mastered ? ' · '+mastered+' mastered' : '')+'</div></div>'+thumb(ex)+'</div>'; }).join('')
+    + '<div class="legend" style="margin-top:12px"><span><i class="led" style="border-radius:2px;background:#3b4a57"></i>allowed</span><span><i class="led" style="border-radius:2px;background:var(--accent)"></i>has passes</span><span><i class="led" style="border-radius:2px;background:var(--gold)"></i>mastered</span></div>';
+  $('scg').addEventListener('change', e => { scGroup = e.target.value; sc(); });
+  $('sc').querySelectorAll('.bankrow').forEach(r => r.addEventListener('click', () => openEd(D.exercises.find(e => e.id === +r.dataset.id))));
+}
+function openEd(ex){ cur = ex; draft = new Set(onSet(ex)); renderEd(); $('sc-sheet').classList.add('on'); $('sc-scrim').classList.add('on'); }
+function closeEd(){ $('sc-sheet').classList.remove('on'); $('sc-scrim').classList.remove('on'); }
+$('sc-scrim').addEventListener('click', closeEd);
+function renderEd(){
+  const ex = cur, A = axis(ex), P = passes(ex), base = onSet(ex), def = new Set(); A.sets.forEach(s => A.reps.forEach(r => { if(A.valid(s, r) && defOn(ex, s, r)) def.add(label(ex, s, r)); }));
+  const lad = ladderOf(ex, draft), oldLad = ladderOf(ex, base);
+  // As the engine (exercise_track): stay on the highest rung with passes until it's mastered, then the next unmastered one.
+  const nextOf = L => { const hi = L.reduce((a, l, i) => (P[l] || 0) > 0 ? i : a, -1); if(hi < 0) return L[0];
+    if((P[L[hi]] || 0) < ex.mastery) return L[hi]; return L.slice(hi + 1).find(l => (P[l] || 0) < ex.mastery) || null; };
+  const cols = A.reps.length;
+  let g = '<div class="grid" style="grid-template-columns:24px repeat('+cols+',minmax(0,1fr))"><span></span>' + A.reps.map(r => '<span class="gl">'+r+A.unit+'</span>').join('');
+  A.sets.slice().reverse().forEach(s => { g += '<span class="gl">'+s+'×</span>';
+    A.reps.forEach(r => { const l = label(ex, s, r), p = P[l] || 0;
+      if(!A.valid(s, r)){ g += '<span class="rc na" aria-hidden="true"></span>'; return; }
+      const on = draft.has(l), isDef = def.has(l), cls = ['rc', isDef ? 'def' : '', on ? 'on' : 'off', on && !isDef ? 'add' : '', on && p >= ex.mastery ? 'gold' : ''].join(' ');
+      const dots = p ? '<span class="dots">'+Array.from({length: ex.mastery}, (_, k) => '<b class="'+(k < p ? 'p' : '')+'"></b>').join('')+'</span>' : '';
+      g += '<button type="button" class="'+cls+'" data-l="'+l+'" aria-pressed="'+on+'" aria-label="'+l+(p ? ', '+p+' passes' : '')+'">'+(on ? l : '')+dots+'</button>'; }); });
+  g += '</div>';
+  const hidden = [...base].filter(l => !draft.has(l) && (P[l] || 0) > 0).reduce((a, l) => a + P[l], 0);
+  const added = [...draft].filter(l => !base.has(l)), removed = [...base].filter(l => !draft.has(l));
+  const nOld = nextOf(oldLad), nNew = nextOf(lad), top = lad[lad.length - 1], oldTop = oldLad[oldLad.length - 1];
+  const tooFew = lad.length < 3;
+  const lmax = Math.max(...lad.map(l => { const [s, r] = l.replace('s', '').split('×').map(Number); return s * r; }), 1);
+  const ladder = '<div class="ladder">'+lad.map(l => { const [s, r] = l.replace('s', '').split('×').map(Number), p = P[l] || 0;
+    return '<div class="'+(p >= ex.mastery ? 'm' : p > 0 ? 'p' : '')+(l === nNew ? ' nx' : '')+'" style="height:'+(18 + 82 * s * r / lmax)+'%" title="'+l+'"></div>'; }).join('')+'</div>'
+    + '<div class="legend" style="justify-content:space-between;margin-top:4px"><span>'+(lad[0] || '—')+'</span><span>volume order · '+lad.length+' rungs</span><span>'+(top || '—')+'</span></div>';
+  $('sc-in').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="k" style="margin-bottom:6px">T'+ex.tier+' · '+esc(ex.fn || '')+(ex.weight ? ' · at '+ex.weight+' kg' : '')+'</div><div class="nm" style="font:700 18px/1.15 var(--sans);color:var(--strong)">'+esc(ex.name)+'</div></div>'
+    + '<button type="button" class="btn press" id="ed-x" style="flex:none;width:44px;height:36px">✕</button></div>'
+    + '<div class="k" style="margin:14px 0 2px;display:flex;justify-content:space-between"><span>Allowed schemes · sets × '+(timed(ex) ? 'seconds' : 'reps')+'</span><span style="color:var(--muted)">tap to toggle</span></div>' + g
+    + '<div class="legend"><span><i class="led" style="border-radius:3px;background:#16202a;box-shadow:inset 0 0 0 1px #2c4253"></i>T'+ex.tier+' default</span><span><i class="led" style="border-radius:3px;box-shadow:inset 0 0 0 1px var(--accent)"></i>added</span><span><i class="led" style="border-radius:3px;border:1px dashed #4a525d"></i>removed</span><span><i class="led" style="border-radius:3px;background:repeating-linear-gradient(45deg,#0b0d10 0 2px,#1a1e24 2px 4px)"></i>not on the ladder</span></div>'
+    + '<div class="k" style="margin:16px 0 0">The ladder you\'ll climb</div>' + ladder
+    + '<div class="impact">'+(added.length || removed.length ? (added.length ? '+ '+added.join(', ')+'<br>' : '')+(removed.length ? '− '+removed.join(', ')+'<br>' : '') : 'Tier default · nothing changed<br>')
+    + 'Next target: <b>'+(nNew || 'all mastered')+'</b>'+(nOld !== nNew ? ' <span style="color:var(--dim)">(was '+(nOld || '—')+')</span>' : '')+'<br>'
+    + 'Mastery (+5 kg offer) at: <b>'+(top || '—')+'</b> × '+ex.mastery+(top !== oldTop ? ' <span class="warn">(was '+(oldTop || '—')+')</span>' : '')+'<br>'
+    + (hidden ? '<span class="warn">'+hidden+' banked pass'+(hidden > 1 ? 'es' : '')+' sit on removed rungs: kept, just not counted while removed.</span><br>' : '')
+    + (tooFew ? '<span class="warn">Keep at least 3 rungs, so there is a ladder to climb.</span>' : '')+'</div>'
+    + '<div class="btns"><button type="button" class="btn" id="ed-reset">Reset to T'+ex.tier+'</button><button type="button" class="btn pri" id="ed-save"'+(tooFew ? ' disabled' : '')+'>Save</button></div>';
+  $('sc-in').querySelectorAll('.rc[data-l]').forEach(b => b.addEventListener('click', () => { const l = b.dataset.l; draft.has(l) ? draft.delete(l) : draft.add(l); renderEd(); }));
+  $('ed-x').addEventListener('click', closeEd);
+  $('ed-reset').addEventListener('click', () => { draft = new Set(def); renderEd(); });
+  $('ed-save').addEventListener('click', () => { const same = draft.size === def.size && [...draft].every(l => def.has(l)); if(same) delete OVR[ex.id]; else OVR[ex.id] = new Set(draft); closeEd(); sc(); });
+}
+$('sc-doc').innerHTML = `
+<div class="k">Design</div>
+<h3>Showing what an exercise allows</h3>
+<p>Every bank row gets a tiny sets × reps map (top row = most sets). Lit cells are the schemes it allows; cyan where you've banked passes at the working weight, gold where a scheme is mastered. Hatched gaps are combinations the app's grid never uses (no 2×5, no 5×8). You can read an exercise's whole ladder, and how far up it you are, without opening it.</p>
+<h3>Editing: per-exercise override</h3>
+<ul><li>Each exercise starts from its tier's slice of the grid (T1: 3–5 sets × 3–8; T2: 2–4 × 6–12; T3: 2–4 × 8–12; timed: 3–6 × 30/45/60 s). Tap a cell to remove or add a scheme. Cells that differ from the tier show it: dashed (removed) or a <b>+</b> (added).</li>
+<li>The ladder below re-sorts live in volume order, exactly as the engine climbs it. The impact box says what changes: the next target, the top rung (where mastery and the +5 kg offer happen), and any banked passes on removed rungs.</li>
+<li>Removing a rung never deletes history. Passes on it are kept and count again if the rung comes back.</li>
+<li>At least 3 rungs, so there's always a ladder. Reset returns to the tier default and drops the override.</li></ul>
+<h3>Under the hood (when built)</h3>
+<p>Stored as <code>engagement.schemes = ["3×5","4×5",…]</code> (no new column). One function, <code>rungs_for(exercise)</code>, replaces <code>rungs(tier, tracking)</code> at every caller: history and passes, <code>best_for_day</code>, the finish check, mastery dates, the tier ladder on Home, <code>/api/gym/tracks</code>, and the phone's copy in train_cycle.js. The unused <code>reps_min</code> / <code>reps_max</code> / <code>sets</code> fields leave the editor. Changing tier or tracking type warns first, because it changes the default ladder too.</p>`;
+
+// tabs
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p)); hideTip(); }));
+c1(); c2(); c3(); c4(); c5(); ci(); sc();
+})();
+</script>
+</body>
+</html>
