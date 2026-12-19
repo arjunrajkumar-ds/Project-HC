@@ -76,6 +76,7 @@
 .cy-sgline b{color:var(--gilt);font-weight:500;letter-spacing:.14em} .cy-sgline i{font-style:normal;color:var(--c)}
 .cy-cta{display:block;width:100%;margin-top:14px;background:var(--text-strong);color:#0d0e10;border:0;border-radius:var(--radius-md);padding:15px;font-family:var(--font-mono);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:transform var(--t-xs)}
 .cy-cta:active{transform:scale(.97)}
+.cy-cta.cy-cta-q{margin-top:8px;background:transparent;color:var(--muted);border:1px solid var(--border-bright,var(--border));padding:12px}
 .cy-back{background:none;border:0;color:var(--muted);font-family:var(--font-mono);font-size:10px;padding:4px 0 6px;cursor:pointer}
 .cy-plan-g{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--panel);padding:11px 12px 8px;margin-top:10px}
 .cy-plan-gh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}

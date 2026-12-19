@@ -512,10 +512,12 @@ window.cyLocalApply = item => {
       p.slots.forEach((sl, i) => { sl.closed = b.closed.includes(i ? 't1b' : 't1a'); }); p.t2.closed = b.closed.includes('t2'); }
     if(b.p2){ p.plan.p2 = b.p2; p.t2.planned = b.p2.t2 || null; }
     p.flow = {closed: (p.plan.closed || []).slice(), p2: p.plan.p2 || {}, phase2: (p.plan.closed || []).includes('t1a') && (p.plan.closed || []).includes('t1b')};
-    if(p.slots.every(s => s.planned)){
+    // A slot that already has sets keeps its group and lift (back to planning
+    // can change the other one); every unstarted slot takes the plan now.
+    if(p.slots.some(s => s.planned) && p.slots.every((s, i) => s.planned || s.group === groups[i])){
       p.groups = groups;
       groups.forEach((g, i) => { const sl = p.slots[i], fj = p.fajin[i], id = lifts[g] || (p.recommend.lifts || {})[g], fx = (p.recommend.fajin || {})[g];
-        if(sl){ sl.group = g; sl.exercise_id = id; sl.name = id && EX_BY_ID[id] ? EX_BY_ID[id].name : sl.name; sl.track = CY.trackCache[id] || sl.track; }
+        if(sl && sl.planned){ sl.group = g; sl.exercise_id = id; sl.name = id && EX_BY_ID[id] ? EX_BY_ID[id].name : sl.name; sl.track = CY.trackCache[id] || sl.track; }
         const pick = (b.fj || {})[g], px = pick && EX_BY_ID[pick];
         if(fj && !fj.sets){ fj.group = g; fj.exercise_id = px ? px.id : (fx ? fx.id : null); fj.name = px ? px.name : (fx ? fx.name : null); fj.na = !px && !fx; fj.chosen = !!px;
           fj.kind = px && (px.tier === 2 || px.tier === 3) ? 'warmup' : 'fajin';
@@ -536,6 +538,9 @@ window.cyLocalApply = item => {
 // Nodes carry no suggestions; the lists they open show the clock, load and the
 // focus labels. After Start the same skeleton is the session hub (cyHub).
 function skState(){
+  // Left the edit screen without Save or Cancel (Change exercise, Cardio…): its
+  // unsaved edits must not be what a later hub tap queues.
+  if(CY.replan && VIEW !== 'plan'){ CY.replan = false; CY.sk = null; }
   if(!CY.sk){ const p = P(), pl = (p && p.plan) || {};
     CY.sk = { g: (pl.groups && pl.groups.length === 2) ? pl.groups.slice() : [null, null],
               lift: Object.assign({}, pl.lifts || {}), fj: Object.assign({}, pl.fj || {}), skips: new Set(pl.skips || []),
@@ -592,9 +597,12 @@ function skCols(session){
         fj: { state: f.na ? (t23(g).length && !sl.sets ? 'hollow' : 'na') : f.skipped ? 'skip' : (f.sets || f.chosen) ? 'set' : 'hollow', name: f.name, id: f.exercise_id, sets: f.sets } }; }
     const g = s.g[i], lid = g && s.lift[g], ex = lid && EX_BY_ID[lid], rot = (g && p && p.recommend.rotation[g]) || [], r = rot.find(x => x.id === lid);
     const list = g ? fjList(g).concat(t23(g)) : [], fid = g && s.fj[g];
-    return { g, locked: false,
-      lift: { id: lid, name: ex ? ex.name : null, sub: r ? (r.role === 'focus' ? 'FOCUS · until a rung masters' : r.role === 'next' ? 'NEXT UP' : 'last '+ddmm(r.last_day)) : '' },
-      fj: { state: !g ? 'off' : !list.length ? 'na' : s.skips.has('fj'+(i+1)) ? 'skip' : fid ? 'set' : 'hollow', name: fid && EX_BY_ID[fid] ? EX_BY_ID[fid].name : null, id: fid, sets: 0 } };
+    const lk = replanLocks(i), sl = p && p.slots[i];
+    return { g, locked: lk.t1, lockF: lk.fj,
+      lift: { id: lid, name: ex ? ex.name : null, sub: lk.t1 ? (sl.sets ? sl.sets+' set'+(sl.sets > 1 ? 's' : '')+' logged · kept' : 'finished · kept')
+        : r ? (r.role === 'focus' ? 'FOCUS · until a rung masters' : r.role === 'next' ? 'NEXT UP' : 'last '+ddmm(r.last_day)) : '' },
+      // a kept T1's empty primer reads as passed by (as on the hub), never as the next node to fill
+      fj: { state: !g ? 'off' : !list.length ? 'na' : (s.skips.has('fj'+(i+1)) || (lk.fj && !fid)) ? 'skip' : fid ? 'set' : 'hollow', name: fid && EX_BY_ID[fid] ? EX_BY_ID[fid].name : null, id: fid, sets: 0 } };
   });
 }
 function skNext(cols, session){
@@ -618,14 +626,14 @@ function skSpines(session){
     const edge = (y0, y1, ok) => '<line x1="'+x+'" y1="'+y0+'" x2="'+x+'" y2="'+y1+'" stroke="'+(ok ? cl : '#2a313a')+'" stroke-width="'+(ok ? 2 : 1.2)+'"'+(ok ? '' : ' stroke-dasharray="3 3"')+'/>';
     s += edge(Y.g + 30, Y.l - 22, g && L.id) + edge(Y.l + 22, Y.f - 20, L.id && F.state === 'set');
     // ① group
-    const gTap = !session || !c.locked;
+    const gTap = !c.locked;
     s += '<g class="cy-sk-n'+(just === 'g'+i ? ' cy-sk-fill' : '')+(gTap ? '' : ' na')+'"'+(gTap ? ' onclick="cySkTap(\'g'+i+'\')"' : '')+'>'
       + '<circle cx="'+x+'" cy="'+Y.g+'" r="30" '+(g ? 'fill="'+cl+'" fill-opacity=".14" stroke="'+cl+'" stroke-width="2"' : hollow(nx === 'g'+i))+'/>'
       + (g ? skT(x, Y.g - 2, LBL[g].toUpperCase(), {mono: 1, fs: 8.5, ls: 1.2, c: cl}) + skT(x, Y.g + 11, fmtH((P().clock.hours || {})[g])+' · T1 #'+(i+1), {mono: 1, fs: 7, c: '#8b93a0'})
            : skT(x, Y.g + 3, 'T1 #'+(i+1), {mono: 1, fs: 8, c: '#3f4651'}))
       + '<circle class="cy-sk-hit" cx="'+x+'" cy="'+Y.g+'" r="36"/></g>';
     // ② lift
-    const lw = 124, lx = x - lw / 2, lTap = !!g;
+    const lw = 124, lx = x - lw / 2, lTap = !!g && (session || !c.locked);
     s += '<g class="cy-sk-n'+(just === 'l'+i ? ' cy-sk-fill' : '')+(lTap ? '' : ' na')+'"'+(lTap ? ' onclick="cySkTap(\'l'+i+'\')"' : '')+'>'
       + '<rect x="'+lx+'" y="'+(Y.l-22)+'" width="'+lw+'" height="44" rx="9" '+(L.id ? 'fill="'+cl+'" fill-opacity=".14" stroke="'+cl+'" stroke-width="2"' : hollow(nx === 'l'+i))+'/>';
     if(L.id){ s += skT(x, Y.l - 3, skShort(L.name), {fs: 10.5, fw: 600}) + skT(x, Y.l + 11, L.sub, {mono: 1, fs: 7, c: L.done ? cl : '#8b93a0'});
@@ -633,7 +641,7 @@ function skSpines(session){
     else s += skT(x, Y.l + 3, g ? 'T1 lift' : '', {mono: 1, fs: 8, c: '#3f4651'});
     s += '<rect class="cy-sk-hit" x="'+(lx-4)+'" y="'+(Y.l-26)+'" width="'+(lw+8)+'" height="52"/></g>';
     // ③ Fa Jin (diamond)
-    const st = F.state, fTap = g && L.id && st !== 'na' && st !== 'off', d = 'M'+x+' '+(Y.f-20)+' L'+(x+20)+' '+Y.f+' L'+x+' '+(Y.f+20)+' L'+(x-20)+' '+Y.f+' Z';
+    const st = F.state, fTap = g && L.id && st !== 'na' && st !== 'off' && (session || !c.lockF), d = 'M'+x+' '+(Y.f-20)+' L'+(x+20)+' '+Y.f+' L'+x+' '+(Y.f+20)+' L'+(x-20)+' '+Y.f+' Z';
     s += '<g class="cy-sk-n'+(just === 'f'+i ? ' cy-sk-fill' : '')+(fTap ? '' : ' na')+'"'+(fTap ? ' onclick="cySkTap(\'f'+i+'\')"' : '')+'>'
       + '<path d="'+d+'" '+(st === 'set' ? 'fill="#d48a3a" fill-opacity=".28" stroke="#d48a3a" stroke-width="2"'
           : st === 'skip' || st === 'na' ? 'fill="none" stroke="#2a313a" stroke-width="1.2" stroke-dasharray="2 3"' : (st === 'off' ? 'fill="none" stroke="#2a313a" stroke-width="1.2" stroke-dasharray="3 3"' : hollow(nx === 'f'+i)))+'/>';
@@ -749,18 +757,51 @@ function planView(){
   const p = P(); if(!p) return '';
   const s = skState(), cols = skCols(false), nx = skNext(cols, false), ready = cols.every(c => c.g && c.lift.id);
   const step = !cols[0].g || !cols[1].g ? 1 : (!ready ? 2 : 3);
+  if(CY.replan) return '<div class="cy-start cy-skp"><div class="cy-k">Plan · editing</div><div class="cy-t">Change today\'s plan</div>'
+    + '<div class="cy-s">Touch a node to change it.'+(cols.some(c => c.locked) ? ' A T1 you have already logged stays as it is.' : '')+'</div>'
+    + skSpines(false)
+    + '<button type="button" class="cy-cta"'+(ready ? ' onclick="cyStartWith()"' : ' disabled style="opacity:.4"')+'>'+(ready ? 'Save plan' : 'Fill both groups and lifts')+'</button>'
+    + '<button type="button" class="cy-cta cy-cta-q" onclick="cyReplanCancel()">Cancel</button></div>';
   return '<div class="cy-start cy-skp"><div class="cy-k">Plan · step '+step+' of 3</div><div class="cy-t">Build today\'s session</div>'
     + '<div class="cy-s">Touch a hollow node to fill it: group, then lift, then a primer (Fa Jin or a same-group warm-up).'+(nx ? '' : ' Ready.')+'</div>'
     + skSpines(false)
     + '<button type="button" class="cy-cta"'+(ready ? ' onclick="cyStartWith()"' : ' disabled style="opacity:.4"')+'>'+(ready ? 'Start warm-up' : 'Fill both groups and lifts')+'</button></div>';
 }
+// ── Back to planning (phase 1) ─────────────────────────────────────────────
+// After Start, the plan screen again, seeded from the saved plan. A T1 that
+// already has sets (or was Finished), and its primer, stay as they are: the
+// sets belong to it. Save queues the plan like Start; Cancel drops the edits.
+// Phase 2 has its own "Edit plan" (CY.p2edit).
+function replanLocks(i){
+  const p = P(), sl = p && p.slots[i], f = p && p.fajin[i];
+  const t1 = !!(CY.replan && sl && (sl.sets > 0 || sl.closed));
+  return { t1, fj: t1 || !!(CY.replan && f && f.sets > 0) };
+}
+const canReplan = () => { const p = P();
+  return !!p && !LIVE.finished && !isBackdated() && !phase2Open() && (!!p.has_plan || (LIVE.sets || []).length > 0); };
+window.cyCanReplan = canReplan;
+window.cyReplan = () => {
+  if(!canReplan()) return;
+  CY.sk = null; CY.replan = true; VIEW = 'plan'; const s = skState(), p = P();
+  // What is logged wins over what was planned: seed a kept T1 from the live slot.
+  [0, 1].forEach(i => { const sl = p.slots[i], f = p.fajin[i]; if(!replanLocks(i).t1 || !sl.group) return;
+    const was = s.g[i]; s.g[i] = sl.group;
+    if(was && was !== sl.group){ delete s.lift[was]; delete s.fj[was]; }
+    if(sl.exercise_id) s.lift[sl.group] = sl.exercise_id;
+    if(f && f.exercise_id && f.sets) s.fj[sl.group] = f.exercise_id; });
+  if(typeof cySkClose === 'function') cySkClose();
+  CURRENT = null; PREFILL = null; buzz(8); renderAll(); window.scrollTo(0, 0);
+};
+window.cyEditP2 = () => { CY.p2edit = true; };
+window.cyReplanCancel = () => { CY.sk = null; CY.replan = false; VIEW = 'card'; renderAll(); window.scrollTo(0, 0); };
 // The plan is saved on the phone and queued, so Start never waits on Wi-Fi.
 // It lands on the hub: warm-ups and T2s come from Change exercise.
 window.cyStartWith = () => {
   const s = skState(); if(!s.g[0] || !s.g[1] || !s.lift[s.g[0]] || !s.lift[s.g[1]]){ toast('Fill both groups and lifts first'); return; }
+  const again = !!CY.replan; CY.replan = false;
   skQueuePlan(); VIEW = 'card'; CURRENT = null; PREFILL = null; CY.prev = null; buzz([10, 30, 14]);
   const nx = nextStep(P(), null);         // D61: straight into the first step (primer, else T1 #1)
-  if(nx && EX_BY_ID[nx.id]){ openExercise(nx.id); window.scrollTo(0, 0); ribbon('First up', nx.label+' · '+EX_BY_ID[nx.id].name); return; }
+  if(nx && EX_BY_ID[nx.id]){ openExercise(nx.id); window.scrollTo(0, 0); ribbon(again ? 'Up next' : 'First up', nx.label+' · '+EX_BY_ID[nx.id].name); return; }
   renderAll(); window.scrollTo(0, 0);
 };
 // The session hub: the same skeleton, live. Shown on the card when no exercise is open.
@@ -768,7 +809,8 @@ window.cyHub = () => { const p = P();
   if(p && phase2Open()) return '<section class="card cy-hub cy-p2">' + phase2Card(p)
     + '<details class="cy-p1"><summary>Phase 1 · T1s</summary>' + skSpines(true) + '</details></section>';
   return '<section class="card cy-hub"><div class="cy-k">Session · tap a node to log it</div>' + skSpines(true)
-  + '<div class="cy-hub-n">Tap <b>✓ Finished</b> on each T1 to move on: phase 2 (supporting T2 + standing goals) opens after T1 #2.</div></section>'; };
+  + '<div class="cy-hub-n">Tap <b>✓ Finished</b> on each T1 to move on: phase 2 (supporting T2 + standing goals) opens after T1 #2.</div>'
+  + (canReplan() ? '<button type="button" class="cy-cta cy-cta-q" onclick="cyReplan()">↺ Back to planning</button>' : '') + '</section>'; };
 window.cyStartView = planView;
 window.cyPlanView = planView;
 

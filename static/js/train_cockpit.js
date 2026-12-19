@@ -111,6 +111,9 @@ function renderHero(){
   const ready = !!(p && p.gate && p.gate.ready), dot = $('ck-hero-dot');
   dot.style.background = ready ? GOLD : '#48d17a'; dot.style.boxShadow = '0 0 6px ' + (ready ? GOLD : '#48d17a');
   $('ck-hero-ph').textContent = LIVE.finished ? 'SESSION CLOSED' : (window.cyPhase2Open && cyPhase2Open() ? 'PHASE 2 · SUPPORT' : 'PHASE 1 · T1s');
+  const rp = $('ck-replan');
+  if(rp) rp.hidden = !(p && VIEW === 'card' && !LIVE.finished && !isBackdated()
+    && ((window.cyCanReplan && cyCanReplan()) || (window.cyPhase2Open && cyPhase2Open())));
   const u = $('ck-upnext'); if(u.innerHTML !== up) u.innerHTML = up;
 }
 // Opening another exercise resets the stopwatch (durReset) and forgets the
@@ -122,6 +125,13 @@ window.ckHub = () => {
   if(ckTimerBusy()) return;
   CURRENT = null; PREFILL = null; VIEW = 'card'; renderAll();
   const h = $('ck-hub-slot'); if(h && h.scrollIntoView) h.scrollIntoView({behavior: RM() ? 'auto' : 'smooth', block: 'start'});
+};
+// ↺ Plan: phase 1 goes back to the plan screen (a logged T1 is kept);
+// in phase 2 it opens that phase's own planner on the hub.
+window.ckReplan = () => {
+  if(ckTimerBusy()) return;
+  if(window.cyPhase2Open && cyPhase2Open()){ if(window.cyEditP2) cyEditP2(); ckHub(); return; }
+  if(window.cyReplan) cyReplan();
 };
 
 // ── The deck: a drawer that carries #card-root (apple-design §3–6) ──────────

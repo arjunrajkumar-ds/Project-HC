@@ -56,6 +56,13 @@ body.ck .backdate-banner { margin-bottom: 6px; }
 .ck-w-h .id { color: #3a414c; }
 .ck-w-h .sp { flex: 1; }
 .ck-w-h .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-sub); flex: none; }
+/* Back to planning: a quiet chip in the skeleton header; the hit area is ~44 px tall */
+.ck-replan { position: relative; flex: none; margin-left: 4px; padding: 4px 7px; border-radius: 6px; border: 1px solid var(--border-bright);
+  background: transparent; color: var(--muted); font: 600 8.5px/1 var(--ck-mono); letter-spacing: .16em; text-transform: uppercase;
+  cursor: pointer; transition: transform 140ms var(--ck-ease), color 140ms ease; -webkit-tap-highlight-color: transparent; }
+.ck-replan::after { content: ""; position: absolute; inset: -14px -6px; }
+.ck-replan:active { transform: scale(.94); color: var(--text-strong); }
+.ck-replan[hidden] { display: none; }
 .ck-screw { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a3f47, #15181c); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.6); }
 .ck-screw.a { top: 6px; right: 6px; } .ck-screw.c { bottom: 6px; left: 6px; }
 
