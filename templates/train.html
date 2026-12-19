@@ -736,7 +736,7 @@ body.sheet-lock { overflow:hidden; }
 
 <div class="toast" id="toast"></div>
 
-<!-- 40-hour-cycle UI (Twin Pillars, start/plan, rung track, receipt). Loaded first;
+<!-- 48-hour-cycle UI (Twin Pillars, start/plan, rung track, receipt). Loaded first;
      it only reads this page's globals at call time. -->
 <script src="{{ url_for('static', filename='js/train_cycle.js') }}"></script>
 {% include '_train_core.html' %}
@@ -844,7 +844,7 @@ function renderCard(){
     const e = curEx();
     document.getElementById('cardio-btn').classList.toggle('on', isCardio());
     if(!e){
-        // 40-hour cycle: no exercise open = the session hub (the plan skeleton, live).
+        // 48-hour cycle: no exercise open = the session hub (the plan skeleton, live).
         if(window.cyHub && LIVE.program && VIEW === 'card' && (LIVE.program.has_plan || (LIVE.sets||[]).length)){ root.innerHTML = cyHub(); return; }
         root.innerHTML = '<section class="card"><div class="xname">No exercise selected</div>'
             + '<div class="xmeta"><span class="tag">Pick one to start logging</span></div>'
@@ -1780,7 +1780,7 @@ renderCoverage = function(){
     if(isCardio() && VIEW==='card'){ card.classList.remove('tf-hide'); return _tfCoverage(); }
     card.classList.toggle('tf-hide', VIEW!=='card');
     if(VIEW==='group') VIEW = 'plan';
-    // 40-hour cycle: start = pick two T1 groups on the clock, plan = lifts + Fa Jin.
+    // 48-hour cycle: start = pick two T1 groups on the clock, plan = lifts + Fa Jin.
     // In session the Twin Pillars carry the structure, so the card head is empty.
     root.innerHTML = VIEW==='start' ? cyStartView() : VIEW==='plan' ? cyPlanView() : '';
 };
@@ -1828,7 +1828,7 @@ pickResults = function(){
         if(prim.length){ DAY_GROUP = prim[prim.length-1]; tfWriteGroup(DAY_GROUP); }
     }
     // Sets today → straight back to the card. No sets: a saved plan resumes on
-    // the plan screen, otherwise the 40 h start screen.
+    // the plan screen, otherwise the 48 h start screen.
     const prog = LIVE.program || {};
     // With the plan skeleton (D51) a saved plan means the session has started: hub.
     VIEW = ((LIVE.sets||[]).length || prog.has_plan) ? 'card' : 'start';

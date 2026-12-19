@@ -1,4 +1,4 @@
-/* train_cycle.js — the 40-hour-cycle UI on /train.
+/* train_cycle.js — the 48-hour-cycle UI on /train.
  *
  * Specs: logic/programs/cycle/session-flow.md (screens), logic/shared/
  * ui-components.md (components), logic/shared/motion-and-aesthetics.md (motion).
@@ -130,7 +130,7 @@ const AX = [{g:'chest',a:-90,L:'CHEST'},{g:'shoulders',a:0,L:'SHLDR'},{g:'legs',
 function arc(cx, cy, r, a0, a1){ const p = a => [cx + Math.cos(a*Math.PI/180)*r, cy + Math.sin(a*Math.PI/180)*r]; const [x0,y0] = p(a0), [x1,y1] = p(a1);
   return 'M'+x0.toFixed(2)+' '+y0.toFixed(2)+' A'+r+' '+r+' 0 '+((a1-a0)>180?1:0)+' 1 '+x1.toFixed(2)+' '+y1.toFixed(2); }
 function clock(hours, o){
-  o = o || {}; const T = o.threshold || 40, mini = !!o.mini, cx = 150, cy = 150, r = mini ? 96 : 82, sw = mini ? 30 : 17;
+  o = o || {}; const T = o.threshold || 48, mini = !!o.mini, cx = 150, cy = 150, r = mini ? 96 : 82, sw = mini ? 30 : 17;
   const H = {}; GROUPS.forEach(g => H[g] = hours[g] == null ? 999 : hours[g]);
   const rank = o.rank || [], sel = o.sel;
   const FG = (!mini && o.fz && o.fz.groups) || null, R0 = 26, R1 = r - sw / 2 - 9, rr = l => R0 + (R1 - R0) * Math.min(100, l) / 100;
@@ -247,7 +247,7 @@ function fzSheet(p, d){
   return s + '<div class="cy-fzleg"><span><svg width="10" height="7"><path d="M0 0 L10 0 L5 7 Z" fill="#e6b877"/></svg>T1 set</span><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#3f4651" stroke-dasharray="2 3"/></svg>ready · 35</span>'
     + '<span><svg width="16" height="8"><rect width="16" height="8" fill="rgba(201,112,100,.25)"/></svg>due, loaded</span><span><svg width="16" height="8"><rect width="16" height="8" fill="rgba(230,184,119,.3)"/></svg>due + ready</span><span><svg width="16" height="6"><line x1="0" y1="3" x2="16" y2="3" stroke="#b9a3d6" stroke-width="2"/></svg>body (heavy compounds)</span></div>'
     + '<table class="cy-fzt"><tr><th>RANK</th><th>SINCE T1</th><th>OVERDUE</th><th>FRESH²</th><th>SCORE</th><th>CLOCK #</th></tr>'+rows+'</table>'
-    + '<div class="cy-fzn">Score = overdue (hours ÷ 40, capped at 3) × freshness². Freshness also drops a little with whole-body load ('+Math.round(F.systemic)+' now). Close scores go to whoever has waited longest.</div>'
+    + '<div class="cy-fzn">Score = overdue (hours ÷ '+((p.clock && p.clock.threshold_h) || 48)+', capped at 3) × freshness². Freshness also drops a little with whole-body load ('+Math.round(F.systemic)+' now). Close scores go to whoever has waited longest.</div>'
     + (spikes.length ? '<div class="cy-fzn sp"><b>↑ Big week:</b> '+spikes.join(' · ')+'. Direct work in the last 7 days against your 4-week average. Worth easing in.</div>' : '')
     + (learned.length ? '<div class="cy-fzn"><b>Learned recovery:</b> '+learned.join(' · ')+'. From check-ins and how your T1s went.</div>' : '');
 }
@@ -672,8 +672,9 @@ function skSheetBody(kind, i){
       return '<div class="cy-sks-row'+(s.g[i] === x ? ' on' : '')+(taken ? ' off' : '')+'" style="--g:'+col(x)+'"'+(taken ? '' : ' onclick="cySkPick(\'g\','+i+',\''+x+'\')"')+'>'
         + '<i></i><div class="t"><b>'+LBL[x]+'</b>'+(f ? '<div class="cy-fzm">'+fzLine(f)+'</div>' : '')+'</div>'
         + '<span class="m">'+(taken ? 'in T1 #'+(2 - i) : '<b>'+fmtH(H[x])+'</b> since T1'+(rank.includes(x) ? '<br><em>REC</em>' : ''))+'</span></div>'; }).join('');
-    return skHead('T1 group #'+(i+1), '40 H CLOCK · LOAD')
-      + '<div class="cy-clockwrap">'+clock(H, {w: 210, rank, fz: p.fatigue, center: 'cyOpenLoad()'})+'</div>' + rows
+    const T = (p.clock && p.clock.threshold_h) || 48;
+    return skHead('T1 group #'+(i+1), T+' H CLOCK · LOAD')
+      + '<div class="cy-clockwrap">'+clock(H, {w: 210, threshold: T, rank, fz: p.fatigue, center: 'cyOpenLoad()'})+'</div>' + rows
       + '<div class="cy-fzn">REC = overdue on the clock <i>and</i> recovered. Tap the clock centre for the load detail.</div>';
   }
   if(kind === 'l'){

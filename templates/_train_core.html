@@ -789,7 +789,7 @@ window.addEventListener('pageshow', e=>{ if(e.persisted) onReturn(); });
 function resumeStartId(){
     const lastSet = LIVE.sets[LIVE.sets.length - 1];
     let start = lastSet ? lastSet.exercise_id : LIVE.current_exercise_id;
-    // 40-hour cycle: only reopen what you were logging today; otherwise the hub (D51).
+    // 48-hour cycle: only reopen what you were logging today; otherwise the hub (D51).
     if(LIVE.program && !(LIVE.sets || []).some(s => s.exercise_id === start)) start = null;
     // R3: what was open at the reload wins, even before its first set (or the
     // hub, if that's where you were), as long as it's from this session.

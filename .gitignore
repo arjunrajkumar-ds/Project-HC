@@ -15,3 +15,6 @@ _iotest.tmp
 .pytest_cache/
 .claude/
 migrations/__pycache__/
+
+# Wireframe data dumps hold personal training data (public repo)
+docs/wireframes/*/data.js

@@ -23,6 +23,10 @@ gate, CSRF check, view — and tracker.db is never opened.
   B32  /api/gym/log-cardio rolled back its newly created exercise row
   B76  Stats' "Exercise Bank" button opened Train (it linked /train), and the
        legacy /exercises URL redirected to Train too (19 Dec 2026)
+  B77-B80  The fatigue review (20 Dec 2026): the picker clock on 40 h, the load
+       sheet ignoring live warm-up tags, back-dated stamps read 11 h late, and
+       learning reading the future. Pinned in tests/browser/test_fatigue_ui.py,
+       tests/test_fatigue_regressions.py and tests/test_train_backdate_endpoints.py.
 
 Run:
     TZ=Australia/Melbourne python -m tests.test_regressions_server

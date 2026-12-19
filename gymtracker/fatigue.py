@@ -94,29 +94,40 @@ def _backfill_learning():
             pass
 
 
-def factors(exclude_session=None):
-    """{group: drain-time multiplier}, the clamped product of every learned nudge."""
+def factors(exclude_session=None, known_at=None):
+    """{group: drain-time multiplier}, the clamped product of every learned nudge.
+
+    known_at = (utc datetime, training day): only what was known at that moment,
+    so learning about a past session never reads lessons from after it —
+    check-ins made before the moment, performance lessons from earlier training
+    days. None = everything (now)."""
     ensure_schema()
     conn = gb._gym_db()
-    rows = conn.execute("SELECT muscle_group, delta, session_id FROM gym_recovery_events").fetchall()
+    rows = conn.execute("SELECT muscle_group, delta, session_id, kind, day, created_at "
+                        "FROM gym_recovery_events").fetchall()
     conn.close()
+    cut = known_at and (known_at[0].strftime('%Y-%m-%d %H:%M:%S'), known_at[1])
     f = {g: 1.0 for g in GROUPS}
     for r in rows:
         if exclude_session is not None and r['session_id'] == exclude_session:
+            continue
+        if cut and (str(r['created_at']) > cut[0] if r['kind'] == 'checkin' else str(r['day']) >= cut[1]):
             continue
         if r['muscle_group'] in f:
             f[r['muscle_group']] *= 1.0 + float(r['delta'])
     return {g: min(FACTOR_MAX, max(FACTOR_MIN, v)) for g, v in f.items()}
 
 
-def due_series(start_h=-96, end_h=48, step_h=2, now=None):
-    """Per clock group, whether it was / will be past CYCLE_HOURS at each sample (no new T1s ahead)."""
+def due_series(start_h=-96, end_h=48, step_h=2, now=None, exclude_ids=()):
+    """Per clock group, whether it was / will be past CYCLE_HOURS at each sample (no new T1s ahead).
+    exclude_ids: today's T1 warm-ups, which are not stamped 'warm' yet (as clock_hours)."""
     from .programs.cycle import CYCLE_GROUPS, CYCLE_HOURS
     now = now or datetime.utcnow()
     nh = _hours(now)
     rows = _rows(now - timedelta(days=WINDOW_DAYS))
+    skip = set(exclude_ids or ())
     t1 = {g: sorted(_hours(_ts(r['recorded_at'])) for r in rows if r['tier'] == 1 and r['muscle_group'] == g
-                    and r['phase'] != 'warm') for g in CYCLE_GROUPS}
+                    and r['phase'] != 'warm' and r['id'] not in skip) for g in CYCLE_GROUPS}
     out = {}
     for g in CYCLE_GROUPS:
         marks, flags = t1[g], []
@@ -264,12 +275,12 @@ def _level(events, rec_h, t):
 class Model:
     """Deposits + learned drain times, evaluated at any moment."""
 
-    def __init__(self, phases=None, exclude_ids=(), now=None, exclude_session_factor=None):
+    def __init__(self, phases=None, exclude_ids=(), now=None, exclude_session_factor=None, known_at=None):
         ensure_schema()
         self.now = now or datetime.utcnow()
         self.rows = _rows(self.now - timedelta(days=WINDOW_DAYS))
         self.deps = deposits(self.rows, phases, exclude_ids)
-        self.factor = factors(exclude_session_factor)
+        self.factor = factors(exclude_session_factor, known_at)
         self.rec = {g: REC_H[g] * self.factor[g] for g in GROUPS}
         self.by_g = {g: [(h, d[g]) for h, d, _, _, _ in self.deps if g in d] for g in GROUPS}
         self.own = {g: [(h, d[g]) for h, d, _, _, p in self.deps if p == g] for g in GROUPS}   # direct work only
@@ -358,7 +369,6 @@ def learn_from_session(session_id, sets, tags):
     if not work:
         return {}
     t0 = min(_ts(s['recorded_at']) for s, _ in work if s.get('recorded_at'))
-    m = Model(now=t0 - timedelta(seconds=1), exclude_session_factor=session_id)
     conn = gb._gym_db()
     row = conn.execute("SELECT {d} AS d FROM gym_sessions WHERE id = ?".format(
         d=gb._training_day('performed_at')), (session_id,)).fetchone()
@@ -366,6 +376,10 @@ def learn_from_session(session_id, sets, tags):
     if not row:
         return {}
     day = row['d']
+    # The load the group carried as the session began, with drain times as they
+    # were known then (never lessons from later sessions or later check-ins).
+    m = Model(now=t0 - timedelta(seconds=1), exclude_session_factor=session_id,
+              known_at=(t0 - timedelta(seconds=1), day))
     per_g = {}
     for s, _ in work:
         per_g.setdefault(s['muscle_group'], {}).setdefault(s['exercise_id'], []).append(s)

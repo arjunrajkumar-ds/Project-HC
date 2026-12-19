@@ -79,7 +79,7 @@ A spike shows as "↑ 3.3× week" on the tile and in the load sheet. It's inform
 ## 5 · How the `cycle` program uses it (D44)
 
 ```
-overdue = min(hours since T1 ÷ 40, 3)            (never trained = 3)
+overdue = min(hours since T1 ÷ 48, 3)            (never trained = 3; 48 = CYCLE_HOURS, D55)
 score   = overdue × fresh²
 rank    = by score; scores within 0.15 go to whoever has waited longest (round robin)
 ```

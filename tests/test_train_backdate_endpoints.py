@@ -51,6 +51,14 @@ from gymtracker.app import app, api_gym_set_delete, api_gym_session_finish   # n
 FAILS = []
 
 
+def _wall(stamp):
+    """A stored (UTC) stamp as local wall time: what the clock and the receipt read."""
+    import calendar as _cal
+    from datetime import datetime as _dt
+    t = _cal.timegm(_dt.strptime(stamp[:19], '%Y-%m-%d %H:%M:%S').timetuple())
+    return _dt.fromtimestamp(t).strftime('%Y-%m-%d %H:%M:%S')
+
+
 def check(label, cond):
     print(("  ok  — " if cond else "  FAIL — ") + label)
     if not cond:
@@ -132,14 +140,20 @@ def main():
     # target training day once ROLLOVER_HOUR is subtracted, and keep the sets
     # strictly ordered. Order is part of the logic (D17) — classify() reads the
     # ordered list — so it must not rest on the `id` tie-break.
-    print("\n[stamp] 2 PM + n seconds (D56)")
-    check("the session row is stamped at 2 PM",
-          gym_bank.backdate_stamp(yday) == yday + " 14:00:00")
+    print("\n[stamp] 2 PM local + n seconds (D56, D68)")
+    check("the session row is stamped at 2 PM local",
+          _wall(gym_bank.backdate_stamp(yday)) == yday + " 14:00:00")
     check("each set is one second later",
-          [gym_bank.backdate_stamp(yday, n) for n in (0, 1, 2)]
+          [_wall(gym_bank.backdate_stamp(yday, n)) for n in (0, 1, 2)]
           == [yday + " 14:00:00", yday + " 14:00:01", yday + " 14:00:02"])
     check("a long session keeps rolling into minutes",
-          gym_bank.backdate_stamp(yday, 61) == yday + " 14:01:01")
+          _wall(gym_bank.backdate_stamp(yday, 61)) == yday + " 14:01:01")
+    # B79 / D68: the literal 'day 14:00:00' was read as UTC everywhere (clock,
+    # fatigue, receipt times), i.e. 1 AM the next local day.
+    check("B79: stored as UTC like every other stamp, same date prefix in Melbourne",
+          gym_bank.backdate_stamp(yday) != yday + " 14:00:00" and gym_bank.backdate_stamp(yday)[:10] == yday)
+    check("B79: a session back-filled before D68 keeps its order",
+          gym_bank.backdate_stamp(yday, 2, after=yday + " 14:00:01") == yday + " 14:00:02")
     conn = sqlite3.connect(_DB)
     check("a 2 PM stamp still files on its own training day",
           conn.execute("SELECT " + gym_bank._training_day('?'),

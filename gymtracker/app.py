@@ -993,7 +993,7 @@ def _shared_home_context(pid, today, actual_today):
             for _a in _acts:
                 if _a not in bucket:
                     bucket.append(_a)
-    # 40-hour cycle week board (scheme engine): per-day pillar glyphs, active
+    # 48-hour cycle week board (scheme engine): per-day pillar glyphs, active
     # recovery as its own kind (not counted toward the workouts target, D16) and
     # Cycle coverage bands. See logic/shared/ui-components.md § Week board.
     week_cycle = None
@@ -2247,10 +2247,10 @@ def api_gym_log_set():
         if recorded_at is None and day:
             from .gym_bank import backdate_stamp, _gym_db as _db
             _c = _db()
-            _n = _c.execute("SELECT COUNT(*) AS n FROM gym_progression WHERE session_id = ?",
-                            (session_id,)).fetchone()['n']
+            _r = _c.execute("SELECT COUNT(*) AS n, MAX(recorded_at) AS last FROM gym_progression "
+                            "WHERE session_id = ?", (session_id,)).fetchone()
             _c.close()
-            recorded_at = backdate_stamp(day, _n)
+            recorded_at = backdate_stamp(day, _r['n'], after=_r['last'])
         log_id = log_gym_set(
             exercise_id, weight_kg, reps, sets=1, successful=successful,
             session_id=session_id, duration_s=duration_s,
@@ -2562,13 +2562,15 @@ def api_gym_session_backfill():
         session_id = get_or_create_today_gym_session(day)
         conn = _gym_db()
         try:
+            last = None
             if replace:
                 conn.execute("DELETE FROM gym_progression WHERE session_id = ?", (session_id,))
                 start_n = 0
             else:
-                start_n = conn.execute(
-                    "SELECT COUNT(*) AS n FROM gym_progression WHERE session_id = ?",
-                    (session_id,)).fetchone()['n']
+                _r = conn.execute(
+                    "SELECT COUNT(*) AS n, MAX(recorded_at) AS last FROM gym_progression WHERE session_id = ?",
+                    (session_id,)).fetchone()
+                start_n, last = _r['n'], _r['last']
             n = start_n
             written = 0
             for line in parsed:
@@ -2579,7 +2581,7 @@ def api_gym_session_backfill():
                         "VALUES (?, ?, 1, ?, 1, ?, ?, ?, ?, ?)",
                         (line['exercise_id'], line['weight_kg'], line['reps'], session_id,
                          line['duration_s'], line['distance_m'], line['setting'],
-                         backdate_stamp(day, n)))
+                         (last := backdate_stamp(day, n, after=last))))
                     n += 1
                     written += 1
             conn.commit()
@@ -2736,14 +2738,20 @@ def api_gym_fatigue_checkin():
 def api_gym_fatigue_series():
     """The load sheet: load per group, 4 days back to 2 days ahead (2 h steps),
     plus when each clock group is due and its T1 sets in the window."""
-    from .fatigue import Model, due_series
+    from .fatigue import Model, due_series, READY
     from .programs import ensure_schema
     ensure_schema()
-    m = Model()
+    # Today's sets are not stamped until finish: read their live tags, exactly as
+    # the fatigue state does, so a warm-up deposits 40% here too and a T1 ramp
+    # does not reset its group's due band.
+    sets = get_live_session_state(None).get('sets') or []
+    phases = {s['id']: s.get('phase') for s in sets if s.get('id')}
+    ramps = [s['id'] for s in sets if s.get('id') and s.get('tier') == 1 and s.get('phase') == 'warm']
+    m = Model(phases)
     out = m.series()
-    out['clock'] = due_series(out['start_h'], out['end_h'], out['step_h'], now=m.now)
+    out['clock'] = due_series(out['start_h'], out['end_h'], out['step_h'], now=m.now, exclude_ids=ramps)
     out['recovery_h'] = {g: round(v, 1) for g, v in m.rec.items()}
-    out['ready_line'] = 35.0
+    out['ready_line'] = READY
     return {'ok': True, **out}
 
 

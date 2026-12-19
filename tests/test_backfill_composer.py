@@ -11,7 +11,7 @@ What these checks pin:
     import_history shape (session_id NULL, bare date, `sets = 3` collapsed into
     one row) is why gym_bank still carries COALESCE(sets, 1) and the
     length(recorded_at) <= 10 branch, and nothing written here may add to it.
-  * **Ordering (D56).** Rows are stamped 14:00:00 + n seconds across the whole
+  * **Ordering (D56, D68).** Rows are stamped 2 PM local (stored as UTC) + n seconds across the whole
     receipt, so chronology holds by construction rather than by the `id`
     tie-break. Order is part of the logic: classify() reads the ordered list.
   * **Atomicity.** One bad line saves nothing. A half-written past session is
@@ -54,6 +54,14 @@ from gymtracker.app import (app, api_gym_session_backfill,      # noqa: E402
                             api_gym_session_backfill_get)
 
 FAILS = []
+
+
+def _wall(stamp):
+    """A stored (UTC) stamp as local wall time: what the clock and the receipt read."""
+    import calendar as _cal
+    from datetime import datetime as _dt
+    t = _cal.timegm(_dt.strptime(stamp[:19], '%Y-%m-%d %H:%M:%S').timetuple())
+    return _dt.fromtimestamp(t).strftime('%Y-%m-%d %H:%M:%S')
 
 
 def check(label, cond):
@@ -185,11 +193,12 @@ def main():
     check("the timed line carries duration, not reps",
           [x['duration_s'] for x in rows[-3:]] == [45, 45, 45])
 
-    print("\n[order] 2 PM + n seconds across the whole receipt (D56)")
+    print("\n[order] 2 PM local + n seconds across the whole receipt (D56, D68)")
     stamps = [x['recorded_at'] for x in rows]
-    check("starts at 14:00:00", stamps[0] == d7 + ' 14:00:00')
+    check("starts at 2 PM local", _wall(stamps[0]) == d7 + ' 14:00:00')
+    check("stored as UTC, not the literal local time (D68)", stamps[0] != d7 + ' 14:00:00')
     check("one second per set, no repeats", stamps == sorted(stamps) and len(set(stamps)) == 11)
-    check("the last set is 14:00:10", stamps[-1] == d7 + ' 14:00:10')
+    check("the last set is 14:00:10 local", _wall(stamps[-1]) == d7 + ' 14:00:10')
     check("receipt order is preserved",
           [x['exercise_id'] for x in rows] == [4, 4, 1, 1, 1, 2, 2, 2, 5, 5, 5])
 
@@ -221,11 +230,11 @@ def main():
     check("append adds to the same session", st == 200 and r2['session_id'] == r['session_id'])
     check("13 rows now", len(_rows()) == 13)
     check("the appended rows continue the clock",
-          _rows()[-1]['recorded_at'] == d7 + ' 14:00:12')
+          _wall(_rows()[-1]['recorded_at']) == d7 + ' 14:00:12')
     st, r3 = _post({'date': d7, 'replace': True,
                     'lines': [{'exercise_id': 1, 'sets': 3, 'reps': 5, 'weight_kg': 105}]})
     check("replace wipes the day first", st == 200 and len(_rows()) == 3)
-    check("…and restarts the clock", _rows()[0]['recorded_at'] == d7 + ' 14:00:00')
+    check("…and restarts the clock", _wall(_rows()[0]['recorded_at']) == d7 + ' 14:00:00')
     check("…in the same session", r3['session_id'] == r['session_id'])
 
     print("\n[D58] a back-fill re-stamps every later session")

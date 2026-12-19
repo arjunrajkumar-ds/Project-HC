@@ -627,5 +627,6 @@ def week_summary(monday_iso, sunday_iso):
                          'dots': [round(t / span * 100, 2) for t in times if 0 <= t < span]})
     pct = round(covered / (elapsed * len(CYCLE_GROUPS)) * 100) if elapsed > 0 else None
     return {'days': days, 'coverage': rows_out, 'pct': pct, 'now_pct': round(elapsed / span * 100, 2),
+            'hours': CYCLE_HOURS,
             'sessions': sum(1 for v in days.values() if v['kind'] == 'training'),
             'recovery': sum(1 for v in days.values() if v['kind'] == 'recovery')}

@@ -58,11 +58,30 @@ ROLLOVER_HOUR = 4  # sessions from a prior day are stamped after ~4:00 AM local
 #     shared one timestamp and fell back to the `id` tie-break — correct by
 #     insertion luck rather than by design. This closes open item O4.
 BACKDATE_HOUR = 14
+#
+# D68: the 2 PM is LOCAL. Every stamp is stored in UTC (CURRENT_TIMESTAMP), and
+# every reader treats it so — the cycle clock, fatigue, the receipt times,
+# _training_day(). Writing the literal 'day 14:00:00' made all of them read
+# 14:00 UTC, i.e. 1 AM the next local day: back-filled work looked ~11 h more
+# recent than it was. So the stamp is the UTC instant of 2 PM local. In
+# Melbourne (UTC+10/+11) that is 03:00-04:00 UTC on the same date, so the date
+# prefix and _training_day() are unchanged.
 
 
-def backdate_stamp(day, n=0):
-    """'YYYY-MM-DD HH:MM:SS' for the n-th back-dated set of `day` (D56)."""
-    return '%s %02d:%02d:%02d' % (day, BACKDATE_HOUR + n // 3600, (n // 60) % 60, n % 60)
+def backdate_stamp(day, n=0, after=None):
+    """UTC 'YYYY-MM-DD HH:MM:SS' for the n-th back-dated set of `day`: 2 PM
+    local plus n seconds (D56, D68). `after` = the session's latest stamp so
+    far; the result is never at or before it, so a session back-filled before
+    D68 (literal 14:00 stamps) keeps its sets in order."""
+    import time as _time
+    from datetime import timedelta
+    local = datetime.strptime(day, '%Y-%m-%d') + timedelta(hours=BACKDATE_HOUR, seconds=n)
+    utc = datetime.utcfromtimestamp(_time.mktime(local.timetuple()))
+    out = utc.strftime('%Y-%m-%d %H:%M:%S')
+    if after and len(str(after)) > 10 and str(after)[:19] >= out:
+        out = (datetime.strptime(str(after)[:19].replace('T', ' '), '%Y-%m-%d %H:%M:%S')
+               + timedelta(seconds=1)).strftime('%Y-%m-%d %H:%M:%S')
+    return out
 
 
 def _training_day(col):
