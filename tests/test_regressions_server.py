@@ -21,6 +21,8 @@ gate, CSRF check, view — and tracker.db is never opened.
   B31  a set queued before the 4 AM rollover and synced after lands on the
        day it was lifted
   B32  /api/gym/log-cardio rolled back its newly created exercise row
+  B76  Stats' "Exercise Bank" button opened Train (it linked /train), and the
+       legacy /exercises URL redirected to Train too (19 Dec 2026)
 
 Run:
     TZ=Australia/Melbourne python -m tests.test_regressions_server
@@ -327,6 +329,19 @@ def b32_log_cardio_commits():
     c.close()
 
 
+def b76_exercise_bank_links():
+    print("\n[B76] the Exercise Bank button and URLs open the bank, not Train")
+    html = client().get('/analytics').get_data(as_text=True)
+    m = re.search(r'<a\s[^>]*href="([^"]+)"[^>]*>\s*Exercise Bank', html)
+    check("B76 Stats has an Exercise Bank button", m is not None)
+    check("B76 …and it opens /exercise-db", bool(m) and m.group(1) == '/exercise-db', m and m.group(1))
+    for path in ('/exercises', '/exercise-bank'):
+        r = client().get(path)
+        check("B76 %s redirects to the bank" % path, r.status_code in (301, 302) and r.headers.get('Location', '').endswith('/exercise-db'),
+              (r.status_code, r.headers.get('Location')))
+    check("B76 the bank page itself renders", client().get('/exercise-db').status_code == 200)
+
+
 def main():
     build_db()
     b20_last_session()
@@ -338,6 +353,7 @@ def main():
     b29_fajin_projection()
     b31_rollover_queued_set()
     b32_log_cardio_commits()
+    b76_exercise_bank_links()
     done()
 
 

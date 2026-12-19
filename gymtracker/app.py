@@ -2086,7 +2086,8 @@ def api_gym_exercise_toggle(exercise_id):
 # Legacy redirect — old /exercises URL points to /train now
 @app.route('/exercises')
 def exercises():
-    return redirect(url_for('train'))
+    """Legacy URL for the exercise bank: the databank page, not Train."""
+    return redirect(url_for('exercise_db'))
 
 
 
