@@ -204,6 +204,71 @@
 .db-foot { margin: 20px 0 6px; text-align: center; }
 .db-foot a { font: 600 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); text-decoration: none; }
 
+/* ── Schemes (D70): row thumbnail + editor sheet ─────────────────────────── */
+.ex-row.has-sc { grid-template-columns: auto 1fr auto auto auto; gap: 6px; }
+/* The thumb takes ~44 px from the name: let it run to two lines rather than cut "BB Overhead…". */
+.ex-row.has-sc .ex-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ex-sc { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; margin: 0 -2px; border: 0; border-radius: 10px;
+    background: none; cursor: pointer; transition: transform 140ms var(--xb-ease); }
+.ex-sc:active { transform: scale(.97); }
+.sc-th { display: grid; gap: 1px; }
+.sc-th i { width: 4.5px; height: 4.5px; border-radius: 1px; background: #15191e; }
+.sc-th i.on { background: #3b4a57; } .sc-th i.pass { background: #8fd0ff; } .sc-th i.gold { background: #e9b35f; }
+.sc-th i.na { background: transparent; }
+.ex-tag.ex-custom { color: #8fd0ff; border-color: rgba(143,208,255,.35); }
+.ed-warn { flex: 1 1 100%; font: 500 10px/1.45 var(--font-mono); color: #e9b35f; }
+.ed-warn[hidden] { display: none; }
+
+.sc-scrim { position: fixed; inset: 0; z-index: 300; background: rgba(3,4,6,.62); opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
+.sc-scrim.on { opacity: 1; pointer-events: auto; }
+.sc-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 301; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0 auto; max-width: 560px; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
+    background: linear-gradient(180deg, #12151a, #0b0d10); border: 1px solid var(--border); border-bottom: 0; box-shadow: 0 -18px 50px rgba(0,0,0,.5);
+    transform: translateY(105%); transition: transform 320ms cubic-bezier(.32,.72,0,1); visibility: hidden; }
+.sc-sheet.on { transform: none; visibility: visible; }
+.sc-grab { width: 36px; height: 4px; border-radius: 2px; background: #2a313a; margin: 2px auto 12px; }
+.sc-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.sc-nm { font: 700 18px/1.15 var(--font-sans); color: var(--text-strong); margin-top: 6px; }
+.sc-x { flex: none; width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    cursor: pointer; font-size: 14px; transition: transform 140ms var(--xb-ease); }
+.sc-x:active { transform: scale(.97); }
+.sc-k2 { display: flex; justify-content: space-between; margin: 16px 0 6px; }
+.sc-grid { display: grid; gap: 4px; }
+.sc-gl { display: grid; place-items: center; font: 600 9px/1 var(--font-mono); color: var(--dim); min-height: 18px; }
+.sc-c { position: relative; min-height: 40px; border-radius: 8px; border: 1px solid #1d232b; background: #0d1014; color: var(--dimmer);
+    font: 600 10px/1 var(--font-mono); font-variant-numeric: tabular-nums; cursor: pointer; padding: 0 0 6px; transition: transform 120ms var(--xb-ease); }
+.sc-c:active { transform: scale(.95); }
+.sc-c.on { background: #14202b; border-color: #2c4253; color: var(--text-strong); }
+.sc-c.add { box-shadow: inset 0 0 0 1px #8fd0ff; }
+.sc-c.add::after { content: '+'; position: absolute; top: 2px; right: 4px; font-size: 9px; color: #8fd0ff; }
+.sc-c.rm { border-style: dashed; border-color: #4a525d; background: linear-gradient(to top right, transparent 48%, #3a414c 49%, #3a414c 51%, transparent 52%); }
+.sc-c.gold { border-color: rgba(233,179,95,.6); color: #ffe3a6; }
+.sc-c.na { cursor: default; border-color: transparent; background: repeating-linear-gradient(45deg, #0b0d10 0 3px, #14171c 3px 6px); }
+.sc-c .dots { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; gap: 2px; }
+.sc-c .dots b { width: 3px; height: 3px; border-radius: 50%; background: #2a313a; }
+.sc-c .dots b.p { background: #8fd0ff; } .sc-c.gold .dots b.p { background: #e9b35f; }
+.sc-leg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font: 500 9px/1.3 var(--font-mono); color: var(--dim); }
+.sc-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.sc-lad { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
+.sc-lad div { flex: 1; min-width: 0; border-radius: 3px 3px 1px 1px; background: #2c4253; }
+.sc-lad div.p { background: #8fd0ff; } .sc-lad div.m { background: #e9b35f; }
+.sc-lad div.nx { outline: 1.5px solid var(--text-strong); outline-offset: 1px; }
+.sc-lad-k { display: flex; justify-content: space-between; margin-top: 5px; font: 500 9px/1 var(--font-mono); color: var(--dim); }
+.sc-imp { margin-top: 14px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: #07080a;
+    font: 500 11px/1.65 var(--font-mono); color: var(--muted); }
+.sc-imp b { color: var(--text-strong); font-weight: 600; } .sc-imp .was { color: var(--dimmer); } .sc-imp .warn { color: #e9b35f; }
+.sc-btns { display: flex; gap: 8px; margin-top: 14px; }
+.sc-btns button { flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer;
+    font: 700 10px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; transition: transform 140ms var(--xb-ease), opacity 140ms ease; }
+.sc-btns button:active { transform: scale(.97); }
+.sc-btns .pri { background: var(--text-strong); color: #0d0e10; border-color: var(--text-strong); }
+.sc-btns button:disabled { opacity: .35; cursor: default; transform: none; }
+.sc-err { margin-top: 8px; font: 500 10px/1.3 var(--font-mono); color: #e07a7a; min-height: 13px; }
+@media (prefers-reduced-motion: reduce) {
+    .sc-sheet { transition: opacity 200ms ease, visibility 200ms; transform: none; opacity: 0; }
+    .sc-sheet.on { opacity: 1; }
+}
+
 /* ── Entrance: once per visit, skipped after a save reloads the page ─────── */
 .xb:not(.quiet) .xb-in { animation: xbIn 280ms var(--xb-ease) both; animation-delay: calc(var(--i, 0) * 24ms); }
 @keyframes xbIn { from { opacity: 0; transform: translateY(8px); } }
@@ -359,11 +424,12 @@
             </div>
             <div class="fn-list">
             {% for ex in fn.exercises %}
+            {%- set SC = schemes.get(ex.id) -%}
             <div class="ex-item{% if not ex.is_enabled %} off{% endif %}" data-id="{{ ex.id }}" data-tier="{{ ex.tier }}"
                  data-name="{{ ex.name|lower }}" data-fn="{{ fn.label|lower }}" data-muscle="{{ group.key }}" data-fnkey="{{ fn.key or '' }}"
                  data-class="{{ ex.exercise_class or 'strength' }}" data-last="{{ ex.recorded_at or '' }}" data-hist="{{ ex.history_count }}"
                  data-order="{{ loop.index0 }}" data-enabled="{{ 1 if ex.is_enabled else 0 }}">
-                <div class="ex-row">
+                <div class="ex-row{% if SC %} has-sc{% endif %}">
                     <div class="ex-lead">
                         <div class="ex-reorder">
                             <button type="button" class="ex-arrow" onclick="moveRow({{ ex.id }}, -1)" aria-label="Move up">▲</button>
@@ -378,9 +444,11 @@
                             <span class="ex-tag">{{ TRACK.get(ex.tracking_type, ex.tracking_type or 'kg × reps') }}</span>
                             {% if (ex.exercise_class or 'strength') == 'bodyweight' %}<span class="ex-tag">BW</span>{% endif %}
                             {% if not ex.is_enabled %}<span class="ex-tag offtag">Off</span>{% endif %}
+                            {% if SC %}<span class="ex-tag ex-custom" data-custom="{{ ex.id }}"{% if not SC.custom %} hidden{% endif %}>Own ladder</span>{% endif %}
                             <span class="ex-when" data-when></span>
                         </div>
                     </div>
+                    {% if SC %}<button type="button" class="ex-sc" data-sc="{{ ex.id }}" onclick="openSc({{ ex.id }})" aria-label="Allowed schemes for {{ ex.name }}"></button>{% endif %}
                     {% set L = ex.latest %}
                     <div class="ex-latest{% if not L %} none{% endif %}">
                         {%- if L -%}
@@ -399,7 +467,7 @@
                     <div class="edit-grid">
                         <div class="edit-field grow"><label>Name</label><input type="text" id="ed-name-{{ ex.id }}" value="{{ ex.name }}"></div>
                         <div class="edit-field"><label>Tier</label>
-                            <select id="ed-tier-{{ ex.id }}">
+                            <select id="ed-tier-{{ ex.id }}" data-was="{{ ex.tier }}" onchange="warnLadder({{ ex.id }})">
                                 {% for t in [1,2,3,4,5] %}<option value="{{ t }}"{% if ex.tier == t %} selected{% endif %}>T{{ t }}</option>{% endfor %}
                             </select></div>
                         <div class="edit-field"><label>Muscle</label>
@@ -409,7 +477,7 @@
                         <div class="edit-field"><label>Function</label>
                             <select id="ed-fn-{{ ex.id }}" data-current="{{ ex.function or '' }}"></select></div>
                         <div class="edit-field"><label>Tracking</label>
-                            <select id="ed-tracking-{{ ex.id }}" onchange="updateTrackingHint('ed', {{ ex.id }})">
+                            <select id="ed-tracking-{{ ex.id }}" data-was="{{ ex.tracking_type or 'weight_reps' }}" onchange="updateTrackingHint('ed', {{ ex.id }}); warnLadder({{ ex.id }})">
                                 <option value="weight_reps"{% if ex.tracking_type == 'weight_reps' %} selected{% endif %}>Weight × reps</option>
                                 <option value="reps"{% if ex.tracking_type == 'reps' %} selected{% endif %}>Reps only</option>
                                 <option value="time"{% if ex.tracking_type == 'time' %} selected{% endif %}>Time</option>
@@ -423,10 +491,8 @@
                                 <option value="strength"{% if _ec == 'strength' %} selected{% endif %}>Strength</option>
                                 <option value="bodyweight"{% if _ec == 'bodyweight' %} selected{% endif %}>Bodyweight</option>
                             </select></div>
-                        <div class="edit-field"><label>Reps min</label><input type="text" inputmode="numeric" class="num" id="ed-repsmin-{{ ex.id }}" value="{{ ex.reps_min if ex.reps_min is not none else '' }}"></div>
-                        <div class="edit-field"><label>Reps max</label><input type="text" inputmode="numeric" class="num" id="ed-repsmax-{{ ex.id }}" value="{{ ex.reps_max if ex.reps_max is not none else '' }}"></div>
-                        <div class="edit-field"><label>Sets</label><input type="text" inputmode="numeric" class="num" id="ed-sets-{{ ex.id }}" value="{{ ex.sets if ex.sets is not none else '' }}"></div>
                         <div class="edit-field grow"><label>Notes</label><input type="text" id="ed-notes-{{ ex.id }}" value="{{ ex.notes or '' }}" placeholder="optional"></div>
+                        <div class="ed-warn" id="ed-warn-{{ ex.id }}" role="status" hidden></div>
                     </div>
                     <div class="new-fn-row" id="ed-newfn-{{ ex.id }}">
                         <div class="edit-field"><label>New fn key</label><input type="text" id="ed-newfn-key-{{ ex.id }}" placeholder="e.g. rotator" style="width:110px"></div>
@@ -483,6 +549,13 @@
 
 <div class="db-foot"><a href="/train">← Back to Train</a></div>
 </div>
+
+<!-- D70: per-exercise scheme editor -->
+<div class="sc-scrim" id="sc-scrim" onclick="closeSc()"></div>
+<section class="sc-sheet" id="sc-sheet" role="dialog" aria-modal="true" aria-labelledby="sc-nm" aria-hidden="true">
+    <div class="sc-grab" aria-hidden="true"></div>
+    <div id="sc-in"></div>
+</section>
 
 <script>
 // Function metadata by muscle, for dependent selects + "new function" option.
@@ -756,9 +829,6 @@ async function saveEdit(id) {
         muscle_group: muscle,
         function: fnRes.key,
         tracking_type: document.getElementById('ed-tracking-' + id).value,
-        reps_min: numOrNull(document.getElementById('ed-repsmin-' + id).value),
-        reps_max: numOrNull(document.getElementById('ed-repsmax-' + id).value),
-        sets: numOrNull(document.getElementById('ed-sets-' + id).value),
         notes: document.getElementById('ed-notes-' + id).value.trim() || null,
         exercise_class: document.getElementById('ed-class-' + id).value,
     };
@@ -841,6 +911,136 @@ async function moveRow(id, dir) {
     items.forEach((n, i) => { n.dataset.order = i; });
     const r = await apiPost('/api/gym/exercise/reorder', { function: item.dataset.fnkey || null, order: items.map(n => parseInt(n.dataset.id)) });
     if (!r.ok) { before.forEach((n, i) => { n.dataset.order = i; list.appendChild(n); }); }   // rollback
+}
+
+// ── Schemes (D70): what each exercise allows, and the editor ───────────────
+// SC[id] = {cells, default, on, passes{label: n}, mastery, sets, targets, timed, weight, tier, custom, min_rungs}
+const SC = {{ schemes | tojson }};
+const scLab = (ed, s, t) => s + '\u00d7' + t + (ed.timed ? 's' : '');
+const scPair = l => l.replace('s', '').split('\u00d7').map(Number);
+const scOrder = labs => labs.slice().sort((a, b) => { const [s1, t1] = scPair(a), [s2, t2] = scPair(b); return (s1 * t1 - s2 * t2) || (s1 - s2); });
+const scEsc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// As the engine (accumulation.exercise_track): stay on the highest rung with
+// passes until it is mastered, then the next unmastered one.
+function scNext(ed, ladder){
+    const P = ed.passes, M = ed.mastery;
+    let hi = -1; ladder.forEach((l, i) => { if ((P[l] || 0) > 0) hi = i; });
+    if (hi < 0) return ladder[0] || null;
+    if ((P[ladder[hi]] || 0) < M) return ladder[hi];
+    return ladder.slice(hi + 1).find(l => (P[l] || 0) < M) || null;
+}
+function scThumb(id){
+    const ed = SC[id], btn = document.querySelector('[data-sc="' + id + '"]');
+    if (!ed || !btn) return;
+    const on = new Set(ed.on), cells = new Set(ed.cells);
+    let h = '<span class="sc-th" style="grid-template-columns:repeat(' + ed.targets.length + ',4.5px)" aria-hidden="true">';
+    ed.sets.slice().reverse().forEach(s => ed.targets.forEach(t => {
+        const l = scLab(ed, s, t), p = ed.passes[l] || 0;
+        h += '<i class="' + (!cells.has(l) ? 'na' : !on.has(l) ? '' : p >= ed.mastery ? 'gold' : p > 0 ? 'pass' : 'on') + '"></i>';
+    }));
+    btn.innerHTML = h + '</span>';
+    const tag = document.querySelector('[data-custom="' + id + '"]');
+    if (tag) tag.hidden = !ed.custom;
+}
+Object.keys(SC).forEach(scThumb);
+
+let scCur = null, scDraft = null, scLast = null;
+function openSc(id){
+    const ed = SC[id]; if (!ed) return;
+    scCur = id; scDraft = new Set(ed.on); scLast = document.activeElement;
+    scRender();
+    const sh = document.getElementById('sc-sheet');
+    document.getElementById('sc-scrim').classList.add('on'); sh.classList.add('on'); sh.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { const x = document.getElementById('sc-x'); if (x) x.focus({preventScroll: true}); }, 30);
+}
+function closeSc(){
+    const sh = document.getElementById('sc-sheet');
+    document.getElementById('sc-scrim').classList.remove('on'); sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    scCur = null; if (scLast && scLast.focus) scLast.focus({preventScroll: true});
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && scCur !== null) closeSc(); });
+function scToggle(l){ scDraft.has(l) ? scDraft.delete(l) : scDraft.add(l); scRender(); }
+function scReset(){ scDraft = new Set(SC[scCur].default); scRender(); }
+function scRender(){
+    const id = scCur, ed = SC[id], item = document.querySelector('.ex-item[data-id="' + id + '"]');
+    const name = item ? item.querySelector('.ex-name').textContent : '';
+    const P = ed.passes, M = ed.mastery, def = new Set(ed.default), base = new Set(ed.on), cells = new Set(ed.cells);
+    const lad = scOrder([...scDraft]), oldLad = scOrder([...base]);
+    let g = '<div class="sc-grid" style="grid-template-columns:26px repeat(' + ed.targets.length + ',minmax(0,1fr))"><span></span>'
+        + ed.targets.map(t => '<span class="sc-gl">' + t + (ed.timed ? 's' : '') + '</span>').join('');
+    ed.sets.slice().reverse().forEach(s => {
+        g += '<span class="sc-gl">' + s + '\u00d7</span>';
+        ed.targets.forEach(t => {
+            const l = scLab(ed, s, t), p = P[l] || 0;
+            if (!cells.has(l)) { g += '<span class="sc-c na" aria-hidden="true"></span>'; return; }
+            const on = scDraft.has(l), cls = ['sc-c', on ? 'on' : '', on && !def.has(l) ? 'add' : '', !on && def.has(l) ? 'rm' : '', on && p >= M ? 'gold' : ''].join(' ');
+            const dots = p ? '<span class="dots">' + Array.from({length: M}, (_, k) => '<b class="' + (k < p ? 'p' : '') + '"></b>').join('') + '</span>' : '';
+            g += '<button type="button" class="' + cls + '" aria-pressed="' + on + '" aria-label="' + l + (p ? ', ' + p + ' pass' + (p > 1 ? 'es' : '') : '') + '" onclick="scToggle(\'' + l + '\')">' + (on ? l : '') + dots + '</button>';
+        });
+    });
+    g += '</div>';
+    const vmax = Math.max(1, ...lad.map(l => { const [a, b] = scPair(l); return a * b; }));
+    const nNew = scNext(ed, lad), nOld = scNext(ed, oldLad), top = lad[lad.length - 1], oldTop = oldLad[oldLad.length - 1];
+    const ladder = '<div class="sc-lad" aria-hidden="true">' + lad.map(l => { const [a, b] = scPair(l), p = P[l] || 0;
+        return '<div class="' + (p >= M ? 'm' : p > 0 ? 'p' : '') + (l === nNew ? ' nx' : '') + '" style="height:' + (18 + 82 * a * b / vmax).toFixed(1) + '%" title="' + l + '"></div>'; }).join('') + '</div>'
+        + '<div class="sc-lad-k"><span>' + (lad[0] || '\u2014') + '</span><span>volume order \u00b7 ' + lad.length + ' rungs</span><span>' + (top || '\u2014') + '</span></div>';
+    const added = [...scDraft].filter(l => !base.has(l)), removed = [...base].filter(l => !scDraft.has(l));
+    const hidden = removed.reduce((a, l) => a + (P[l] || 0), 0), tooFew = lad.length < ed.min_rungs;
+    const same = scDraft.size === base.size && [...scDraft].every(l => base.has(l));
+    const isDef = scDraft.size === def.size && [...scDraft].every(l => def.has(l));
+    document.getElementById('sc-in').innerHTML =
+        '<div class="sc-hd"><div><div class="xb-k">T' + ed.tier + (ed.weight != null ? ' \u00b7 at ' + ed.weight + ' kg' : '') + (ed.custom ? ' \u00b7 own ladder' : '') + '</div>'
+        + '<div class="sc-nm" id="sc-nm">' + scEsc(name) + '</div></div><button type="button" class="sc-x" id="sc-x" onclick="closeSc()" aria-label="Close">\u2715</button></div>'
+        + '<div class="sc-k2"><span class="xb-k">Allowed schemes \u00b7 sets \u00d7 ' + (ed.timed ? 'seconds' : 'reps') + '</span><span class="xb-k" style="color:var(--muted)">tap to toggle</span></div>' + g
+        + '<div class="sc-leg"><span><i style="background:#14202b;box-shadow:inset 0 0 0 1px #2c4253"></i>T' + ed.tier + ' default</span><span><i style="box-shadow:inset 0 0 0 1px #8fd0ff"></i>added</span>'
+        + '<span><i style="border:1px dashed #4a525d"></i>removed</span><span><i style="background:repeating-linear-gradient(45deg,#0b0d10 0 2px,#1a1e24 2px 4px)"></i>not on the grid</span>'
+        + '<span><i style="background:#8fd0ff;width:5px;height:5px;border-radius:50%"></i>pass at ' + (ed.weight != null ? ed.weight + ' kg' : 'the working weight') + '</span></div>'
+        + '<div class="sc-k2"><span class="xb-k">The ladder you\'ll climb</span></div>' + ladder
+        + '<div class="sc-imp" role="status">' + (added.length || removed.length
+              ? (added.length ? '+ ' + added.join(', ') + '<br>' : '') + (removed.length ? '\u2212 ' + removed.join(', ') + '<br>' : '')
+              : (isDef ? 'Tier default \u00b7 nothing changed<br>' : 'Own ladder \u00b7 nothing changed<br>'))
+        + 'Next target: <b>' + (nNew || 'all mastered') + '</b>' + (nOld !== nNew ? ' <span class="was">(was ' + (nOld || '\u2014') + ')</span>' : '') + '<br>'
+        + 'Mastery (+5 kg offer) at: <b>' + (top || '\u2014') + '</b> \u00d7 ' + M + (top !== oldTop ? ' <span class="warn">(was ' + (oldTop || '\u2014') + ')</span>' : '') + '<br>'
+        + (hidden ? '<span class="warn">' + hidden + ' banked pass' + (hidden > 1 ? 'es' : '') + ' sit on removed rungs: kept, just not counted while removed.</span><br>' : '')
+        + (tooFew ? '<span class="warn">Keep at least ' + ed.min_rungs + ' rungs, so there is a ladder to climb.</span>' : '') + '</div>'
+        + '<div class="sc-btns"><button type="button" onclick="scReset()"' + (isDef ? ' disabled' : '') + '>Reset to T' + ed.tier + '</button>'
+        + '<button type="button" class="pri" id="sc-save" onclick="scSave()"' + (tooFew || same ? ' disabled' : '') + '>Save</button></div><div class="sc-err" id="sc-err"></div>';
+}
+async function scSave(){
+    const id = scCur, ed = SC[id], def = new Set(ed.default), btn = document.getElementById('sc-save');
+    const isDef = scDraft.size === def.size && [...scDraft].every(l => def.has(l));
+    btn.disabled = true;
+    const r = await apiPost('/api/gym/exercise/' + id + '/schemes', {schemes: isDef ? null : scOrder([...scDraft])});
+    if (r.ok && r.data && r.data.editor) { SC[id] = r.data.editor; scThumb(id); closeSc(); return; }
+    btn.disabled = false;
+    document.getElementById('sc-err').textContent = (r.data && r.data.error) || 'Could not save.';
+}
+
+// Tier and tracking type pick the default ladder (and an own ladder's grid),
+// so a change says what it does before Save.
+function warnLadder(id){
+    const tier = document.getElementById('ed-tier-' + id), tr = document.getElementById('ed-tracking-' + id), out = document.getElementById('ed-warn-' + id);
+    const item = document.querySelector('.ex-item[data-id="' + id + '"]'), hist = item ? parseInt(item.dataset.hist || '0') : 0;
+    const tChanged = tier.value !== tier.dataset.was, kChanged = tr.value !== tr.dataset.was;
+    if (!tChanged && !kChanged) { out.hidden = true; return; }
+    const msg = [];
+    if (tChanged) {
+        const was = parseInt(tier.dataset.was), now = parseInt(tier.value), lad = t => t >= 1 && t <= 3, mOf = t => t === 1 ? 3 : 5;
+        const head = 'Tier T' + was + ' \u2192 T' + now;
+        if (!lad(now)) msg.push(head + ' has no scheme ladder; banked passes stay in the history.');
+        else if (!lad(was)) msg.push(head + ' starts the T' + now + ' ladder (mastery at ' + mOf(now) + ' passes a rung).');
+        else msg.push(head + ' changes the default ladder' + (mOf(was) !== mOf(now) ? ' and mastery (' + mOf(was) + ' \u2192 ' + mOf(now) + ' passes a rung)' : '') + '.');
+    }
+    if (kChanged) {
+        const tm = v => v === 'time' || v === 'weight_time', a = tr.dataset.was, b = tr.value;
+        msg.push('Tracking ' + a.replace('_', ' \u00d7 ') + ' \u2192 ' + b.replace('_', ' \u00d7 ')
+            + (b === 'cardio' ? ' has no scheme ladder.' : tm(a) !== tm(b) ? ' switches between the reps and the seconds grid.' : ' keeps the same grid.'));
+    }
+    if (hist) msg.push(hist + ' logged set' + (hist > 1 ? 's are' : ' is') + ' recounted against it; nothing is deleted.');
+    if (SC[id] && SC[id].custom) msg.push('Its own ladder only keeps the schemes that exist on the new grid.');
+    out.textContent = msg.join(' '); out.hidden = false;
 }
 </script>
 {% endblock %}

@@ -10,8 +10,14 @@ empty since July and is left untouched).
                              it drains linearly over the group's recovery time.
     SYSTEMIC (0-100)         heavy compounds also tire the whole body; drains
                              over 48 h and trims every group's freshness a little.
-    RECOVERY FACTOR          each group's drain time, learned: "feels sore/fresh"
-                             check-ins (+/-15%) and performance at finish (+/-5%).
+    RECOVERY FACTOR          each group's drain time, learned from performance at
+                             finish (+/-5% per session, D47).
+    CHECK-INS (D69)          fresh / normal / sore, one per group per training
+                             day. Sore stretches the drain 15%, fresh shortens it
+                             15%, for 72 h or until the group's next T1, whichever
+                             is first; nothing compounds. Every answer is stored
+                             with the model's view at that moment (gym_checkins),
+                             which is what later learning fits against.
     ACUTE : CHRONIC          last 7 days of deposits against the 28-day weekly
                              average; a jump is flagged as a spike.
 
@@ -45,8 +51,12 @@ SYS_T1, SYS_T2, SYS_HEAVY, SYS_REC_H, SYS_WEIGHT = 7.0, 2.5, 1.4, 48.0, 0.3
 SYS_HEAVY_PATTERNS = {('back', 'posterior'), ('legs', 'compound'), ('legs', None), ('legs', 'hamstring')}
 # Acute:chronic
 SPIKE_RATIO, SPIKE_MIN_ACUTE, CHRONIC_MIN = 1.5, 60.0, 20.0
+# Check-ins (D69): a feel scales the drain time for a while, then lapses.
+CHECKIN_K = {'sore': 1.15, 'normal': 1.0, 'fresh': 0.85}
+CHECKIN_TTL_H = 72.0
+CHECKIN_MODEL_VERSION = 1                            # bump when the model changes, so old snapshots stay readable
+CHECKIN = {'sore': 0.15, 'fresh': -0.15}             # legacy (D46) events: kept in the table, no longer read
 # Learning
-CHECKIN = {'sore': 0.15, 'fresh': -0.15}
 PERF_STEP, PERF_LOW, PERF_HIGH, PERF_SAME_LOAD = 0.05, 0.93, 0.98, 0.95
 FACTOR_MIN, FACTOR_MAX = 0.5, 2.0
 WINDOW_DAYS = 120
@@ -64,6 +74,21 @@ def ensure_schema():
                  "WHERE kind = 'perf'")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_gym_rec_checkin ON gym_recovery_events(day, muscle_group) "
                  "WHERE kind = 'checkin'")
+    new_ci = not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='gym_checkins'").fetchone()
+    # D69: one row per answer, with the model's view at that moment beside it.
+    conn.execute("""CREATE TABLE IF NOT EXISTS gym_checkins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, muscle_group TEXT NOT NULL, day TEXT NOT NULL,
+        feel TEXT NOT NULL, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        model_load REAL, model_fresh REAL, ready_in_h REAL, systemic REAL,
+        hours_since_direct REAL, hours_since_t1 REAL, last_volume REAL, last_effort REAL,
+        acute REAL, chronic REAL, ratio REAL, factor REAL, recovery_h REAL,
+        sleep REAL, note TEXT, outcome_perf REAL, outcome_session INTEGER, model_version INTEGER)""")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_gym_checkins_day ON gym_checkins(day, muscle_group)")
+    if new_ci:
+        # The old permanent nudges (D46) become plain labels: same answer, no snapshot.
+        conn.execute("INSERT OR IGNORE INTO gym_checkins (muscle_group, day, feel, at, note) "
+                     "SELECT muscle_group, day, CASE WHEN delta > 0 THEN 'sore' ELSE 'fresh' END, created_at, "
+                     "'from a D46 check-in' FROM gym_recovery_events WHERE kind = 'checkin'")
     conn.commit()
     conn.close()
     if fresh:
@@ -95,12 +120,13 @@ def _backfill_learning():
 
 
 def factors(exclude_session=None, known_at=None):
-    """{group: drain-time multiplier}, the clamped product of every learned nudge.
+    """{group: drain-time multiplier}, the clamped product of every learned
+    performance nudge (D47). Check-ins are not factors any more (D69): they
+    scale the drain for a while through Model's check-in windows, then lapse.
 
     known_at = (utc datetime, training day): only what was known at that moment,
     so learning about a past session never reads lessons from after it —
-    check-ins made before the moment, performance lessons from earlier training
-    days. None = everything (now)."""
+    performance lessons from earlier training days. None = everything (now)."""
     ensure_schema()
     conn = gb._gym_db()
     rows = conn.execute("SELECT muscle_group, delta, session_id, kind, day, created_at "
@@ -109,9 +135,11 @@ def factors(exclude_session=None, known_at=None):
     cut = known_at and (known_at[0].strftime('%Y-%m-%d %H:%M:%S'), known_at[1])
     f = {g: 1.0 for g in GROUPS}
     for r in rows:
+        if r['kind'] == 'checkin':
+            continue                                      # D69: legacy permanent nudges are not read
         if exclude_session is not None and r['session_id'] == exclude_session:
             continue
-        if cut and (str(r['created_at']) > cut[0] if r['kind'] == 'checkin' else str(r['day']) >= cut[1]):
+        if cut and str(r['day']) >= cut[1]:
             continue
         if r['muscle_group'] in f:
             f[r['muscle_group']] *= 1.0 + float(r['delta'])
@@ -140,28 +168,79 @@ def due_series(start_h=-96, end_h=48, step_h=2, now=None, exclude_ids=()):
 
 
 def checkins(day=None):
+    """{group: feel} for one training day (default today)."""
     ensure_schema()
     d = day or gb.training_today()
     conn = gb._gym_db()
-    rows = conn.execute("SELECT muscle_group, delta FROM gym_recovery_events WHERE kind = 'checkin' AND day = ?",
-                        (d,)).fetchall()
+    rows = conn.execute("SELECT muscle_group, feel FROM gym_checkins WHERE day = ?", (d,)).fetchall()
     conn.close()
-    return {r['muscle_group']: ('sore' if r['delta'] > 0 else 'fresh') for r in rows}
+    return {r['muscle_group']: r['feel'] for r in rows}
 
 
-def set_checkin(group, feel, day=None):
-    """feel: 'sore' | 'fresh' | None (clear). One check-in per group per training day."""
-    if group not in GROUPS or feel not in (None, 'sore', 'fresh'):
+def set_checkin(group, feel, day=None, phases=None, now=None):
+    """feel: 'fresh' | 'normal' | 'sore' | None (clear). One answer per group per
+    training day; answering again replaces it, with a fresh snapshot.
+
+    The snapshot is the model's view the moment before this answer counts
+    (today's earlier answer removed first), so the row records what the model
+    predicted, not what the answer then made it say. phases: today's live
+    tags, as everywhere else."""
+    if group not in GROUPS or feel not in (None,) + tuple(CHECKIN_K):
         raise ValueError('bad check-in')
     ensure_schema()
     d = day or gb.training_today()
     conn = gb._gym_db()
-    conn.execute("DELETE FROM gym_recovery_events WHERE kind = 'checkin' AND day = ? AND muscle_group = ?", (d, group))
-    if feel:
-        conn.execute("INSERT INTO gym_recovery_events (muscle_group, day, kind, delta, note) VALUES (?, ?, 'checkin', ?, ?)",
-                     (group, d, CHECKIN[feel], feel))
+    conn.execute("DELETE FROM gym_checkins WHERE day = ? AND muscle_group = ?", (d, group))
     conn.commit()
     conn.close()
+    if not feel:
+        return None
+    now = now or datetime.utcnow()
+    snap = snapshot(group, Model(phases, now=now))
+    snap.update(muscle_group=group, day=d, feel=feel, at=now.strftime('%Y-%m-%d %H:%M:%S'),
+                model_version=CHECKIN_MODEL_VERSION)
+    cols = sorted(snap)
+    conn = gb._gym_db()
+    conn.execute("INSERT INTO gym_checkins (%s) VALUES (%s)" % (', '.join(cols), ', '.join('?' * len(cols))),
+                 [snap[c] for c in cols])
+    conn.commit()
+    conn.close()
+    return snap
+
+
+def snapshot(g, m):
+    """The model's view of group g in Model m: what a check-in is compared against."""
+    a, c, ratio, spike = m.acwr(g)
+    own = [(h, x, sid) for (h, d, _, sid, p) in m.deps if p == g and h <= m.now_h for x in (d[g],)]
+    t1 = [x for x in m.t1_marks(g) if x <= m.now_h]
+    last_direct = max((h for h, _, _ in own), default=None)
+    vol = eff = None
+    if last_direct is not None:
+        day = next(r['day'] for r in m.rows if r['id'] == max(own, key=lambda o: o[0])[2])
+        prior = _e1rm_prior(m.rows)
+        work = [r for r in m.rows if r['day'] == day and r['muscle_group'] == g and r['tier'] in BASE
+                and m.phase(r) != 'warm' and r['tracking_type'] != 'cardio' and _hours(_ts(r['recorded_at'])) <= m.now_h]
+        n = sum(int(r['n'] or 1) for r in work)
+        vol = float(n)
+        eff = round(sum(effort(r, prior.get(r['id'])) * int(r['n'] or 1) for r in work) / n, 3) if n else None
+    return {
+        'model_load': round(m.load(g), 1), 'model_fresh': round(m.fresh(g), 3),
+        'ready_in_h': round(m.ready_in_h(g), 1), 'systemic': round(m.systemic(), 1),
+        'hours_since_direct': round(m.now_h - last_direct, 2) if last_direct is not None else None,
+        'hours_since_t1': round(m.now_h - max(t1), 2) if t1 else None,
+        'last_volume': vol, 'last_effort': eff,
+        'acute': a, 'chronic': c, 'ratio': ratio,
+        'factor': round(m.factor[g], 3), 'recovery_h': round(m.rec[g], 1),
+    }
+
+
+def checkin_log(limit=500):
+    """Every stored check-in, newest first, for export and the calibration view."""
+    ensure_schema()
+    conn = gb._gym_db()
+    rows = conn.execute("SELECT * FROM gym_checkins ORDER BY at DESC, id DESC LIMIT ?", (int(limit),)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 # ── reading sets ─────────────────────────────────────────────────────────────
@@ -257,19 +336,47 @@ def deposits(rows, phases=None, exclude_ids=()):
     return out
 
 
-def _level(events, rec_h, t):
+def _drain(a, b, rec_h, wins=()):
+    """Load drained between epoch hours a and b. wins: [(start, end, k)]
+    check-in windows (D69), inside which the drain time is k x rec_h."""
+    if b <= a:
+        return 0.0
+    d = b - a
+    for s, e, k in wins:
+        o = min(b, e) - max(a, s)
+        if o > 0:
+            d += o * (1.0 / k - 1.0)
+    return d / rec_h * 100.0
+
+
+def _time_to_drain(amount, t, rec_h, wins=()):
+    """Hours from epoch hour t until `amount` load has drained."""
+    if amount <= 0:
+        return 0.0
+    cur, left = t, amount
+    for p in sorted({x for s, e, _ in wins for x in (s, e) if x > t}) + [None]:
+        k = next((k for s, e, k in wins if s <= cur < e), 1.0)
+        rate = 100.0 / (rec_h * k)
+        if p is None or (p - cur) * rate >= left:
+            return cur - t + left / rate
+        left -= (p - cur) * rate
+        cur = p
+    return cur - t
+
+
+def _level(events, rec_h, t, wins=()):
     """Linear-drain load at epoch hour t from [(h, amount)] sorted by h."""
     L, last = 0.0, None
     for h, a in events:
         if h > t:
             break
         if last is not None:
-            L = max(0.0, L - (h - last) / rec_h * 100.0)
+            L = max(0.0, L - _drain(last, h, rec_h, wins))
         L = min(100.0, L + a)
         last = h
     if last is None:
         return 0.0
-    return max(0.0, L - (t - last) / rec_h * 100.0)
+    return max(0.0, L - _drain(last, t, rec_h, wins))
 
 
 class Model:
@@ -278,6 +385,8 @@ class Model:
     def __init__(self, phases=None, exclude_ids=(), now=None, exclude_session_factor=None, known_at=None):
         ensure_schema()
         self.now = now or datetime.utcnow()
+        self.phases = phases or {}
+        self.excl = set(exclude_ids or ())
         self.rows = _rows(self.now - timedelta(days=WINDOW_DAYS))
         self.deps = deposits(self.rows, phases, exclude_ids)
         self.factor = factors(exclude_session_factor, known_at)
@@ -286,9 +395,48 @@ class Model:
         self.own = {g: [(h, d[g]) for h, d, _, _, p in self.deps if p == g] for g in GROUPS}   # direct work only
         self.sys = [(h, s) for h, _, s, _, _ in self.deps if s > 0]
         self.now_h = _hours(self.now)
+        self.wins, self.feel_now = self._checkin_windows()
+
+    def phase(self, r):
+        return self.phases.get(r['id'], r['phase'])
+
+    def t1_marks(self, g):
+        """Epoch hours of g's working T1 sets (warm-ups and ramps excluded)."""
+        return sorted(_hours(_ts(r['recorded_at'])) for r in self.rows
+                      if r['tier'] == 1 and r['muscle_group'] == g and r['id'] not in self.excl
+                      and self.phase(r) != 'warm')
+
+    def _checkin_windows(self):
+        """D69: {group: [(start, end, k)]} from check-ins made up to now. A window
+        lasts CHECKIN_TTL_H, and ends early at the group's next working T1 or
+        its next check-in. 'normal' (k = 1) opens no window but still ends one."""
+        conn = gb._gym_db()
+        rows = conn.execute("SELECT muscle_group, feel, at FROM gym_checkins WHERE at <= ? AND at >= ? ORDER BY at",
+                            (self.now.strftime('%Y-%m-%d %H:%M:%S'),
+                             (self.now - timedelta(days=WINDOW_DAYS)).strftime('%Y-%m-%d %H:%M:%S'))).fetchall()
+        conn.close()
+        per = {}
+        for r in rows:
+            if r['muscle_group'] in GROUPS and r['feel'] in CHECKIN_K:
+                per.setdefault(r['muscle_group'], []).append((_hours(_ts(r['at'])), CHECKIN_K[r['feel']], r['feel']))
+        wins, now_feel = {g: [] for g in GROUPS}, {}
+        for g, cs in per.items():
+            marks = self.t1_marks(g)
+            for i, (h, k, feel) in enumerate(cs):
+                end = h + CHECKIN_TTL_H
+                if i + 1 < len(cs):
+                    end = min(end, cs[i + 1][0])
+                nxt = next((x for x in marks if x > h), None)
+                if nxt is not None:
+                    end = min(end, nxt)
+                if k != 1.0 and end > h:
+                    wins[g].append((h, end, k))
+                if h <= self.now_h < end:
+                    now_feel[g] = (feel, k, end - self.now_h)
+        return wins, now_feel
 
     def load(self, g, t=None):
-        return _level(self.by_g[g], self.rec[g], self.now_h if t is None else t)
+        return _level(self.by_g[g], self.rec[g], self.now_h if t is None else t, self.wins[g])
 
     def systemic(self, t=None):
         return _level(self.sys, SYS_REC_H, self.now_h if t is None else t)
@@ -298,7 +446,7 @@ class Model:
 
     def ready_in_h(self, g):
         L = self.load(g)
-        return 0.0 if L <= READY else (L - READY) / 100.0 * self.rec[g]
+        return 0.0 if L <= READY else _time_to_drain(L - READY, self.now_h, self.rec[g], self.wins[g])
 
     def acwr(self, g):
         """Direct work only (helper spill would flag arms/core on every heavy week)."""
@@ -315,7 +463,7 @@ class Model:
         out = {}
         for g in GROUPS:
             past = [x for x in self.by_g[g] if x[0] <= self.now_h]
-            out[g] = [round(_level(self.by_g[g] if t <= self.now_h else past, self.rec[g], t), 1) for t in pts]
+            out[g] = [round(_level(self.by_g[g] if t <= self.now_h else past, self.rec[g], t, self.wins[g]), 1) for t in pts]
         sys_past = [x for x in self.sys if x[0] <= self.now_h]
         out['systemic'] = [round(_level(self.sys if t <= self.now_h else sys_past, SYS_REC_H, t), 1) for t in pts]
         return {'start_h': start_h, 'end_h': end_h, 'step_h': step_h, 'groups': out}
@@ -345,10 +493,39 @@ def state(phases=None, session_ids=()):
             'acute': a, 'chronic': c, 'ratio': ratio, 'spike': spike,
             'session': round(m.load(g) - base.load(g), 1) if base else 0.0,
             'checkin': ci.get(g),
+            # D69: the check-in window in force now (any day's), for look-ahead drawing.
+            'checkin_k': m.feel_now[g][1] if g in m.feel_now else 1.0,
+            'checkin_left_h': round(m.feel_now[g][2], 2) if g in m.feel_now else 0.0,
         }
     return {'groups': groups, 'systemic': round(m.systemic(), 1),
             'systemic_session': round(m.systemic() - base.systemic(), 1) if base else 0.0,
-            'ready_line': READY, 'loaded_line': LOADED, 'systemic_weight': SYS_WEIGHT}
+            'ready_line': READY, 'loaded_line': LOADED, 'systemic_weight': SYS_WEIGHT, 'sys_rec_h': SYS_REC_H}
+
+
+def overview(phases=None, ramps=()):
+    """One Model, read every way the recovery views need: the 4-days-back /
+    2-days-ahead series, each clock group's due band, and each group's now.
+    phases / ramps: today's live tags and its T1 ramps (as the load sheet)."""
+    from .programs.cycle import CYCLE_HOURS
+    m = Model(phases)
+    out = m.series()
+    out['clock'] = due_series(out['start_h'], out['end_h'], out['step_h'], now=m.now, exclude_ids=ramps)
+    out['recovery_h'] = {g: round(v, 1) for g, v in m.rec.items()}
+    ci = checkins()
+    now = {}
+    for g in GROUPS:
+        a, c, ratio, spike = m.acwr(g)
+        rin = m.ready_in_h(g)
+        now[g] = {'load': round(m.load(g), 1), 'ready': m.load(g) <= READY, 'ready_in_h': round(rin, 2),
+                  'ready_at': _local(m.now + timedelta(hours=rin)) if rin > 0 else None,
+                  'recovery_h': round(m.rec[g], 1), 'factor': round(m.factor[g], 3),
+                  'checkin': ci.get(g), 'spike': spike, 'ratio': ratio,
+                  'checkin_k': m.feel_now[g][1] if g in m.feel_now else 1.0,
+                  'checkin_left_h': round(m.feel_now[g][2], 2) if g in m.feel_now else 0.0}
+    out.update(now=now, systemic=round(m.systemic(), 1), ready_line=READY, loaded_line=LOADED,
+               cycle_h=CYCLE_HOURS, now_utc=m.now.strftime('%Y-%m-%d %H:%M:%S'),
+               checkin_k=CHECKIN_K, checkin_ttl_h=CHECKIN_TTL_H, sys_rec_h=SYS_REC_H)
+    return out
 
 
 # ── learning from performance (stamped at finish) ────────────────────────────
@@ -364,6 +541,8 @@ def learn_from_session(session_id, sets, tags):
             and (s.get('weight_kg') or 0) > 0 and 0 < (s.get('reps') or 0) <= E1RM_MAX_REPS]
     conn = gb._gym_db()
     conn.execute("DELETE FROM gym_recovery_events WHERE kind = 'perf' AND session_id = ?", (session_id,))
+    conn.execute("UPDATE gym_checkins SET outcome_perf = NULL, outcome_session = NULL WHERE outcome_session = ?",
+                 (session_id,))
     conn.commit()
     conn.close()
     if not work:
@@ -399,6 +578,7 @@ def learn_from_session(session_id, sets, tags):
         if not verdicts:
             continue
         perf, L0 = max(verdicts), m.load(g)
+        _label_checkins(g, session_id, t0, perf)
         delta = PERF_STEP if (L0 <= READY and perf < PERF_LOW) else (-PERF_STEP if (L0 > READY and perf >= PERF_HIGH) else 0.0)
         if delta:
             conn = gb._gym_db()
@@ -409,6 +589,25 @@ def learn_from_session(session_id, sets, tags):
             conn.close()
             out[g] = delta
     return out
+
+
+def _label_checkins(g, session_id, t0, perf, max_days=14):
+    """D69: a check-in's outcome is the NEXT T1 for its group: e1RM against the
+    lift's recent level. Labels the group's check-ins made since its previous
+    working T1 (at most max_days back) and before this session began."""
+    s0 = t0.strftime('%Y-%m-%d %H:%M:%S')
+    floor = (t0 - timedelta(days=max_days)).strftime('%Y-%m-%d %H:%M:%S')
+    conn = gb._gym_db()
+    prev = conn.execute(
+        "SELECT MAX(p.recorded_at) AS t FROM gym_progression p JOIN gym_exercises e ON e.id = p.exercise_id "
+        "WHERE e.tier = 1 AND e.muscle_group = ? AND (p.session_id IS NULL OR p.session_id != ?) "
+        "AND (p.phase IS NULL OR p.phase != 'warm') AND p.recorded_at < ?", (g, session_id, s0)).fetchone()
+    since = max(floor, str(prev['t'])[:19].replace('T', ' ')) if prev and prev['t'] else floor
+    conn.execute("UPDATE gym_checkins SET outcome_perf = ?, outcome_session = ? "
+                 "WHERE muscle_group = ? AND at < ? AND at > ? AND (outcome_session IS NULL OR outcome_session = ?)",
+                 (round(perf, 3), session_id, g, s0, since, session_id))
+    conn.commit()
+    conn.close()
 
 
 def _recent_level(exercise_id, day, sessions=3):

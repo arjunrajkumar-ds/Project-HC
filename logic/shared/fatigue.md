@@ -61,8 +61,24 @@ Each group's drain time is multiplied by a learned factor, clamped to 0.5–2×.
 
 | Source | Nudge | Rule |
 |---|---|---|
-| Check-in (start screen) | sore **+15%** / fresh **−15%** | One per group per training day; tap again to change it or clear it. |
 | Performance (at finish) | **+5%** / **−5%** | For each T1 lift, today's best e1RM is compared with its best over its last 3 sessions. This only counts if today's top weight is at least 95% of those sessions' top weight, so a planned light day teaches nothing. **+5%** if the group was ready (≤ 35) at the session's first set and you came in under 93%. **−5%** if it was still loaded and you hit ≥ 98%. One event per session and group, replaced (never stacked) if the session is re-stamped. |
+
+Check-ins no longer nudge the factor (D69, below). Events of the old `checkin` kind are ignored.
+
+## 3b · Check-ins (D69)
+
+**Fresh / normal / sore**, one per group per training day; tap again to change it or clear it.
+
+| Answer | Effect |
+|---|---|
+| sore | the group drains **15% slower** (`k = 1.15`) |
+| fresh | the group drains **15% faster** (`k = 0.85`) |
+| normal | no change; it says the model was right, and ends an earlier window |
+
+- The window starts **when you answer** and ends at the earliest of **72 h**, the group's **next working T1**, or its **next check-in**. Warm-ups and T2/T3 work don't end it.
+- Load already shed is never redrawn: inside the window the drain runs at `100 / (rec_h × k)` per hour, outside it at `100 / rec_h`. Ready times stretch or shrink to match. Nothing compounds.
+- **Data for learning.** Each answer is a row in `gym_checkins` with the model's view the moment before it counted: `model_load`, `model_fresh`, `ready_in_h`, `systemic`, `hours_since_direct`, `hours_since_t1`, `last_volume`, `last_effort`, `acute`, `chronic`, `ratio`, `factor`, `recovery_h`, `model_version` (plus empty `sleep` and `note`). When the group's next working T1 is stamped, its e1RM ratio against the last 3 sessions goes into `outcome_perf` (and `outcome_session`), for every check-in since the previous T1 (14 days at most). Re-stamping gives the same labels.
+- `GET /api/gym/fatigue/checkins` lists them; `?format=csv` downloads them.
 
 ## 4 · Acute : chronic (D48)
 
@@ -91,6 +107,9 @@ The clock itself is unchanged: strict, `CYCLE_HOURS` (48 h since D55), reset onl
 | Where | What |
 |---|---|
 | Start screen | Each clock quadrant gets a **load wedge** from the centre, and a dashed ring marks ready. The centre counts groups that are **due and ready**; a thin violet arc around it is systemic load. Tiles show a load bar, "ready Thu 09:10", a spike tag and the **how does it feel?** check-in. A line says whether clock and load agree, and if not, why the pick changed. Arms and core sit underneath, since they're standing goals. |
+| Home · Recovery (D71) | Top of the gym section, above This week. One strip per group from 4 days back to 2 ahead: solid for what happened, dashed for the drain if you rest, the ready line and a now line. One crosshair reads every group at the hour under the finger. Each row ends with Ready or the ready time and the load (with ±15% while a check-in counts). Tap a group's name for fresh / normal / sore. |
+| Cockpit · load radar (W-01, D71) | A load wedge per group, each cycle group's 48 h clock on the bezel, body load in the hub, #1 / #2 or REC on the labels. The knob looks ahead up to 48 h if you rest (drag, arrows, Home / End); a tap anywhere else opens the load sheet. |
+| T1 group picker | Each group row: load line and fresh / normal / sore. A chip saves the check-in without picking the group. |
 | Load sheet (tap the clock centre) | Per group plus body, from 4 days back to 2 days ahead in 2 h steps: solid for what happened, dashed for the drain if you rest. **Gold** marks stretches that are due and ready, red ones due but still loaded, and ▼ marks a T1 set. Below that: the ranking table (since T1, overdue, fresh², score, clock rank), big-week notes and learned recovery times. |
 | Receipt | **Load this session**: one bar per group showing what was carried in and what was added, plus body. |
 | Finish (Dusk) | **Ready again**: each still-loaded group with the time it's ready. |
@@ -98,7 +117,8 @@ The clock itself is unchanged: strict, `CYCLE_HOURS` (48 h since D55), reset onl
 API:
 - `program.fatigue` comes with every live state.
 - `GET /api/gym/fatigue/series` feeds the sheet.
-- `POST /api/gym/fatigue/checkin {group, feel}`.
+- `POST /api/gym/fatigue/checkin {group, feel, view?}`: feel is `fresh`, `normal`, `sore` or null to clear. With `view: "home"` it answers with the recovery overview the Home strips draw; otherwise with the live Train state.
+- `GET /api/gym/fatigue/checkins[?format=csv]`: the check-ins with their snapshots and outcomes.
 
 ## 7 · Considered, not built
 

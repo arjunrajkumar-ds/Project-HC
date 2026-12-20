@@ -66,7 +66,29 @@ body.ck .backdate-banner { margin-bottom: 6px; }
 .ck-screw { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a3f47, #15181c); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.6); }
 .ck-screw.a { top: 6px; right: 6px; } .ck-screw.c { bottom: 6px; left: 6px; }
 
-/* W-01 clocks */
+/* W-01 load radar (D69): wedges = load, bezel = 48 h clock, hub = whole body, knob = look ahead */
+.ck-rd { display: block; width: 100%; max-width: 340px; height: auto; margin: 2px auto 0; overflow: visible; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.ck-rd text { font-family: var(--ck-mono); }
+.ck-rd-nm { font-size: 9px; font-weight: 600; letter-spacing: .1em; }
+.ck-rd-st { font-size: 9px; }
+.ck-rd-b { font-size: 7.5px; font-weight: 700; }
+.ck-rd-hub { font-size: 15px; font-weight: 700; fill: #e9edf2; }
+.ck-rd-hk { font-size: 7px; letter-spacing: .14em; fill: #b9a3d6; }
+.ck-rd-kt { font-size: 7px; font-weight: 700; fill: #050608; pointer-events: none; }
+.ck-rd-knob { cursor: grab; touch-action: none; outline: none; }
+.ck-rd.drag, .ck-rd.drag .ck-rd-knob { cursor: grabbing; }
+.ck-rd-knob:focus-visible circle:nth-child(2) { stroke: #8fd0ff; }
+.ck-rd-ro { display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px 0; font: 500 9px/1.4 var(--ck-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-sub); }
+.ck-rd-ro b { color: var(--text-strong); font-weight: 600; }
+.ck-rd-ro { flex-wrap: wrap; row-gap: 2px; }
+.ck-rd-ro > span:last-child { margin-left: auto; white-space: nowrap; }   /* the time stays one phrase; it drops a line before it breaks */
+.ck-rd-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 8px 2px; font: 500 8.5px/1 var(--ck-mono); color: var(--ink-sub); }
+.ck-rd-leg i { display: inline-block; width: 12px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.ck-rd-leg i.r { width: 8px; height: 8px; border: 1px dashed #48d17a; border-radius: 50%; }
+.ck-rd-leg i.b { height: 5px; border-radius: 3px; background: #7b8490; }
+.ck-rd-leg i.k { width: 8px; height: 8px; border-radius: 50%; background: #e9edf2; }
+
+/* W-01 clocks (retired by the radar; kept for any cached page) */
 .ck-clocks { padding: 8px 6px 6px; }
 .ck-clocks .ck-w-h { padding: 0 6px; }
 .ck-clk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }

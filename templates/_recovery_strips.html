@@ -1,0 +1,190 @@
+{# ── Recovery strips — Home (D69, concept 01). Profile-1 only (capability
+   'gym_panels'), today only. Expects fatigue = fatigue.overview(): the load
+   series 4 days back to 2 ahead (2 h steps), each group's now, and the
+   check-in constants.
+
+   One small chart per muscle group: what happened (solid), the drain if you
+   rest (dashed), the ready line, and now. Drag across any strip: one
+   crosshair reads every group at that hour. Tap a group's name for the
+   one-tap check-in (fresh / normal / sore), which is stored with the model's
+   view at that moment. Load is one cyan ramp (dark → ice); groups are always
+   named, never told apart by colour alone. #}
+<style>
+.rs-r { font: 500 10px/1 var(--font-mono); letter-spacing: .06em; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-rows { position: relative; display: flex; flex-direction: column; }
+.rs-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 76px; align-items: center; gap: 10px; min-height: 46px; }
+.rs-row + .rs-row, .rs-ci + .rs-row { border-top: 1px solid #14171c; }
+.rs-g { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 44px; justify-content: center;
+    padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: transform 140ms cubic-bezier(.23,1,.32,1); }
+.rs-g:active { transform: scale(.97); }
+.rs-g b { display: flex; align-items: center; gap: 7px; font: 500 13px/1.1 var(--font-sans); color: var(--text-strong); }
+.rs-g b i { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.rs-g small { font: 600 8px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dimmer); padding-left: 14px; }
+.rs-g small.fresh { color: #48d17a; } .rs-g small.sore { color: #f0b45f; } .rs-g small.normal { color: var(--muted); }
+.rs-g[aria-expanded="true"] small { color: var(--text-strong); }
+.rs-sv { display: block; width: 100%; height: 36px; touch-action: pan-y; cursor: crosshair; }
+.rs-st { text-align: right; font: 500 11px/1.35 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.rs-st b { color: var(--text-strong); font-weight: 600; }
+.rs-st small { display: block; font-size: 9px; color: var(--dim); }
+.rs-st .led { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+.rs-st .led.ok { background: #48d17a; box-shadow: 0 0 5px rgba(72,209,122,.55); }
+.rs-st .led.rec { background: #8fd0ff; } .rs-st .led.hot { background: #d6f0ff; box-shadow: 0 0 5px rgba(143,208,255,.6); }
+.rs-ci { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms cubic-bezier(.23,1,.32,1); }
+.rs-ci.on { grid-template-rows: 1fr; }
+.rs-ci > div { overflow: hidden; }
+.rs-ci-in { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 2px 0 12px 14px; }
+.rs-ci-in p { margin: 0; font: 500 10px/1.45 var(--font-mono); color: var(--dim); min-width: 0; flex: 1 1 140px; }
+.rs-feel { display: inline-flex; gap: 4px; flex: none; }
+.rs-feel button { min-height: 36px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--dim); cursor: pointer;
+    font: 600 9px/1 var(--font-mono); letter-spacing: .1em; -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms cubic-bezier(.23,1,.32,1), background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+.rs-feel button:active { transform: scale(.95); }
+.rs-feel button.on.fresh { color: #48d17a; border-color: rgba(72,209,122,.5); background: rgba(72,209,122,.1); }
+.rs-feel button.on.normal { color: var(--text-strong); border-color: #3a414c; background: rgba(255,255,255,.05); }
+.rs-feel button.on.sore { color: #f0b45f; border-color: rgba(240,180,95,.5); background: rgba(240,180,95,.1); }
+.rs-feel button[disabled] { opacity: .5; }
+.rs-x { display: grid; grid-template-columns: 84px minmax(0, 1fr) 76px; gap: 10px; margin-top: 6px; }
+.rs-x div { display: flex; justify-content: space-between; font: 500 9px/1 var(--font-mono); color: var(--dimmer); }
+.rs-x div span:nth-child(3) { color: var(--muted); }
+.rs-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    font: 500 9px/1.3 var(--font-mono); color: var(--dim); }
+.rs-leg svg { vertical-align: -1px; margin-right: 5px; }
+.rs-tip { position: absolute; z-index: 3; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: rgba(10,12,15,.96);
+    border: 1px solid var(--border-bright); box-shadow: 0 8px 24px rgba(0,0,0,.5); font: 500 10px/1.55 var(--font-mono); color: var(--muted);
+    white-space: pre; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease; }
+.rs-tip.on { opacity: 1; transform: none; }
+.rs-tip b { color: var(--text-strong); font-weight: 600; }
+.rs-err { font: 500 10px/1.3 var(--font-mono); color: #e07a7a; margin-top: 6px; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .rs-ci { transition: none; } .rs-tip { transition: none; transform: none; } }
+</style>
+<section class="hv-card hv-c8 rs" id="rs" aria-labelledby="rs-h">
+  <div class="hv-h"><h2 id="rs-h">Recovery</h2><span class="rs-r" id="rs-r" aria-live="polite">drag to read</span></div>
+  <div class="rs-rows" id="rs-rows"></div>
+  <div class="rs-x" aria-hidden="true"><span></span><div><span>−4d</span><span>−2d</span><span>now</span><span>+2d</span></div><span></span></div>
+  <div class="rs-leg" id="rs-leg"></div>
+  <div class="rs-err" id="rs-err" role="status"></div>
+</section>
+<script>
+(function () {
+  'use strict';
+  var RS = {{ fatigue | tojson }};
+  var G = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'];
+  var COL = {chest: '#e07a7a', back: '#6b93c9', legs: '#7fb069', shoulders: '#d4a574', arms: '#6bb0a8', core: '#a785c2'};
+  var LBL = {chest: 'Chest', back: 'Back', legs: 'Legs', shoulders: 'Shoulders', arms: 'Arms', core: 'Core'};
+  var STOPS = [[0, [29, 52, 66]], [50, [79, 143, 179]], [80, [143, 208, 255]], [100, [214, 240, 255]]];
+  var W = 200, H = 36, open = null, busy = false;
+  var $ = function (id) { return document.getElementById(id); };
+  function ramp(l) { l = Math.max(0, Math.min(100, l));
+    for (var i = 1; i < STOPS.length; i++) { var a = STOPS[i - 1][0], ca = STOPS[i - 1][1], b = STOPS[i][0], cb = STOPS[i][1];
+      if (l <= b) { var t = (l - a) / (b - a); return 'rgb(' + ca.map(function (v, k) { return Math.round(v + (cb[k] - v) * t); }).join(',') + ')'; } }
+    return 'rgb(214,240,255)'; }
+  // The page may be older than the data (a kept copy, a phone left open): read
+  // "now" where it is, along the projected drain, rather than where it was.
+  function elapsed() { var t = Date.parse(RS.now_utc.replace(' ', 'T') + 'Z'); return isNaN(t) ? 0 : Math.max(0, (Date.now() - t) / 36e5); }
+  function n() { return RS.groups.chest.length; }
+  function idxOf(h) { return (h - RS.start_h) / RS.step_h; }
+  function at(g, i) { var v = RS.groups[g], lo = Math.max(0, Math.min(v.length - 1, Math.floor(i))), hi = Math.min(v.length - 1, lo + 1), f = i - lo; return v[lo] + (v[hi] - v[lo]) * Math.max(0, Math.min(1, f)); }
+  function x(i) { return i / (n() - 1) * W; }
+  function y(v) { return H - 2 - v / 100 * (H - 6); }
+  function when(h) { var d = new Date(Date.now() + h * 36e5), t = d.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'}).replace(' ', '').toLowerCase();
+    var days = Math.round((new Date(d.toDateString()) - new Date(new Date().toDateString())) / 864e5);
+    return (days === 0 ? 'today ' : days === 1 ? 'tmrw ' : days === -1 ? 'yday ' : d.toLocaleDateString('en-AU', {weekday: 'short'}) + ' ') + t; }
+  function fmtH(h) { return h < 1 ? Math.max(1, Math.round(h * 60)) + 'm' : h < 48 ? Math.round(h) + 'h' : Math.round(h / 24) + 'd'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+
+  function strip(g, e) {
+    var v = RS.groups[g], N = n(), ni = idxOf(0), nowI = idxOf(e), peak = Math.max.apply(null, v.slice(0, Math.floor(ni) + 1).concat([1]));
+    var past = [], fut = [], i;
+    for (i = 0; i <= Math.floor(nowI); i++) past.push([x(i), y(v[i])]);
+    past.push([x(nowI), y(at(g, nowI))]);
+    fut.push([x(nowI), y(at(g, nowI))]);
+    for (i = Math.ceil(nowI); i < N; i++) if (i > nowI) fut.push([x(i), y(v[i])]);
+    var pt = function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); };
+    var area = 'M0 ' + H + ' L' + past.map(pt).join(' L') + ' L' + x(nowI).toFixed(1) + ' ' + H + ' Z';
+    var hi = ramp(Math.max(peak, 55)), RL = RS.ready_line;
+    return '<svg class="rs-sv" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true" data-g="' + g + '">'
+      + '<defs><linearGradient id="rs-gr-' + g + '" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="' + ramp(5) + '" stop-opacity=".25"/><stop offset="1" stop-color="' + ramp(Math.max(peak, 40)) + '" stop-opacity=".9"/></linearGradient></defs>'
+      + '<line x1="0" x2="' + W + '" y1="' + y(RL) + '" y2="' + y(RL) + '" stroke="#3f4651" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>'
+      + '<path d="' + area + '" fill="url(#rs-gr-' + g + ')"/>'
+      + '<path d="M' + past.map(pt).join(' L') + '" fill="none" stroke="' + hi + '" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+      + '<path d="M' + fut.map(pt).join(' L') + '" fill="none" stroke="' + ramp(70) + '" stroke-width="1.5" stroke-dasharray="3 3" opacity=".8" vector-effect="non-scaling-stroke"/>'
+      + '<line x1="' + x(nowI).toFixed(1) + '" x2="' + x(nowI).toFixed(1) + '" y1="0" y2="' + H + '" stroke="#edf0f3" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>'
+      + '<line class="rs-xh" x1="0" x2="0" y1="0" y2="' + H + '" stroke="#8fd0ff" vector-effect="non-scaling-stroke" opacity="0"/></svg>';
+  }
+  function status(g, e) {
+    var f = RS.now[g], L = at(g, idxOf(e)), RL = RS.ready_line, rin = Math.max(0, (f.ready_in_h || 0) - e);
+    var led = L <= RL ? 'ok' : L > RS.loaded_line ? 'hot' : 'rec';
+    return '<span class="led ' + led + '"></span>' + (L <= RL || rin <= 0 ? '<b>Ready</b>' : '<b>' + esc(when(rin).replace('today ', '')) + '</b>')
+      + '<small>load ' + Math.round(L) + (f.checkin_k && f.checkin_k !== 1 && f.checkin_left_h > e ? ' · ' + (f.checkin_k > 1 ? '+' : '−') + Math.round(Math.abs(f.checkin_k - 1) * 100) + '%' : '') + '</small>';
+  }
+  function ask(g) { var pl = g === 'legs' || g === 'shoulders' || g === 'arms'; return 'How ' + (pl ? 'do' : 'does') + ' your ' + LBL[g].toLowerCase() + ' feel today?'; }
+  function feelLine(g) { return RS.now[g].checkin || 'check in'; }
+  function render() {
+    var e = elapsed(), rows = '';
+    G.forEach(function (g) {
+      var f = RS.now[g], isOpen = open === g;
+      rows += '<div class="rs-row" data-g="' + g + '">'
+        + '<button type="button" class="rs-g" aria-expanded="' + isOpen + '" aria-controls="rs-ci-' + g + '" onclick="rsOpen(\'' + g + '\')">'
+        + '<b><i style="background:' + COL[g] + '"></i>' + LBL[g] + '</b><small class="' + (f.checkin || '') + '">' + feelLine(g) + '</small></button>'
+        + strip(g, e) + '<div class="rs-st">' + status(g, e) + '</div></div>'
+        + '<div class="rs-ci' + (isOpen ? ' on' : '') + '" id="rs-ci-' + g + '"><div><div class="rs-ci-in">'
+        + '<p>' + ask(g) + ' Sore or fresh shifts recovery 15% for up to 3 days.</p>'
+        + '<div class="rs-feel" role="group" aria-label="' + ask(g) + '">'
+        + ['fresh', 'normal', 'sore'].map(function (v) { return '<button type="button" class="' + v + (f.checkin === v ? ' on' : '') + '" aria-pressed="' + (f.checkin === v) + '"' + (isOpen ? '' : ' tabindex="-1"') + ' onclick="rsFeel(\'' + g + '\',\'' + v + '\')">' + v.toUpperCase() + '</button>'; }).join('')
+        + '</div></div></div></div>';
+    });
+    $('rs-rows').innerHTML = rows + '<div class="rs-tip" id="rs-tip" aria-hidden="true"></div>';
+    $('rs-r').textContent = e > 1.5 ? 'as of ' + when(-e).replace('today ', '') : 'drag to read';
+    $('rs-leg').innerHTML = '<span><svg width="16" height="8"><rect width="16" height="8" rx="2" fill="' + ramp(70) + '" opacity=".8"/></svg>load 0–100</span>'
+      + '<span><svg width="16" height="6"><line x1="0" x2="16" y1="3" y2="3" stroke="' + ramp(70) + '" stroke-dasharray="3 3"/></svg>if you rest</span>'
+      + '<span><svg width="16" height="6"><line x1="0" x2="16" y1="3" y2="3" stroke="#3f4651" stroke-dasharray="2 3"/></svg>ready ≤ ' + RS.ready_line + '</span>';
+  }
+  window.rsOpen = function (g) {
+    open = open === g ? null : g;
+    document.querySelectorAll('#rs .rs-ci').forEach(function (el) {
+      var on = el.id === 'rs-ci-' + open; el.classList.toggle('on', on);
+      el.querySelectorAll('button').forEach(function (b) { b.tabIndex = on ? 0 : -1; });
+    });
+    document.querySelectorAll('#rs .rs-g').forEach(function (b) { b.setAttribute('aria-expanded', b.closest('.rs-row').dataset.g === open); });
+  };
+  window.rsFeel = function (g, feel) {
+    if (busy) return;
+    var f = RS.now[g], prev = f.checkin, next = prev === feel ? null : feel;
+    f.checkin = next; busy = true; render(); $('rs-err').textContent = '';
+    fetch('/api/gym/fatigue/checkin', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window._csrf},
+      body: JSON.stringify({group: g, feel: next, view: 'home'})})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (r) {
+        if (!r.ok || !r.d.fatigue) throw new Error((r.d && r.d.error) || 'failed');
+        RS = r.d.fatigue; busy = false; render();
+        if (navigator.vibrate) navigator.vibrate(8);
+      })
+      .catch(function () { f.checkin = prev; busy = false; render(); $('rs-err').textContent = 'Could not save the check-in. Try again.'; });
+  };
+
+  // One crosshair reads every group at the hour under the finger.
+  var card = $('rs');
+  function read(ev) {
+    var sv = card.querySelector('.rs-sv'); if (!sv) return;
+    var r = sv.getBoundingClientRect(), t = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), N = n(), i = Math.round(t * (N - 1)), h = RS.start_h + i * RS.step_h;
+    card.querySelectorAll('.rs-xh').forEach(function (l) { l.setAttribute('x1', x(i)); l.setAttribute('x2', x(i)); l.setAttribute('opacity', 1); });
+    var e = elapsed(), rel = h - e, lbl = Math.abs(rel) < RS.step_h / 2 ? 'now' : when(rel);
+    $('rs-r').textContent = lbl + (h > e ? ' · if you rest' : '');
+    var tip = $('rs-tip'), box = $('rs-rows').getBoundingClientRect();
+    tip.innerHTML = '<b>' + esc(lbl) + '</b>\n' + G.map(function (g) { return (LBL[g] + '          ').slice(0, 10) + '<b>' + String(Math.round(RS.groups[g][i])).padStart(3) + '</b>'; }).join('\n');
+    tip.classList.add('on');
+    var tw = tip.offsetWidth, cx = ev.clientX - box.left, left = cx + 14 + tw > box.width ? cx - tw - 14 : cx + 14;
+    tip.style.left = Math.max(0, left) + 'px'; tip.style.top = '0px';
+  }
+  function end() { var tip = $('rs-tip'); if (tip) tip.classList.remove('on');
+    card.querySelectorAll('.rs-xh').forEach(function (l) { l.setAttribute('opacity', 0); });
+    $('rs-r').textContent = elapsed() > 1.5 ? 'as of ' + when(-elapsed()).replace('today ', '') : 'drag to read'; }
+  card.addEventListener('pointermove', function (ev) { if (ev.target.closest && ev.target.closest('.rs-sv')) read(ev); else if (ev.pointerType === 'mouse') end(); });
+  card.addEventListener('pointerdown', function (ev) { if (ev.target.closest && ev.target.closest('.rs-sv')) read(ev); });
+  card.addEventListener('pointerleave', end);
+  card.addEventListener('pointerup', function (ev) { if (ev.pointerType !== 'mouse') end(); });
+  card.addEventListener('pointercancel', end);
+  render();
+})();
+</script>

@@ -53,12 +53,13 @@ SCHEMES = {
 # D64: the lowest TWO-SET rung in a tier's slice, or None when it has none.
 # A two-set day counts exactly when it reaches this; T1 has none (the grid puts
 # 2 sets only at 10 and 12 reps, outside T1's range) and uses the volume credit
-# in `two_set_credit` instead.
-def short_bar(tier):
-    twos = [r for (s, r) in rungs(tier) if s == 2]
+# in `two_set_credit` instead. A per-exercise scheme (D70) decides for itself.
+def short_bar(tier, scheme=None):
+    twos = [r for (s, r) in rungs(tier, 'weight_reps', scheme) if s == 2]
     return min(twos) if twos else None
 TIME_SETS = (3, 6)
 TIME_SECS = (30, 45, 60)
+MIN_RUNGS = 3                           # D70: an override keeps a ladder to climb
 
 
 def is_timed(tracking_type):
@@ -76,18 +77,81 @@ def schema_kind(tier, tracking_type, muscle_group=None):
     return None
 
 
-def rungs(tier, tracking_type='weight_reps'):
-    """Ordered rungs as (sets, target) pairs; target is reps, or seconds if timed."""
+def cells(tracking_type='weight_reps'):
+    """Every scheme an exercise could allow: the master GRID, or the timed grid."""
     if is_timed(tracking_type):
-        if tier not in SCHEMES:
-            return []
-        pairs = [(s, sec) for s in range(TIME_SETS[0], TIME_SETS[1] + 1) for sec in TIME_SECS]
-    else:
-        sl = SCHEMES.get(tier)
-        if not sl:
-            return []
-        pairs = [(s, r) for s in sl['sets'] for r in sl['reps'] if r in GRID.get(s, ())]
+        return [(s, sec) for s in range(TIME_SETS[0], TIME_SETS[1] + 1) for sec in TIME_SECS]
+    return [(s, r) for s in sorted(GRID) for r in GRID[s]]
+
+
+def _volume_order(pairs):
     return sorted(pairs, key=lambda p: (p[0] * p[1], p[0]))
+
+
+def rungs(tier, tracking_type='weight_reps', scheme=None):
+    """Ordered rungs as (sets, target) pairs; target is reps, or seconds if timed.
+
+    scheme: a per-exercise override (D70), the pairs it allows. Cells off the
+    grid are dropped; an override left with fewer than MIN_RUNGS falls back to
+    the tier's slice, so a ladder always exists. Tiers without a ladder (Fa Jin,
+    cardio) never get one from an override."""
+    if tier not in SCHEMES:
+        return []
+    if scheme:
+        valid = set(cells(tracking_type))
+        pairs = {tuple(p) for p in scheme if tuple(p) in valid}
+        if len(pairs) >= MIN_RUNGS:
+            return _volume_order(pairs)
+    if is_timed(tracking_type):
+        pairs = cells(tracking_type)
+    else:
+        sl = SCHEMES[tier]
+        pairs = [(s, r) for s in sl['sets'] for r in sl['reps'] if r in GRID.get(s, ())]
+    return _volume_order(pairs)
+
+
+def parse_scheme(value, tracking_type='weight_reps'):
+    """engagement.schemes -> [(sets, target)] on the grid, or None.
+
+    Accepts labels ("3×5", "3x5", "3×30s") or [sets, target] pairs. Anything
+    off the grid is dropped; None when nothing usable is left."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    valid, out = set(cells(tracking_type)), set()
+    for v in value:
+        try:
+            if isinstance(v, str):
+                a, b = v.lower().replace('×', 'x').rstrip('s').split('x')
+                pair = (int(a), int(b))
+            else:
+                pair = (int(v[0]), int(v[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+        if pair in valid:
+            out.add(pair)
+    return _volume_order(out) or None
+
+
+def scheme_of(ex):
+    """The exercise's own allowed schemes (D70), or None for its tier's slice."""
+    if not ex:
+        return None
+    sc = parse_scheme(_engagement(ex).get('schemes'), ex.get('tracking_type') or 'weight_reps')
+    return sc if sc and len(sc) >= MIN_RUNGS else None
+
+
+def rungs_for(ex):
+    """The ladder one exercise climbs: its override, else its tier's slice."""
+    return rungs(ex.get('tier'), ex.get('tracking_type') or 'weight_reps', scheme_of(ex))
+
+
+def schemes_by_id(ids=None):
+    """{exercise id: scheme or None} in one read, for callers holding only ids."""
+    conn = gb._gym_db()
+    rows = conn.execute("SELECT id, tier, tracking_type, engagement FROM gym_exercises").fetchall()
+    conn.close()
+    want = set(ids) if ids is not None else None
+    return {r['id']: scheme_of(dict(r)) for r in rows if want is None or r['id'] in want}
 
 
 def rung_label(rung, tracking_type='weight_reps'):
@@ -106,7 +170,7 @@ def _value(s, tracking_type):
     return int(s.get('reps') or 0)
 
 
-def two_set_credit(tier, tracking_type, values):
+def two_set_credit(tier, tracking_type, values, scheme=None):
     """D64: the rung index a qualifying TWO-SET day banks, or None.
 
     Only for a tier whose slice has no two-set rung — in practice T1, because
@@ -120,9 +184,9 @@ def two_set_credit(tier, tracking_type, values):
     banks `4x4` and 2x10 banks `4x5` — equal volume, which is the whole
     justification; the tally will read as a 4-set rung on a 2-set day.
     """
-    if is_timed(tracking_type) or short_bar(tier) is not None or len(values) != 2:
+    if is_timed(tracking_type) or short_bar(tier, scheme) is not None or len(values) != 2:
         return None
-    rs = rungs(tier, tracking_type)
+    rs = rungs(tier, tracking_type, scheme)
     if not rs:
         return None
     low = min(values)
@@ -134,35 +198,35 @@ def two_set_credit(tier, tracking_type, values):
     return max(fits)[2] if fits else None
 
 
-def day_passes(tier, tracking_type, values):
+def day_passes(tier, tracking_type, values, scheme=None):
     """0/1 per rung: does one day's list of rep (or second) values, all at ONE
     weight, meet each rung's full prescription?
 
     A qualifying two-set day additionally banks one rung by volume (D64, see
     two_set_credit) for tiers that have no two-set rung of their own."""
     out = [1 if sum(1 for v in values if v >= target) >= need else 0
-           for (need, target) in rungs(tier, tracking_type)]
-    credit = two_set_credit(tier, tracking_type, values)
+           for (need, target) in rungs(tier, tracking_type, scheme)]
+    credit = two_set_credit(tier, tracking_type, values, scheme)
     if credit is not None:
         out[credit] = 1
     return out
 
 
-def passes_by_weight(tier, tracking_type, sets):
+def passes_by_weight(tier, tracking_type, sets, scheme=None):
     """{weight: [0/1 per rung]} for one exercise's working sets on one day."""
     by = {}
     for s in sets:
         by.setdefault(wkey(s.get('weight_kg')), []).append(_value(s, tracking_type))
-    return {w: day_passes(tier, tracking_type, vals) for w, vals in by.items()}
+    return {w: day_passes(tier, tracking_type, vals, scheme) for w, vals in by.items()}
 
 
-def best_for_day(tier, tracking_type, sets):
+def best_for_day(tier, tracking_type, sets, scheme=None):
     """The weight that got furthest today, for phase progress and display.
 
     Returns {weight, passes, q, hi} or None. `q` counts sets at that weight that
     meet the LOWEST rung's target (so 3 of them = the first pass), `hi` is the
     highest rung index passed (-1 if none)."""
-    rs = rungs(tier, tracking_type)
+    rs = rungs(tier, tracking_type, scheme)
     if not rs or not sets:
         return None
     by = {}
@@ -171,7 +235,7 @@ def best_for_day(tier, tracking_type, sets):
     floor = rs[0][1]
     best_key, best = None, None
     for w, vals in by.items():
-        p = day_passes(tier, tracking_type, vals)
+        p = day_passes(tier, tracking_type, vals, scheme)
         hi = max([i for i, x in enumerate(p) if x], default=-1)
         q = sum(1 for v in vals if v >= floor)
         k = (hi, q, w)
@@ -180,18 +244,21 @@ def best_for_day(tier, tracking_type, sets):
     return best
 
 
-def has_pass(tier, tracking_type, sets):
-    b = best_for_day(tier, tracking_type, sets)
+def has_pass(tier, tracking_type, sets, scheme=None):
+    b = best_for_day(tier, tracking_type, sets, scheme)
     return bool(b and b['hi'] >= 0)
 
 
 # ── Banked history ───────────────────────────────────────────────────────────
-def history(exercise_id, tier, tracking_type, before_day=None):
+def history(exercise_id, tier, tracking_type, before_day=None, scheme=None):
     """Banked passes per weight for training days strictly before `before_day`
     (default: today). Warm-up sets never count (stamped phase = 'warm').
 
     Returns (hist, days) where hist = {weight: [count per rung]} and days is a
-    list of (day, weight, passed_any) newest-first, for the working weight."""
+    list of (day, weight, passed_any) newest-first, for the working weight.
+    scheme: the exercise's override (D70). Passes are always recounted from the
+    raw sets, so a rung that leaves the ladder keeps its history and counts
+    again if it comes back."""
     from .programs import ensure_stamped
     ensure_stamped()
     day_rhs, params = gb._day_sql(before_day)
@@ -211,10 +278,10 @@ def history(exercise_id, tier, tracking_type, before_day=None):
         bucket = per_day.setdefault(r['d'], [])
         for _ in range(int(r['n'] or 1)):
             bucket.append({'weight_kg': r['weight_kg'], 'reps': r['reps'], 'duration_s': r['duration_s']})
-    n = len(rungs(tier, tracking_type))
+    n = len(rungs(tier, tracking_type, scheme))
     hist, days = {}, []
     for d in sorted(per_day):
-        for w, p in passes_by_weight(tier, tracking_type, per_day[d]).items():
+        for w, p in passes_by_weight(tier, tracking_type, per_day[d], scheme).items():
             acc = hist.setdefault(w, [0] * n)
             for i, x in enumerate(p):
                 acc[i] += x
@@ -265,12 +332,13 @@ def exercise_track(ex, today_sets=None, before_day=None, prefer_next=False):
     kind = schema_kind(tier, tt, mg)
     if kind != 'ladder':
         return {'kind': kind, 'target': FAJIN_TARGET if kind == 'count' else None}
-    rs = rungs(tier, tt)
+    sc = scheme_of(ex)
+    rs = rungs(tier, tt, sc)
     M = mastery_for(tier)
-    hist, days = history(ex['id'], tier, tt, before_day)
+    hist, days = history(ex['id'], tier, tt, before_day, sc)
     eng = _engagement(ex)
     today_sets = today_sets or []
-    today_best = best_for_day(tier, tt, today_sets)
+    today_best = best_for_day(tier, tt, today_sets, sc)
     w = today_best['weight'] if today_best else working_weight(hist, days, eng)
     nxt = eng.get('next_weight_kg')
     if prefer_next and today_best and nxt is not None and eng.get('next_weight_day') == (before_day or gb.training_today()):
@@ -280,7 +348,7 @@ def exercise_track(ex, today_sets=None, before_day=None, prefer_next=False):
         except (TypeError, ValueError):
             pass
     before = list(hist.get(w, [0] * len(rs))) if w is not None else [0] * len(rs)
-    add = passes_by_weight(tier, tt, today_sets).get(w, [0] * len(rs)) if today_sets else [0] * len(rs)
+    add = passes_by_weight(tier, tt, today_sets, sc).get(w, [0] * len(rs)) if today_sets else [0] * len(rs)
     after = [b + a for b, a in zip(before, add)]
 
     def _hi(arr):
@@ -308,4 +376,37 @@ def exercise_track(ex, today_sets=None, before_day=None, prefer_next=False):
         'mastery': M,
         'next_weights': [wkey((w or 0) + k) for k in NEXT_WEIGHT_STEPS_KG] if w is not None else [],
         'weights_known': sorted(hist),
+        'custom': sc is not None,
+    }
+
+
+def scheme_editor(ex):
+    """What the bank's scheme editor needs for one exercise (D70).
+
+    Passes are counted at the working weight for EVERY cell of the grid, so
+    toggling a cell can show its banked passes before it is saved. Cells on
+    the current ladder take the track's own counts (which include the D64
+    two-set credit where it applies)."""
+    tier, tt = ex.get('tier'), ex.get('tracking_type') or 'weight_reps'
+    if schema_kind(tier, tt, ex.get('muscle_group')) != 'ladder':
+        return None
+    t = exercise_track(ex)
+    # history() counts in ladder (volume) order, so zip against that order,
+    # not the grid's row order, or every count lands on the wrong cell.
+    allc = rungs(tier, tt, cells(tt))
+    hist, _ = history(ex['id'], tier, tt, None, allc)
+    w = t['weight']
+    grid_p = hist.get(w, [0] * len(allc)) if w is not None else [0] * len(allc)
+    passes = {rung_label(c, tt): n for c, n in zip(allc, grid_p) if n}
+    for lab, n in zip(t['rungs'], t['before']):
+        passes[lab] = n
+    timed = is_timed(tt)
+    return {
+        'id': ex['id'], 'tier': tier, 'tracking_type': tt, 'timed': timed,
+        'sets': list(range(TIME_SETS[0], TIME_SETS[1] + 1)) if timed else sorted(GRID),
+        'targets': list(TIME_SECS) if timed else sorted({r for v in GRID.values() for r in v}),
+        'cells': [rung_label(c, tt) for c in cells(tt)],
+        'default': [rung_label(c, tt) for c in rungs(tier, tt)],
+        'on': t['rungs'], 'custom': t['custom'], 'passes': passes,
+        'weight': w, 'mastery': t['mastery'], 'min_rungs': MIN_RUNGS,
     }

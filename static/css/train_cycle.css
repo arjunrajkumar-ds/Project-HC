@@ -233,6 +233,14 @@
 .cy-fzm b{font-weight:500;color:var(--text-strong)} .cy-fzm .ok{color:var(--green,#7fb069)} .cy-fzm .hv{color:var(--waiting,#f0b45f)} .cy-fzm .sp{color:#e6a06b}
 .cy-feel{display:inline-block;margin-top:6px;border:1px solid var(--border);border-radius:3px;color:var(--dim);font-family:var(--font-mono);font-size:7.5px;letter-spacing:.08em;padding:3px 6px;cursor:pointer}
 .cy-feel.s{color:var(--waiting,#f0b45f);border-color:rgba(240,180,95,.45)} .cy-feel.f{color:var(--green,#7fb069);border-color:rgba(127,176,105,.45)}
+/* D69 check-in: fresh / normal / sore, one tap per group per day */
+.cy-feel3{display:inline-flex;gap:3px;margin-top:7px}
+.cy-feel3 button{min-height:30px;padding:0 9px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;
+  font:600 8px/1 var(--font-mono);letter-spacing:.1em;transition:transform 120ms cubic-bezier(.23,1,.32,1),background-color 140ms ease,color 140ms ease;-webkit-tap-highlight-color:transparent}
+.cy-feel3 button:active{transform:scale(.95)}
+.cy-feel3 button.on.fresh{color:#48d17a;border-color:rgba(72,209,122,.5);background:rgba(72,209,122,.1)}
+.cy-feel3 button.on.normal{color:var(--text-strong,#e9edf2);border-color:#3a414c;background:rgba(255,255,255,.05)}
+.cy-feel3 button.on.sore{color:#f0b45f;border-color:rgba(240,180,95,.5);background:rgba(240,180,95,.1)}
 .cy-fzwhy{margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:var(--radius-md);font-size:11.5px;line-height:1.45;color:var(--muted)}
 .cy-fzwhy b{color:var(--text-strong);font-weight:600}
 .cy-fzwhy .k{display:block;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.16em;color:var(--gilt,#e6b877);margin-bottom:3px}

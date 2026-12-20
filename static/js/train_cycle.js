@@ -35,24 +35,34 @@ const GRID = {2: [10,12], 3: [4,5,6,7,8,10,12], 4: [4,5,6,7,8,10,12], 5: [3,4,5]
 const SCHEMES = {1: {sets: [3,4,5], reps: [3,4,5,6,7,8]},
                  2: {sets: [2,3,4], reps: [6,7,8,10,12]},
                  3: {sets: [2,3,4], reps: [8,10,12]}};
-// D64: lowest two-set rung of a tier's slice, or null (T1 has none).
-function shortBar(tier){ const t = rungs(tier).filter(p => p[0] === 2).map(p => p[1]); return t.length ? Math.min(...t) : null; }
+// D64: lowest two-set rung of a tier's slice, or null (T1 has none). An
+// exercise's own ladder (sc, D70) decides for itself.
+function shortBar(tier, sc){ const t = rungs(tier, 'weight_reps', sc).filter(p => p[0] === 2).map(p => p[1]); return t.length ? Math.min(...t) : null; }
 const timed = tt => tt === 'time' || tt === 'weight_time';
-function rungs(tier, tt){
+const MIN_RUNGS = 3;
+function cellOk(tt, s, v){ return timed(tt) ? (s >= 3 && s <= 6 && [30,45,60].includes(v)) : (GRID[s] || []).includes(v); }
+// sc: the exercise's own [[sets, target], ...] (EX_BY_ID[id].schemes or a
+// track's rung_pairs), else the tier's slice. Mirrors accumulation.rungs.
+function rungs(tier, tt, sc){
   let pairs = [];
-  if(timed(tt)){ if(!SCHEMES[tier]) return []; for(let s=3;s<=6;s++) [30,45,60].forEach(v=>pairs.push([s,v])); }
-  else { const sl = SCHEMES[tier]; if(!sl) return [];
-         sl.sets.forEach(s => sl.reps.forEach(r => { if((GRID[s]||[]).includes(r)) pairs.push([s,r]); })); }
+  if(!SCHEMES[tier]) return [];
+  if(sc && sc.length){ const seen = new Set();
+    sc.forEach(p => { const k = p[0] + 'x' + p[1]; if(cellOk(tt, +p[0], +p[1]) && !seen.has(k)){ seen.add(k); pairs.push([+p[0], +p[1]]); } });
+    if(pairs.length < MIN_RUNGS) pairs = []; }
+  if(!pairs.length){
+    if(timed(tt)){ for(let s=3;s<=6;s++) [30,45,60].forEach(v=>pairs.push([s,v])); }
+    else { const sl = SCHEMES[tier]; sl.sets.forEach(s => sl.reps.forEach(r => { if((GRID[s]||[]).includes(r)) pairs.push([s,r]); })); } }
   return pairs.sort((a,b)=>(a[0]*a[1]-b[0]*b[1]) || (a[0]-b[0]));
 }
+const exSc = id => (EX_BY_ID[id] || {}).schemes || null;
 const rlab = (p, tt) => p[0] + '×' + p[1] + (timed(tt) ? 's' : '');
 const wk = w => Math.round((+w || 0) * 4) / 4;
 const val = (s, tt) => timed(tt) ? (+s.duration_s || 0) : (+s.reps || 0);
 // D64: a qualifying TWO-SET day banks one rung by volume, for tiers with no
 // two-set rung of their own (T1). Mirrors accumulation.two_set_credit.
-function twoSetCredit(tier, tt, vals){
-  if(timed(tt) || shortBar(tier) !== null || vals.length !== 2) return null;
-  const rs = rungs(tier, tt); if(!rs.length) return null;
+function twoSetCredit(tier, tt, vals, sc){
+  if(timed(tt) || shortBar(tier, sc) !== null || vals.length !== 2) return null;
+  const rs = rungs(tier, tt, sc); if(!rs.length) return null;
   const low = Math.min(...vals);
   if(low < Math.max(...rs.map(p => p[1]))) return null;
   const vol = vals[0] + vals[1];
@@ -63,17 +73,17 @@ function twoSetCredit(tier, tt, vals){
   });
   return best === null ? null : best[2];
 }
-function dayPasses(tier, tt, vals){
-  const out = rungs(tier, tt).map(([n, t]) => vals.filter(v => v >= t).length >= n ? 1 : 0);
-  const c = twoSetCredit(tier, tt, vals);
+function dayPasses(tier, tt, vals, sc){
+  const out = rungs(tier, tt, sc).map(([n, t]) => vals.filter(v => v >= t).length >= n ? 1 : 0);
+  const c = twoSetCredit(tier, tt, vals, sc);
   if(c !== null) out[c] = 1;
   return out;
 }
 function byWeight(sets, tt){ const o = {}; sets.forEach(s => { (o[wk(s.weight_kg)] = o[wk(s.weight_kg)] || []).push(val(s, tt)); }); return o; }
-function bestDay(tier, tt, sets){
-  const rs = rungs(tier, tt); if(!rs.length || !sets.length) return null;
+function bestDay(tier, tt, sets, sc){
+  const rs = rungs(tier, tt, sc); if(!rs.length || !sets.length) return null;
   const by = byWeight(sets, tt); let best = null;
-  Object.keys(by).forEach(w => { const p = dayPasses(tier, tt, by[w]), hi = p.lastIndexOf(1), q = by[w].filter(v => v >= rs[0][1]).length;
+  Object.keys(by).forEach(w => { const p = dayPasses(tier, tt, by[w], sc), hi = p.lastIndexOf(1), q = by[w].filter(v => v >= rs[0][1]).length;
     const k = [hi, q, +w]; if(!best || k[0] > best.k[0] || (k[0] === best.k[0] && (k[1] > best.k[1] || (k[1] === best.k[1] && k[2] > best.k[2])))) best = {k, w: +w, p, hi, q}; });
   return best;
 }
@@ -181,10 +191,17 @@ function fzLine(f){ if(!f) return ''; const l = Math.round(f.load);
   return 'LOAD <b>'+l+'</b> · '+(f.ready ? '<span class="ok">READY</span>' : '<span class="hv">READY '+E(fzWhen(f.ready_at)).toUpperCase()+'</span>')
     + (f.spike ? ' · <span class="sp" title="This week\'s direct work vs your 4-week average">↑ '+(f.ratio ? f.ratio.toFixed(1)+'×' : 'NEW')+' WEEK</span>' : ''); }
 function fzBar(f, line){ return '<div class="cy-fzb"><i style="width:'+Math.min(100, f ? f.load : 0).toFixed(1)+'%"></i><s style="left:'+line+'%"></s></div>'; }
-window.cyFeel = async (g, ev) => { if(ev) ev.stopPropagation(); const p = P(), cur = p && p.fatigue && p.fatigue.groups[g] ? p.fatigue.groups[g].checkin : null;
-  const next = cur === 'sore' ? 'fresh' : (cur === 'fresh' ? null : 'sore');
+// D69: one tap per group per day, fresh / normal / sore; the same tap again clears it.
+// Sore / fresh stretch or shorten that group's recovery 15% for up to 3 days
+// (or until its next T1); normal tells the model it was right.
+const FEELS = ['fresh', 'normal', 'sore'];
+window.cyFeel = (g, feel, ev) => { if(ev) ev.stopPropagation(); const p = P(), cur = p && p.fatigue && p.fatigue.groups[g] ? p.fatigue.groups[g].checkin : null;
+  const next = cur === feel ? null : feel;
   obQueue('checkin', '/api/gym/fatigue/checkin', {group: g, feel: next}, 'checkin|' + g);
-  buzz(8); renderAll(); toast(next ? LBL[g]+' feels '+next+' · its recovery runs '+(next === 'sore' ? '15% longer' : '15% shorter') : LBL[g]+' check-in cleared'); };
+  buzz(8); renderAll(); skSheetRefresh();
+  toast(!next ? LBL[g]+' check-in cleared' : LBL[g]+' · '+next+(next === 'sore' ? ' · recovers 15% slower for up to 3 days' : next === 'fresh' ? ' · recovers 15% faster for up to 3 days' : ' · the model keeps its pace')); };
+function feelChips(g, f){ const cur = f && f.checkin;
+  return '<div class="cy-feel3" role="group" aria-label="How '+(['legs','shoulders','arms'].includes(g) ? 'do' : 'does')+' your '+LBL[g].toLowerCase()+' feel today?">' + FEELS.map(v => '<button type="button" class="'+v+(cur === v ? ' on' : '')+'" aria-pressed="'+(cur === v)+'" onclick="cyFeel(\''+g+'\',\''+v+'\',event)">'+v.toUpperCase()+'</button>').join('') + '</div>'; }
 function fzWhy(p){
   const fg = p.fatigue && p.fatigue.groups, rk = p.recommend.ranked || [], st = p.recommend.strict || [];
   if(!fg || !rk.length) return '';
@@ -457,7 +474,7 @@ const SUPPORT_SETS = 3;     // D60, mirrors cycle.SUPPORT_SETS
 function enoughFor(id, ss){
   if(ss.length >= SUPPORT_SETS) return true;
   if(ss.length !== 2) return false;
-  const e = EX_BY_ID[id] || {}, bd = bestDay(e.tier || 2, e.tracking_type || 'weight_reps', ss);
+  const e = EX_BY_ID[id] || {}, bd = bestDay(e.tier || 2, e.tracking_type || 'weight_reps', ss, e.schemes);
   return !!(bd && bd.hi >= 0);
 }
 window.cyOpenSlot = i => { const p = P(); const id = p && p.slots[i].exercise_id; if(id && EX_BY_ID[id]) openExercise(id); else openPicker(); };
@@ -482,8 +499,8 @@ window.cyLocalPending = () => {
     if(s.tier === 1 && s.phase !== 'warm') seenT1.add(g); });
   p.slots.forEach((sl, i) => { const key = i ? 't1b' : 't1a', mine = sets.filter(s => s.tier === 1 && s.phase === key);
     if(!mine.some(s => s.pending)) return;
-    const bd = bestDay(1, 'weight_reps', mine); sl.sets = mine.length; sl.planned = false; sl.done = true;
-    if(bd){ sl.q = Math.min(bd.q, 3); if(bd.hi >= 0){ sl.passed = true; sl.best = rlab(rungs(1)[bd.hi]); } } });
+    const sc = exSc(mine[0].exercise_id), bd = bestDay(1, 'weight_reps', mine, sc); sl.sets = mine.length; sl.planned = false; sl.done = true;
+    if(bd){ sl.q = Math.min(bd.q, 3); if(bd.hi >= 0){ sl.passed = true; sl.best = rlab(rungs(1, 'weight_reps', sc)[bd.hi]); } } });
   p.fajin.forEach(f => { const n = sets.filter(s => (s.tier === 4 && s.muscle_group === f.group) || (s.exercise_id === f.exercise_id && s.phase === 'warm')).length;
     if(n > f.sets){ f.sets = n; f.done = n >= 2; f.na = false; } });
   const grp = pred => { const o = {}; sets.forEach(s => { if(pred(s)) (o[s.exercise_id] = o[s.exercise_id] || []).push(s); }); return o; };
@@ -670,12 +687,12 @@ function skSheetBody(kind, i){
     const H = p.clock.hours, FG = p.fatigue && p.fatigue.groups, other = s.g[1 - i], rank = p.clock.rank || [];
     const rows = GROUPS.map(x => { const taken = other === x, f = FG && FG[x];
       return '<div class="cy-sks-row'+(s.g[i] === x ? ' on' : '')+(taken ? ' off' : '')+'" style="--g:'+col(x)+'"'+(taken ? '' : ' onclick="cySkPick(\'g\','+i+',\''+x+'\')"')+'>'
-        + '<i></i><div class="t"><b>'+LBL[x]+'</b>'+(f ? '<div class="cy-fzm">'+fzLine(f)+'</div>' : '')+'</div>'
+        + '<i></i><div class="t"><b>'+LBL[x]+'</b>'+(f ? '<div class="cy-fzm">'+fzLine(f)+'</div>'+feelChips(x, f) : '')+'</div>'
         + '<span class="m">'+(taken ? 'in T1 #'+(2 - i) : '<b>'+fmtH(H[x])+'</b> since T1'+(rank.includes(x) ? '<br><em>REC</em>' : ''))+'</span></div>'; }).join('');
     const T = (p.clock && p.clock.threshold_h) || 48;
     return skHead('T1 group #'+(i+1), T+' H CLOCK · LOAD')
       + '<div class="cy-clockwrap">'+clock(H, {w: 210, threshold: T, rank, fz: p.fatigue, center: 'cyOpenLoad()'})+'</div>' + rows
-      + '<div class="cy-fzn">REC = overdue on the clock <i>and</i> recovered. Tap the clock centre for the load detail.</div>';
+      + '<div class="cy-fzn">REC = overdue on the clock <i>and</i> recovered. Tap the clock centre for the load detail. How each group feels today: sore or fresh shifts its recovery 15% for up to 3 days, normal says the model is right.</div>';
   }
   if(kind === 'l'){
     const rot = p.recommend.rotation[g] || [];
@@ -997,7 +1014,7 @@ function trackWith(e, t){
   if(!t || t.kind !== 'ladder') return null;
   const tt = t.tracking_type, mine = setsFor(e.id).filter(working), pairs = t.rung_pairs || rungs(t.tier, tt);
   const atW = mine.filter(s => wk(s.weight_kg) === wk(t.weight));
-  const add = atW.length ? dayPasses(t.tier, tt, atW.map(s => val(s, tt))) : pairs.map(() => 0);
+  const add = atW.length ? dayPasses(t.tier, tt, atW.map(s => val(s, tt)), t.rung_pairs) : pairs.map(() => 0);
   return Object.assign({}, t, {after: t.before.map((b, i) => b + add[i]), today: add, pairs});
 }
 function predictWorking(e){
@@ -1010,7 +1027,7 @@ function clinchFor(e, tt){
   const w = wEl ? wk(parseFloat(wEl.value) || 0) : wk(d.weight), v = rEl ? (parseInt(rEl.value) || 0) : 0;
   if(timed(tt) || !v || w !== wk(d.weight)) return null;
   const atW = setsFor(e.id).filter(working).filter(s => wk(s.weight_kg) === w).map(s => val(s, tt));
-  const before = dayPasses(d.tier, tt, atW), next = dayPasses(d.tier, tt, atW.concat([v]));
+  const before = dayPasses(d.tier, tt, atW, d.rung_pairs), next = dayPasses(d.tier, tt, atW.concat([v]), d.rung_pairs);
   const gained = next.map((x, i) => x && !before[i] ? i : -1).filter(i => i >= 0);
   return gained.length ? {idx: gained, top: d.rungs[gained[gained.length - 1]]} : null;
 }
@@ -1125,7 +1142,7 @@ window.cyReceiptHTML = function(armed){
   const lines = blocks.map(b => { const s = b[0], isW = s.phase === 'warm', ex = EX_BY_ID[s.exercise_id] || {}, flip = s.tier >= 1 && s.tier <= 3;
     let pass = '';
     if(!isW && s.tier >= 1 && s.tier <= 3 && s.phase){ const all = sets.filter(x => x.exercise_id === s.exercise_id && x.phase === s.phase);
-      if(b[b.length - 1].id === all[all.length - 1].id){ const bd = bestDay(s.tier, s.tracking_type, all); if(bd && bd.hi >= 0) pass = '<span class="cy-pass">PASS '+rlab(rungs(s.tier, s.tracking_type)[bd.hi], s.tracking_type)+'</span>'; } }
+      if(b[b.length - 1].id === all[all.length - 1].id){ const sc = exSc(s.exercise_id), bd = bestDay(s.tier, s.tracking_type, all, sc); if(bd && bd.hi >= 0) pass = '<span class="cy-pass">PASS '+rlab(rungs(s.tier, s.tracking_type, sc)[bd.hi], s.tracking_type)+'</span>'; } }
     const sup = s.phase === 't2' && p && p.groups.includes(s.muscle_group) ? ' <small class="cy-sup">· supports '+LBL[s.muscle_group]+'</small>' : '';
     const cut = !isW && p && (p.flow.short || []).includes(s.exercise_id) ? '<span class="cy-cutb">cut short</span>' : '';
     return '<div class="cy-rl'+(isW?' wu':'')+(cut?' cut':'')+'"><span class="tm">'+hm(s)+'</span>'+tagHTML(s)+'<div><div class="nm">'+E(s.exercise_name)+cut+sup+'</div><div class="ss"><span>'+fmtSets(b)+'</span>'+pass+'</div>'

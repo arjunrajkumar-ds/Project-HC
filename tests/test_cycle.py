@@ -339,9 +339,11 @@ def main():
     loaded = {'groups': dict(fresh['groups'], legs={'fresh': 0.28})}
     check("legs still loaded from accessories: back takes the slot", C.blend(H, loaded)[0][:2] == ['chest', 'back'])
     fz.set_checkin('legs', 'sore')
-    check("feels sore: legs drain 15% slower", abs(fz.factors()['legs'] - 1.15) < 1e-9 and fz.checkins()['legs'] == 'sore')
+    m = fz.Model()
+    check("feels sore (D69): legs drain 15% slower for now, never as a learned factor",
+          fz.checkins()['legs'] == 'sore' and m.feel_now['legs'][1] == 1.15 and fz.factors()['legs'] == 1.0)
     fz.set_checkin('legs', None)
-    check("cleared check-in: back to 1.0", fz.factors()['legs'] == 1.0)
+    check("cleared check-in: no window left", 'legs' not in fz.Model().feel_now and fz.checkins().get('legs') is None)
     conn = sqlite3.connect(_DB)
     ids['Test Press'] = conn.execute("INSERT INTO gym_exercises (name, tier, muscle_group, function) VALUES ('Test Press', 1, 'shoulders', 'press')").lastrowid
     conn.commit(); conn.close()

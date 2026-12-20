@@ -92,7 +92,7 @@ def _mkdb():
 
 def _wipe():
     conn = sqlite3.connect(_DB)
-    for t in ('gym_progression', 'gym_sessions', 'gym_day_plans', 'gym_recovery_events'):
+    for t in ('gym_progression', 'gym_sessions', 'gym_day_plans', 'gym_recovery_events', 'gym_checkins'):
         conn.execute("DELETE FROM %s" % t)
     conn.commit()
     conn.close()
@@ -186,11 +186,19 @@ def b81_learning_ignores_the_future(ids):
     _wipe()
     # Two days before: five heavy presses, enough to load shoulders to the cap.
     programs.stamp_session(_session(d(12), [('Test Press', 100, 5)] * 5, ids))
-    # Five later "feels sore" check-ins (made now, for later days): shoulders'
-    # drain time today is ~2x. None of it was known on d(10).
+    # Later "feels sore" answers, none of them known on d(10): five old-style
+    # (D46) permanent nudges, which would have doubled the drain time, and
+    # today's D69 check-ins, which open a window from now.
+    conn = sqlite3.connect(_DB)
+    for k in range(1, 6):
+        conn.execute("INSERT INTO gym_recovery_events (muscle_group, day, kind, delta, note) "
+                     "VALUES ('shoulders', ?, 'checkin', 0.15, 'sore')", (d(k),))
+    conn.commit()
+    conn.close()
     for k in range(1, 6):
         fz.set_checkin('shoulders', 'sore', day=d(k))
-    check("fixture: today the learned drain time is doubled", fz.factors()['shoulders'] == fz.FACTOR_MAX)
+    check("fixture: shoulders carry a sore window now; legacy nudges no longer move the factor (D69)",
+          fz.Model().feel_now['shoulders'][1] == fz.CHECKIN_K['sore'] and fz.factors()['shoulders'] == 1.0)
     # d(10): same weight, well under its recent level, 48 h after the load.
     s = _session(d(10), [('Test Press', 100, 2)] * 3, ids)
     programs.stamp_session(s)

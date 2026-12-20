@@ -16,6 +16,17 @@ Every exercise has a schema (D18), chosen by tier and tracking type:
 
 Bounds live in `accumulation.SCHEMES` (mirrored in `static/js/train_cycle.js`). `database.TIER_BOUNDS` is the legacy ladder for the dead `schemes` table and is not kept in step. Bodyweight (`reps`) exercises use weight `0` as their weight key, and an added-weight variant (Weighted Dips +15 kg) uses the added weight.
 
+## 1b · An exercise's own schemes (D70)
+
+An exercise can replace its tier's slice with cells it picks from the grid, stored as labels in `engagement.schemes` (`["3×5", "4×5", "5×5"]`; timed: `"3×30s"`).
+
+- It needs **at least 3** valid cells (`MIN_RUNGS`). Fewer, or a list equal to the tier's slice, means no override: the tier's slice is used and the key is removed on save.
+- The override is ordered by volume like any ladder (§2) and is read everywhere a ladder is: `rungs(tier, tt, scheme)`, `day_passes`, `best_for_day`, `history`, `exercise_track` (`custom: true`), the cycle's supporting-T2 test, the Home grid and the finish recap.
+- **Nothing is deleted.** Passes are recounted from the raw sets every time, so a rung taken off the ladder keeps its history and counts again when it comes back.
+- **Two-set days (D64)** follow the exercise's ladder: a two-set rung of its own sets the bar; without one, a qualifying two-set day banks one rung by volume.
+- Tiers without a ladder (Fa Jin, T5, cardio) never get one from an override.
+- Edited in the bank's scheme sheet (`GET/POST /api/gym/exercise/<id>/schemes`). The sheet shows banked passes at the working weight on every cell, including cells off the ladder.
+
 ## 2 · Rung order: by volume (D19)
 
 Rungs are sorted by **total reps (sets × reps) ascending**, with ties going to **fewer sets first**:

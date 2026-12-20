@@ -45,40 +45,141 @@ function renderHeader(){
   t.textContent = fin ? 'DONE' : live ? 'LIVE · ' + n : (p && p.has_plan ? 'READY' : 'PLAN');
 }
 
-// ── W-01 · cycle clocks: 48 h arcs, overdue notches, today's pair badged ────
+// ── W-01 · load radar (D69): load per group as wedges, each group's 48 h
+//    clock on the bezel, the whole-body load in the hub, and a look-ahead knob
+//    that drains it all forward "if you rest". Tap anywhere else for the load
+//    sheet. Load is one cyan ramp (dark → ice); groups are always named.
+const RD_G = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'];
+const RD_STOPS = [[0, [29, 52, 66]], [50, [79, 143, 179]], [80, [143, 208, 255]], [100, [214, 240, 255]]];
+function rdRamp(l){ l = Math.max(0, Math.min(100, l));
+  for(let i = 1; i < RD_STOPS.length; i++){ const [a, ca] = RD_STOPS[i - 1], [b, cb] = RD_STOPS[i];
+    if(l <= b){ const t = (l - a) / (b - a); return 'rgb(' + ca.map((v, k) => Math.round(v + (cb[k] - v) * t)).join(',') + ')'; } }
+  return 'rgb(214,240,255)'; }
+// Load h hours from now if nothing more is done: linear drain, slower or faster
+// inside a check-in's window (fatigue.Model, D69).
+function rdLoad(f, h){ if(!f) return 0; if(!h) return f.load;
+  const rec = f.recovery_h || 48, k = f.checkin_k || 1, left = f.checkin_left_h || 0;
+  return Math.max(0, f.load - 100 / rec * (Math.min(h, left) / k + Math.max(0, h - left))); }
+function rdSys(F, h){ return Math.max(0, (F.systemic || 0) - h / (F.sys_rec_h || 48) * 100); }
+const RD = {cx: 170, cy: 170, R: 96, R0: 31};
+const rdR = l => RD.R0 + (RD.R - RD.R0) * Math.max(0, Math.min(100, l)) / 100;
+function rdWedge(r, a0, a1){ const [x0, y0] = ptA(RD.cx, RD.cy, r, a0), [x1, y1] = ptA(RD.cx, RD.cy, r, a1);
+  return 'M' + RD.cx + ' ' + RD.cy + ' L' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + r + ' ' + r + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Z'; }
+function rdWhen(h){ const d = new Date(Date.now() + h * 36e5), t = d.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'}).replace(' ', '').toLowerCase();
+  const days = Math.round((new Date(d.toDateString()) - new Date(new Date().toDateString())) / 864e5);
+  return (days === 0 ? 'today' : days === 1 ? 'tmrw' : DOW[d.getDay()].charAt(0) + DOW[d.getDay()].slice(1).toLowerCase()) + ' ' + t; }
+function rdSvg(p, h, prev){
+  const F = p.fatigue, H = p.clock.threshold_h || 48, hrs = p.clock.hours || {}, cyc = p.clock.groups || ['chest', 'back', 'legs', 'shoulders'];
+  const pair = p.groups || [], rec = p.has_plan ? [] : ((p.recommend && p.recommend.groups) || []), RL = F.ready_line || 35;
+  const deg = i => -90 + i * 60, cx = RD.cx, cy = RD.cy, R = RD.R;
+  let s = '';
+  [25, 50, 75, 100].forEach(l => s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rdR(l) + '" fill="none" stroke="#14181d"/>');
+  RD_G.forEach((g, i) => { const L = rdLoad(F.groups[g], h), a0 = deg(i) - 26, a1 = deg(i) + 26;
+    s += '<path d="' + rdWedge(R, a0, a1) + '" fill="#0c0f13"/>';
+    if(L > .5) s += '<path d="' + rdWedge(rdR(L), a0, a1) + '" fill="' + rdRamp(L) + '" fill-opacity=".85"/>'
+      + '<path d="' + arcP(cx, cy, rdR(L), a0, a1) + '" stroke="' + rdRamp(Math.min(100, L + 20)) + '" stroke-width="2" fill="none"/>'; });
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rdR(RL) + '" fill="none" stroke="#48d17a" stroke-opacity=".7" stroke-dasharray="3 4"/>';
+  // The look-ahead track goes under the labels (it passes close to the side ones); the knob goes on top.
+  const kr = R + 31, ka = -90 + h / 48 * 360, [kx, ky] = ptA(cx, cy, kr, ka);
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + kr + '" fill="none" stroke="#12151a" stroke-width="2"/>'
+    + (h ? '<path d="' + arcP(cx, cy, kr, -90, Math.max(-89, ka)) + '" stroke="#e9edf2" stroke-opacity=".5" stroke-width="2" fill="none"/>' : '');
+  RD_G.forEach((g, i) => { const a0 = deg(i) - 24, a1 = deg(i) + 24, rb = R + 16, c = col(g), clock = cyc.includes(g);
+    s += '<path d="' + arcP(cx, cy, rb, a0, a1) + '" stroke="#15181d" stroke-width="6" fill="none" stroke-linecap="round"/>';
+    if(clock){ const hv = hrs[g] == null ? 999 : hrs[g] + h, k = Math.min(1, hv / H), due = hv >= H;
+      const reset = !h && !RM() && prev && prev[g] != null && prev[g] >= H && hv < H;
+      if(reset) s += '<path pathLength="1" d="' + arcP(cx, cy, rb, a0, a1) + '" stroke="' + c + '" stroke-width="6" fill="none" stroke-linecap="round" class="ck-ud"/>';
+      s += '<path pathLength="1" d="' + arcP(cx, cy, rb, a0, a0 + (a1 - a0) * Math.max(k, .02)) + '" stroke="' + c + '" stroke-opacity="' + (due ? 1 : .45) + '" stroke-width="6" fill="none" stroke-linecap="round"'
+        + (due ? ' style="filter:drop-shadow(0 0 3px ' + c + ')"' : '') + (reset ? ' class="ck-dr" style="--dur:.4s;--dl:.45s"' : '') + '/>'; }
+    const [lx, ly] = ptA(cx, cy, R + 54, deg(i)), L = rdLoad(F.groups[g], h), hv = hrs[g] == null ? 999 : hrs[g] + h;
+    const due = clock && hv >= H, pi = pair.indexOf(g), ri = rec.indexOf(g);
+    const nm = g === 'shoulders' ? 'SHLDR' : lbl(g).toUpperCase();
+    // Side labels hang outward from just past the bezel, so a long status
+    // ("ready · due") never runs back onto a group's arc; top and bottom centre.
+    const side = i % 3 !== 0, right = i < 3, tx = side ? cx + (right ? 106 : -106) : lx, ta = side ? (right ? 'start' : 'end') : 'middle';
+    s += '<text x="' + tx.toFixed(1) + '" y="' + (ly - 2).toFixed(1) + '" text-anchor="' + ta + '" class="ck-rd-nm" fill="' + c + '">' + nm + '</text>'
+      + '<text x="' + tx.toFixed(1) + '" y="' + (ly + 10).toFixed(1) + '" text-anchor="' + ta + '" class="ck-rd-st" fill="' + (L <= RL ? '#48d17a' : '#8fd0ff') + '">'
+      + (L <= RL ? 'ready' : 'load ' + Math.round(L)) + (due ? ' · due' : '') + '</text>';
+    if(pi >= 0 || ri >= 0){ const t = pi >= 0 ? '#' + (pi + 1) : 'REC', w = t.length * 5.4 + 7, by = ly - 24;
+      const bx = side ? (right ? tx : tx - w) : lx - w / 2, bm = bx + w / 2;
+      s += pi >= 0 ? '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + w.toFixed(1) + '" height="11" rx="3" fill="' + c + '"/><text x="' + bm.toFixed(1) + '" y="' + (by + 8.2).toFixed(1) + '" text-anchor="middle" class="ck-rd-b" fill="#0a0b0d">' + t + '</text>'
+        : '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + w.toFixed(1) + '" height="11" rx="3" fill="none" stroke="' + c + '"/><text x="' + bm.toFixed(1) + '" y="' + (by + 8.2).toFixed(1) + '" text-anchor="middle" class="ck-rd-b" fill="' + c + '">' + t + '</text>'; } });
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="27" fill="#0a0c0f" stroke="#1f242b"/>'
+    + '<text x="' + cx + '" y="' + (cy - 1) + '" text-anchor="middle" class="ck-rd-hub">' + Math.round(rdSys(F, h)) + '</text>'
+    + '<text x="' + cx + '" y="' + (cy + 11) + '" text-anchor="middle" class="ck-rd-hk">BODY</text>';
+  s += '<g class="ck-rd-knob" tabindex="0" role="slider" aria-label="Look ahead, hours if you rest" aria-valuemin="0" aria-valuemax="48" aria-valuenow="' + h + '" aria-valuetext="' + (h ? '+' + h + ' hours' : 'now') + '">'
+    + '<circle cx="' + kx.toFixed(1) + '" cy="' + ky.toFixed(1) + '" r="22" fill="transparent"/>'
+    + '<circle cx="' + kx.toFixed(1) + '" cy="' + ky.toFixed(1) + '" r="11" fill="#e9edf2" stroke="#050608" stroke-width="3"/>'
+    + '<text x="' + kx.toFixed(1) + '" y="' + (ky + 2.6).toFixed(1) + '" text-anchor="middle" class="ck-rd-kt">' + (h ? '+' + h : 'NOW') + '</text></g>';
+  return s;
+}
+function rdFoot(p, h){
+  const F = p.fatigue, H = p.clock.threshold_h || 48, hrs = p.clock.hours || {}, cyc = p.clock.groups || ['chest', 'back', 'legs', 'shoulders'], RL = F.ready_line || 35;
+  const go = cyc.filter(g => (hrs[g] == null || hrs[g] + h >= H) && rdLoad(F.groups[g], h) <= RL);
+  return '<span>due + ready <b>' + (go.length ? go.map(g => E(lbl(g))).join(' · ') : 'none') + '</b></span><span>' + (h ? 'if you rest · ' + E(rdWhen(h)) : 'live') + '</span>';
+}
 function renderClocks(){
   const p = P(), host = $('ck-clocks');
-  if(!p || !p.clock || !p.clock.hours || isBackdated()){ host.hidden = true; CK.sig.clocks = null; return; }
+  if(!p || !p.clock || !p.clock.hours || !p.fatigue || isBackdated()){ host.hidden = true; CK.sig.clocks = null; return; }
   host.hidden = false;
-  const H = p.clock.threshold_h || 48, hrs = p.clock.hours, G = p.clock.groups || ['chest', 'back', 'legs', 'shoulders'];
-  const pair = p.groups || [], rec = (p.recommend && p.recommend.groups) || [];
-  const sig = JSON.stringify([G.map(g => hrs[g] == null ? null : Math.round(hrs[g] * 10)), pair, rec, p.has_plan]);
-  if(sig === CK.sig.clocks) return;
-  const prev = CK.prevClocks; CK.sig.clocks = sig; CK.prevClocks = Object.assign({}, hrs);
-  const A0 = 150, SW = 240, cx = 39, cy = 31, r = 22;
-  const cells = G.map(g => {
-    const h = hrs[g], never = h == null, hv = never ? 999 : h, frac = Math.min(1, hv / H), due = hv >= H, c = col(g);
-    const reset = !RM() && prev && prev[g] != null && prev[g] >= H && hv < H;
-    const notches = hv >= 2 * H ? Math.min(9, Math.floor(hv / H) - 1) : 0;
-    const pi = pair.indexOf(g), ri = p.has_plan ? -1 : rec.indexOf(g);
-    let s = '<svg viewBox="0 0 78 50" aria-hidden="true"><path d="' + arcP(cx, cy, r, A0, A0 + SW) + '" fill="none" stroke="#161a1f" stroke-width="5" stroke-linecap="round"/>';
-    for(let k = 0; k <= 8; k++){ const a = A0 + SW * k / 8, p0 = ptA(cx, cy, r - 5.5, a), p1 = ptA(cx, cy, r - 3.6, a);
-      s += '<line x1="' + p0[0].toFixed(1) + '" y1="' + p0[1].toFixed(1) + '" x2="' + p1[0].toFixed(1) + '" y2="' + p1[1].toFixed(1) + '" stroke="#2a3039" stroke-width=".8"/>'; }
-    if(reset) s += '<path pathLength="1" d="' + arcP(cx, cy, r, A0, A0 + SW) + '" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round" class="ck-ud"/>';
-    if(frac > .005) s += '<path pathLength="1" d="' + arcP(cx, cy, r, A0, A0 + Math.max(2, SW * frac)) + '" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round" opacity="' + (due ? 1 : .5) + '"'
-      + (due ? ' style="filter:drop-shadow(0 0 3px ' + c + ')"' : '') + (reset ? ' class="ck-dr" style="--dur:.4s;--dl:.45s"' : '') + '/>';
-    for(let k = 0; k < notches; k++){ const a = -90 + (k - (notches - 1) / 2) * 12, p0 = ptA(cx, cy, r + 5, a), p1 = ptA(cx, cy, r + 9, a);
-      s += '<line x1="' + p0[0].toFixed(1) + '" y1="' + p0[1].toFixed(1) + '" x2="' + p1[0].toFixed(1) + '" y2="' + p1[1].toFixed(1) + '" stroke="' + c + '" stroke-width="1.6" stroke-linecap="round"/>'; }
-    const num = never ? '—' : (hv < 10 ? hv.toFixed(1) : (hv < 100 ? Math.round(hv) : Math.round(hv / 24) + '<tspan font-size="7" fill="#5d6672" font-weight="600">d</tspan>'));
-    s += '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="12" fill="#e9edf2" style="font-variant-numeric:tabular-nums">' + num
-      + (never || hv >= 100 ? '' : '<tspan font-size="7" fill="#5d6672" font-weight="600">h</tspan>') + '</text></svg>';
-    const stt = never ? 'NEVER' : hv < 1 && !due ? 'RESET ✓' : due ? (notches ? 'OVR +' + notches : 'DUE') : 'IN ' + Math.round(H - hv) + 'h';
-    return '<button type="button" class="ck-clk' + (pi >= 0 ? ' pair' : '') + '" onclick="cyOpenLoad()" aria-label="' + E(lbl(g)) + ': ' + stt + '">' + s
-      + '<span class="nm" style="color:' + c + '">' + E(g === 'shoulders' ? 'SHLDR' : lbl(g).toUpperCase().slice(0, 5)) + '</span><span class="stt">' + stt + '</span>'
-      + (pi >= 0 ? '<span class="bdg" style="background:' + c + '">#' + (pi + 1) + '</span>' : ri >= 0 ? '<span class="bdg rec" style="color:' + c + ';border-color:' + c + '">REC</span>' : '') + '</button>';
-  }).join('');
-  host.innerHTML = '<div class="ck-w-h"><span class="dot"></span>Cycle clocks<span class="id">W-01</span><span class="sp"></span>' + H + ' h · T1 resets</div>'
-    + '<div class="ck-clk-row">' + cells + '</div><i class="ck-screw a"></i>';
+  const G = p.clock.groups || ['chest', 'back', 'legs', 'shoulders'], F = p.fatigue;
+  const sig = JSON.stringify([G.map(g => p.clock.hours[g] == null ? null : Math.round(p.clock.hours[g] * 10)),
+    RD_G.map(g => F.groups[g] ? [Math.round(F.groups[g].load), F.groups[g].checkin_k] : null), Math.round(F.systemic || 0),
+    p.groups, (p.recommend && p.recommend.groups) || [], p.has_plan]);
+  if(sig === CK.sig.clocks && host.firstChild) return;
+  const prev = CK.prevClocks; CK.sig.clocks = sig; CK.prevClocks = Object.assign({}, p.clock.hours);
+  CK.ahead = CK.ahead || 0;
+  if(!host.querySelector('svg')){
+    host.innerHTML = '<div class="ck-w-h"><span class="dot"></span>Load radar<span class="id">W-01</span><span class="sp"></span><span id="ck-rd-when">NOW</span></div>'
+      + '<svg viewBox="0 0 340 340" class="ck-rd" id="ck-rd" role="img"></svg>'
+      + '<div class="ck-rd-ro" id="ck-rd-ro"></div>'
+      + '<div class="ck-rd-leg"><span><i style="background:' + rdRamp(70) + '"></i>load</span><span><i class="r"></i>ready ≤ ' + (F.ready_line || 35) + '</span>'
+      + '<span><i class="b"></i>' + (p.clock.threshold_h || 48) + ' h clock</span><span><i class="k"></i>drag to look ahead</span></div><i class="ck-screw a"></i>';
+    rdBind(host.querySelector('svg'));
+  }
+  rdPaint(prev);
+}
+function rdPaint(prev){
+  const p = P(), svg = $('ck-rd'); if(!p || !svg) return;
+  const h = CK.ahead || 0;
+  svg.innerHTML = rdSvg(p, h, prev);
+  svg.setAttribute('aria-label', 'Load per muscle group' + (h ? ', ' + h + ' hours ahead if you rest' : '') + ': '
+    + RD_G.map(g => lbl(g) + ' ' + Math.round(rdLoad(p.fatigue.groups[g], h))).join(', ') + '. Tap for the load sheet.');
+  $('ck-rd-ro').innerHTML = rdFoot(p, h);
+  $('ck-rd-when').textContent = h ? '+' + h + ' H' : 'NOW';
+}
+// The knob tracks the finger 1:1 around the ring (pointer capture, so it keeps
+// tracking off the svg). A tap that is not on the knob opens the load sheet.
+function rdBind(svg){
+  let drag = null;
+  const hoursAt = e => { const r = svg.getBoundingClientRect(), sc = 340 / r.width;
+    const x = (e.clientX - r.left) * sc - RD.cx, y = (e.clientY - r.top) * sc - RD.cy;
+    let a = Math.atan2(y, x) * 180 / Math.PI + 90; if(a < 0) a += 360; return Math.round(a / 360 * 48) % 48; };
+  const set = h => { h = Math.max(0, Math.min(48, h)); if(h === CK.ahead) return; CK.ahead = h; rdPaint(null); if(h % 6 === 0 && window.buzz) buzz(4); };
+  svg.addEventListener('pointerdown', e => {
+    if(!e.target.closest('.ck-rd-knob')){ drag = {tap: true, x: e.clientX, y: e.clientY}; return; }
+    e.preventDefault(); drag = {id: e.pointerId, last: CK.ahead || 0}; svg.setPointerCapture(e.pointerId); svg.classList.add('drag');
+    const k = e.target.closest('.ck-rd-knob'); if(k) k.focus({preventScroll: true});    // preventDefault skips the press's own focus
+  });
+  svg.addEventListener('pointermove', e => {
+    if(!drag || drag.tap || e.pointerId !== drag.id) return;
+    let h = hoursAt(e);
+    // No wrap past the top: dragging through 12 o'clock pins to the end it came from.
+    if(drag.last >= 36 && h <= 12) h = 48; else if(drag.last <= 12 && h >= 36 && drag.last !== 48) h = 0;
+    drag.last = h; set(h);
+  });
+  const end = e => { if(!drag) return;
+    if(drag.tap){ if(Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10 && window.cyOpenLoad) cyOpenLoad(); }
+    else { svg.classList.remove('drag'); try { svg.releasePointerCapture(drag.id); } catch(_){}
+      const k = svg.querySelector('.ck-rd-knob'); if(k) k.focus({preventScroll: true}); }   // each paint rebuilds the knob
+    drag = null; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { if(drag && !drag.tap) svg.classList.remove('drag'); drag = null; });
+  // iOS: keep the page from scrolling under a knob drag (touch-action alone is not enough on svg).
+  svg.addEventListener('touchstart', e => { if(e.target.closest('.ck-rd-knob')) e.preventDefault(); }, {passive: false});
+  svg.addEventListener('keydown', e => { if(!e.target.closest('.ck-rd-knob')) return;
+    const step = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 6, PageDown: -6}[e.key];
+    if(e.key === 'Home' || e.key === 'End'){ e.preventDefault(); set(e.key === 'Home' ? 0 : 48); }
+    else if(step){ e.preventDefault(); set((CK.ahead || 0) + step); }
+    const k = svg.querySelector('.ck-rd-knob'); if(k) k.focus({preventScroll: true}); });
 }
 
 // ── W-02 · the skeleton hero (pillars come from train_cycle.js) + Up next ───

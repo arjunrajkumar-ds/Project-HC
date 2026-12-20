@@ -588,11 +588,12 @@ def _home_week_metrics(profile_id, today, monday, goals, week_days):
 SCHEME_VIZ_THRESHOLD = 5   # legacy default; per-tier mastery now comes from accumulation.mastery_for (D40)
 
 
-def _gym_tier_ladder(tier):
+def _gym_tier_ladder(tier, scheme=None):
     """The ordered rungs of a gym tier as (sets, reps), in VOLUME order (D19):
-    total reps ascending, ties to fewer sets. Single source: accumulation.rungs."""
+    total reps ascending, ties to fewer sets. Single source: accumulation.rungs
+    (scheme = an exercise's own override, D70)."""
     from .accumulation import rungs
-    return rungs(tier)
+    return rungs(tier, 'weight_reps', scheme)
 
 
 def _scheme_pass_counts(rows):
@@ -606,22 +607,27 @@ def _scheme_pass_counts(rows):
     A PASS is the full prescription on one training day: >=S sets of >=R reps at
     weight W (see the module header + PLAN-scheme-accumulation-gym).
     """
+    from .accumulation import day_passes, scheme_of
     per_ex = {}
     for r in rows:
         ex = per_ex.setdefault(r['exercise_id'], {
-            'name': r['name'], 'tier': r['tier'], 'days': {}, 'last_day': None})
+            'name': r['name'], 'tier': r['tier'], 'days': {}, 'last_day': None,
+            'scheme': scheme_of({'tier': r['tier'], 'tracking_type': 'weight_reps',
+                                 'engagement': r.get('engagement')})})
         bucket = ex['days'].setdefault((r['day'], r['weight_kg']), {})
         bucket[r['reps']] = bucket.get(r['reps'], 0) + int(r['n_sets'] or 0)
         if ex['last_day'] is None or r['day'] > ex['last_day']:
             ex['last_day'] = r['day']
 
+    # The same day_passes the Train card and history() use, so the home grid
+    # gets the D64 two-set credit and an exercise's own ladder (D70) too.
     for exid, ex in per_ex.items():
-        ladder = _gym_tier_ladder(ex['tier'])
+        ex['ladder'] = _gym_tier_ladder(ex['tier'], ex['scheme'])
         pass_counts = {}          # (col_index, weight) -> passes
         for (day, weight), rep_counts in ex['days'].items():
-            for ci, (need_sets, need_reps) in enumerate(ladder):
-                cleared = sum(n for reps_, n in rep_counts.items() if reps_ >= need_reps)
-                if cleared >= need_sets:
+            values = [reps_ for reps_, n in rep_counts.items() for _ in range(n)]
+            for ci, ok in enumerate(day_passes(ex['tier'], 'weight_reps', values, ex['scheme'])):
+                if ok:
                     key = (ci, weight)
                     pass_counts[key] = pass_counts.get(key, 0) + 1
         ex['pass_counts'] = pass_counts
@@ -648,7 +654,7 @@ def _build_scheme_viz(threshold=None, include_today=False):
 
     data, totals = {}, {}
     for exid, ex in per_ex.items():
-        ladder = _gym_tier_ladder(ex['tier'])
+        ladder = ex['ladder']
         if not ladder:
             continue
         T = _T(ex['tier'])
@@ -737,7 +743,7 @@ def _scheme_delta(live, day=None, threshold=None):
         aex = after.get(exid)
         if not aex:
             continue
-        ladder = _gym_tier_ladder(aex['tier'])
+        ladder = aex['ladder']
         if not ladder:
             continue
         T = _T(aex['tier'])
@@ -1032,12 +1038,20 @@ def _shared_home_context(pid, today, actual_today):
                               streak, 'gym_panels' in caps)
     top_foods = {'wk': _home_top_foods(pid, monday.isoformat(), today_iso),
                  'td': _home_top_foods(pid, today_iso, today_iso)}
+    # Recovery strips (D69): today only, gym profiles on the scheme engine.
+    fatigue = None
+    if is_today and 'gym_panels' in caps and get_workout_engine(pid) == 'scheme':
+        try:
+            fatigue = _fatigue_overview()
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('fatigue overview failed: %s', e)
     nic_today = get_nicotine_today(pid) if 'nicotine_counter' in caps else 0
     nic_week = get_nicotine_week(pid, monday.isoformat(), sunday.isoformat()) if 'nicotine_counter' in caps else []
 
     return {
         'today': today_iso, 'is_today': is_today, 'prev_date': prev_date, 'next_date': next_date,
         'week_days': week_days, 'week_cycle': week_cycle, 'last_session': last_session,
+        'fatigue': fatigue,
         'today_weight': today_weight,
         'weight_history': [dict(r) for r in (weight_history or [])],
         'macro': macro, 'macro_goals': macro_goals, 'food_goals': macro_goals,
@@ -1844,6 +1858,11 @@ _GYM_COVERAGE_ORDER = ['shoulders', 'arms', 'core', 'chest', 'back', 'legs']
 _GYM_REST_BY_TIER = {1: 180, 2: 120, 3: 90, 4: 90, 5: 60}
 
 
+def _scheme_of(e):
+    from .accumulation import scheme_of
+    return scheme_of(e)
+
+
 def _train_bank_entry(e, fn, recency, bests):
     """One exercise as the Train page needs it.
 
@@ -1868,6 +1887,8 @@ def _train_bank_entry(e, fn, recency, bests):
         'best_e1rm': bests.get(e['id']),
         'rest_s': _safe_int(eng.get('rest_s'), 0) or _GYM_REST_BY_TIER.get(e['tier'], 90),
         'bar_kg': _safe_float(eng.get('bar_kg'), 0.0) or None,
+        # D70: the exercise's own ladder, as [sets, target] pairs (None = its tier's).
+        'schemes': _scheme_of(e),
     }
 
 
@@ -1979,6 +2000,42 @@ def train():
     elif ui == 'classic':
         resp.delete_cookie('train_ui')
     return resp
+
+
+@app.route('/api/gym/exercise/<int:exercise_id>/schemes', methods=['GET', 'POST'])
+def api_gym_exercise_schemes(exercise_id):
+    """The bank's scheme editor (D70). GET: the grid, the tier default, what is
+    on, and banked passes per cell at the working weight. POST {schemes: [...]}
+    saves a per-exercise override into engagement.schemes; null, or the tier's
+    own slice, removes it. Passes are recounted from the raw sets, so nothing
+    is deleted when a rung leaves the ladder."""
+    from .accumulation import scheme_editor, parse_scheme, rungs, schema_kind, MIN_RUNGS
+    ex = get_gym_exercise(exercise_id)
+    if not ex:
+        return {'ok': False, 'error': 'No such exercise'}, 404
+    tt = ex.get('tracking_type') or 'weight_reps'
+    if schema_kind(ex.get('tier'), tt, ex.get('muscle_group')) != 'ladder':
+        return {'ok': False, 'error': 'This exercise has no scheme ladder'}, 400
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        raw = data.get('schemes')
+        eng = dict(ex.get('engagement') or {})
+        if raw is None:
+            eng.pop('schemes', None)
+        else:
+            sc = parse_scheme(raw, tt)
+            if not sc or len(sc) < MIN_RUNGS:
+                return {'ok': False, 'error': 'Keep at least %d schemes on the ladder' % MIN_RUNGS}, 400
+            if sc == rungs(ex.get('tier'), tt):
+                eng.pop('schemes', None)          # same as the tier: no override
+            else:
+                from .accumulation import rung_label
+                eng['schemes'] = [rung_label(p, tt) for p in sc]
+        ok, err = gym_update_exercise(exercise_id, engagement=eng)
+        if not ok:
+            return {'ok': False, 'error': err}, 400
+        ex = get_gym_exercise(exercise_id)
+    return {'ok': True, 'editor': scheme_editor(ex)}
 
 
 @app.route('/api/gym/exercise/<int:exercise_id>', methods=['POST'])
@@ -2721,38 +2778,67 @@ def api_gym_plan():
     return {'ok': True, 'workout_so_far': live}
 
 
+def _live_phases():
+    """Today's sets are not stamped until finish: their live tags, so a warm-up
+    deposits 40% and a T1 ramp never counts as a T1 (as the fatigue state)."""
+    from .programs import ensure_schema
+    ensure_schema()
+    sets = get_live_session_state(None).get('sets') or []
+    phases = {s['id']: s.get('phase') for s in sets if s.get('id')}
+    ramps = [s['id'] for s in sets if s.get('id') and s.get('tier') == 1 and s.get('phase') == 'warm']
+    return phases, ramps
+
+
+def _fatigue_overview():
+    from .fatigue import overview
+    phases, ramps = _live_phases()
+    return overview(phases, ramps)
+
+
 @app.route('/api/gym/fatigue/checkin', methods=['POST'])
 def api_gym_fatigue_checkin():
-    """How a group feels today: {group, feel: 'sore'|'fresh'|null}. Nudges that
-    group's drain time +/-15% (D46); one check-in per group per training day."""
-    from .fatigue import set_checkin, GROUPS
+    """How a group feels today: {group, feel: 'fresh'|'normal'|'sore'|null,
+    view?: 'home'}. D69: sore / fresh scale that group's drain time +/-15% for
+    72 h or until its next T1; every answer is stored with the model's view at
+    that moment. view 'home' returns the recovery overview instead of the
+    Train state."""
+    from .fatigue import set_checkin, overview, GROUPS, CHECKIN_K
     data = request.get_json(silent=True) or {}
     g, feel = data.get('group'), data.get('feel')
-    if g not in GROUPS or feel not in (None, 'sore', 'fresh'):
-        return {'ok': False, 'error': 'group must be a muscle group and feel sore, fresh or null'}, 400
-    set_checkin(g, feel)
+    if g not in GROUPS or feel not in (None,) + tuple(CHECKIN_K):
+        return {'ok': False, 'error': 'group must be a muscle group and feel fresh, normal, sore or null'}, 400
+    phases, ramps = _live_phases()
+    set_checkin(g, feel, phases=phases)
+    if data.get('view') == 'home':
+        return {'ok': True, 'fatigue': overview(phases, ramps)}
     return {'ok': True, 'workout_so_far': get_live_session_state(None)}
+
+
+@app.route('/api/gym/fatigue/checkins', methods=['GET'])
+def api_gym_fatigue_checkins():
+    """Every check-in with its snapshot (D69), newest first: the learning data.
+    ?format=csv downloads it as a spreadsheet."""
+    from .fatigue import checkin_log
+    rows = checkin_log(limit=_safe_int(request.args.get('limit'), 2000) or 2000)
+    if request.args.get('format') == 'csv':
+        import csv
+        import io
+        buf = io.StringIO()
+        cols = list(rows[0].keys()) if rows else ['id', 'muscle_group', 'day', 'feel', 'at']
+        w = csv.DictWriter(buf, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+        return app.response_class(buf.getvalue(), mimetype='text/csv',
+                                  headers={'Content-Disposition': 'attachment; filename=checkins.csv'})
+    return {'ok': True, 'checkins': rows}
 
 
 @app.route('/api/gym/fatigue/series', methods=['GET'])
 def api_gym_fatigue_series():
     """The load sheet: load per group, 4 days back to 2 days ahead (2 h steps),
-    plus when each clock group is due and its T1 sets in the window."""
-    from .fatigue import Model, due_series, READY
-    from .programs import ensure_schema
-    ensure_schema()
-    # Today's sets are not stamped until finish: read their live tags, exactly as
-    # the fatigue state does, so a warm-up deposits 40% here too and a T1 ramp
-    # does not reset its group's due band.
-    sets = get_live_session_state(None).get('sets') or []
-    phases = {s['id']: s.get('phase') for s in sets if s.get('id')}
-    ramps = [s['id'] for s in sets if s.get('id') and s.get('tier') == 1 and s.get('phase') == 'warm']
-    m = Model(phases)
-    out = m.series()
-    out['clock'] = due_series(out['start_h'], out['end_h'], out['step_h'], now=m.now, exclude_ids=ramps)
-    out['recovery_h'] = {g: round(v, 1) for g, v in m.rec.items()}
-    out['ready_line'] = READY
-    return {'ok': True, **out}
+    plus when each clock group is due and its T1 sets in the window, and each
+    group's now (load, ready time, check-in window)."""
+    return {'ok': True, **_fatigue_overview()}
 
 
 @app.route('/api/gym/fajin/skip', methods=['POST'])
@@ -3129,8 +3215,23 @@ def exercise_db():
         {'class': 'strength', 'label': 'Strength',
          'groups': _filter_groups_by_class(groups, 'strength')},
     ]
+    # D70: every laddered exercise's scheme grid, for the row thumbnails and
+    # the editor sheet (one history read per exercise, no extra round-trip).
+    from .accumulation import scheme_editor
+    schemes = {}
+    for g in groups:
+        for fn in g['functions']:
+            for e in fn['exercises']:
+                try:
+                    ed = scheme_editor(e)
+                except Exception as err:   # a bad row must not take the bank down
+                    app.logger.warning('scheme_editor(%s) failed: %s', e.get('id'), err)
+                    ed = None
+                if ed:
+                    schemes[e['id']] = ed
     return render_template('exercise_db.html',
                            groups=groups,
+                           schemes=schemes,
                            class_sections=class_sections,
                            archived=archived,
                            active_total=active_total,

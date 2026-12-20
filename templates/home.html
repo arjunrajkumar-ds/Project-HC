@@ -499,6 +499,7 @@
 
 {# ── Gym-related panels: profile 1 only (capability 'gym_panels') ───────── #}
 {% if 'gym_panels' in profile_caps %}
+{% if fatigue %}{% include '_recovery_strips.html' %}{% endif %}
 {% include '_this_week.html' %}
 {% include '_weekly_summary.html' %}
 {% endif %}

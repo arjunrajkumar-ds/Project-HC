@@ -701,6 +701,7 @@ def get_weight_rep_day_groups(max_tier=3, before_today=True):
     conn = _gym_db()
     rows = conn.execute(
         "SELECT p.exercise_id AS exercise_id, e.name AS name, e.tier AS tier, "
+        "e.engagement AS engagement, "
         "{day} AS day, p.weight_kg AS weight_kg, p.reps AS reps, "
         "SUM(COALESCE(p.sets, 1)) AS n_sets "
         "FROM gym_progression p JOIN gym_exercises e ON e.id = p.exercise_id "

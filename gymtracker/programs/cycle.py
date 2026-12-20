@@ -40,7 +40,7 @@ def enough(ex, ss):
     if len(ss) != 2:
         return False
     tt = ex.get('tracking_type') or 'weight_reps'
-    b = acc.best_for_day(ex.get('tier', 2), tt, ss)
+    b = acc.best_for_day(ex.get('tier', 2), tt, ss, acc.scheme_of(ex))
     return bool(b and b['hi'] >= 0)
 STEPS = ('pr1', 'pr2', 't1a', 't1b', 't2', 'sh', 'ar', 'co')   # D61: what Finished can close
 RAMP_FRACTION = 0.9        # D41 (retired by D59; kept for t1_refs callers)
@@ -87,12 +87,18 @@ def _next_day(day):
     return (date.fromisoformat(day) + timedelta(days=1)).isoformat()
 
 
+def _rung_at(ex, i, tier=2):
+    """Label of rung i on the exercise's own ladder (D70: its override, if any)."""
+    tt = ex.get('tracking_type') or 'weight_reps'
+    return acc.rung_label(acc.rungs(ex.get('tier', tier), tt, acc.scheme_of(ex))[i], tt)
+
+
 def _mastered_on(ex, day):
     """Rung labels that reached mastery ON `day` (crossed T between before and after it)."""
-    tier, tt = ex['tier'], ex.get('tracking_type') or 'weight_reps'
-    before, _ = acc.history(ex['id'], tier, tt, before_day=day)
-    after, _ = acc.history(ex['id'], tier, tt, before_day=_next_day(day))
-    T, rs = acc.mastery_for(tier), acc.rungs(tier, tt)
+    tier, tt, sc = ex['tier'], ex.get('tracking_type') or 'weight_reps', acc.scheme_of(ex)
+    before, _ = acc.history(ex['id'], tier, tt, before_day=day, scheme=sc)
+    after, _ = acc.history(ex['id'], tier, tt, before_day=_next_day(day), scheme=sc)
+    T, rs = acc.mastery_for(tier), acc.rungs(tier, tt, sc)
     out = []
     for w, a in after.items():
         b = before.get(w, [0] * len(a))
@@ -426,7 +432,7 @@ def evaluate(sets, plan=None, day=None):
         best_id, best, any_pass = None, None, False
         for ex_id, ss in tagged.items():
             ex = bank.get(ex_id, {})
-            b = acc.best_for_day(ex.get('tier', 1), ex.get('tracking_type') or 'weight_reps', ss)
+            b = acc.best_for_day(ex.get('tier', 1), ex.get('tracking_type') or 'weight_reps', ss, acc.scheme_of(ex))
             if b and b['hi'] >= 0:
                 any_pass = True
             k = (b['hi'] if b else -1, b['q'] if b else 0)
@@ -443,7 +449,7 @@ def evaluate(sets, plan=None, day=None):
             # D60: a T1 is DONE once it has a set; a rung pass is the bonus on top.
             'q': min(b['q'], 3) if b else 0, 'done': n_sets > 0, 'passed': any_pass,
             'closed': key in closed, 'short': ex_id in short,
-            'best': acc.rung_label(acc.rungs(1)[b['hi']]) if b and b['hi'] >= 0 else None,
+            'best': _rung_at(bank.get(best_id) or {}, b['hi'], 1) if b and b['hi'] >= 0 else None,
             'weight': b['weight'] if b else (track or {}).get('weight'),
             'track': track,
         })
@@ -472,7 +478,7 @@ def evaluate(sets, plan=None, day=None):
     by_t2 = _by_exercise(sets, tags, lambda t: t == 't2')
     for ex_id, ss in sorted(by_t2.items(), key=lambda kv: (kv[0] != p2.get('t2'), -len(kv[1]))):
         ex = bank.get(ex_id, {})
-        b = acc.best_for_day(ex.get('tier', 2), ex.get('tracking_type') or 'weight_reps', ss)
+        b = acc.best_for_day(ex.get('tier', 2), ex.get('tracking_type') or 'weight_reps', ss, acc.scheme_of(ex))
         passed = bool(b and b['hi'] >= 0)
         ok = enough(ex, ss)                       # D64: 3 sets, or a banking 2
         prog = SUPPORT_SETS if ok else min(len(ss), SUPPORT_SETS)
@@ -481,7 +487,7 @@ def evaluate(sets, plan=None, day=None):
             t2['n'] = len(ss)
             t2['what'] = {'exercise_id': ex_id, 'name': ex.get('name'), 'sets': len(ss),
                           'short': ex_id in short,
-                          'rung': acc.rung_label(acc.rungs(ex['tier'], ex['tracking_type'])[b['hi']], ex['tracking_type']) if passed else None,
+                          'rung': _rung_at(ex, b['hi'], 2) if passed else None,
                           'weight': b['weight'] if b else None}
         if ok:
             t2['done'] = True
@@ -602,7 +608,7 @@ def week_summary(monday_iso, sunday_iso):
             if not ss:
                 slots.append(None)
                 continue
-            b = acc.best_for_day(1, 'weight_reps', ss)
+            b = acc.best_for_day(1, 'weight_reps', ss, acc.scheme_of(bank.get(ss[0].get('exercise_id'))))
             slots.append({'group': ss[0]['muscle_group'], 'q': min(b['q'], 3) if b else 0, 'done': bool(b and b['hi'] >= 0)})
         days[day] = {'kind': kind, 'slots': slots, 'svg': _mini_pair_svg(slots) if kind == 'training' else '',
                      'label': ' · '.join({'chest': 'CHEST', 'back': 'BACK', 'legs': 'LEGS', 'shoulders': 'SHLDR'}.get(s['group'], (s['group'] or '')[:5].upper()) for s in slots if s)}
