@@ -1,5 +1,7 @@
 {# ── Weekly summary — Home v2. Profile-1 only (capability 'gym_panels').
-   Expects home_week.summary = [{key, icon, label, sub?, done, planned|None, pct|None}], home_week.streak_days. #}
+   Expects home_week.summary = [{key, icon, label, sub?, done, planned|None, pct|None}], home_week.streak_days,
+   home_week.streak (scheme: {sessions, alive, keep_by, today}) and, on a Monday with nothing logged yet,
+   home_week.last_week = {summary, range} (D72). #}
 <style>
 .ws-row { display: grid; grid-template-columns: 24px minmax(0,1fr) 42px 72px 34px; align-items: center; gap: 8px;
           padding: 9px 0; border-bottom: 1px solid var(--border); }
@@ -13,18 +15,33 @@
              background: var(--panel); border: 1px solid var(--border); }
 .ws-streak .msym { color: var(--accent); font-size: 18px; }
 .ws-streak span { font-size: 12px; color: var(--muted); }
-.ws-streak b { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-strong); margin-left: auto; }
+.ws-streak b { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-strong); margin-left: auto; white-space: nowrap; }
+.ws-streak span small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.ws-streak.keep { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ws-streak.keep span small { color: var(--accent); }
+/* D72: Monday before anything lands shows last week, dimmed and labelled. */
+.ws-lw { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .04em; color: var(--muted); margin: -2px 0 4px; }
+.ws-past .ws-row { opacity: .62; }
 </style>
-<section class="hv-card hv-c4">
-  <div class="hv-h"><h2>Weekly summary<em>done / planned</em></h2></div>
-  {% for s in home_week.summary %}
+{%- set lw = home_week.last_week -%}
+<section class="hv-card hv-c4{% if lw %} ws-past{% endif %}" id="ws">
+  <div class="hv-h"><h2>{{ 'Last week' if lw else 'Weekly summary' }}<em>{{ lw.range if lw else 'done / planned' }}</em></h2></div>
+  {% if lw %}<p class="ws-lw">A new week. Its numbers start with the first log.</p>{% endif %}
+  {% for s in (lw.summary if lw else home_week.summary) %}
   <div class="ws-row"><span class="ws-ic"><span class="msym">{{ s.icon }}</span></span>
     <span class="ws-nm">{{ s.label }}{% if s.sub %} <small>{{ s.sub }}</small>{% endif %}</span>
     <span class="ws-f">{{ s.done }}{% if s.planned %}<small>/{{ s.planned }}</small>{% endif %}</span>
     <div class="hv-track"><i style="width:{{ s.pct or 0 }}%;background:var({{ '--accent' if s.key in ('cal', 'goals') else '--green' }})"></i></div>
     <span class="ws-p">{{ ('%d%%' % s.pct) if s.pct is not none else '—' }}</span></div>
   {% endfor %}
-  {% if home_week.streak_days is not none %}
+  {% set st = home_week.streak %}
+  {% if st and st.sessions is defined %}
+  {# D72: sessions in a run with no more than two rest days between them. #}
+  {% set keep = st.alive and not st.today and st.keep_by == today %}
+  <div class="ws-streak{% if keep %} keep{% endif %}"><span class="msym fill">bolt</span>
+    <span>Gym streak<small>{% if keep %}Train today to keep it{% elif st.alive %}No gap over 2 rest days{% else %}Your next session starts one{% endif %}</small></span>
+    <b>{{ st.sessions }} session{{ '' if st.sessions == 1 else 's' }}</b></div>
+  {% elif home_week.streak_days is not none %}
   <div class="ws-streak"><span class="msym fill">bolt</span><span>Gym streak</span><b>{{ home_week.streak_days }} day{{ '' if home_week.streak_days == 1 else 's' }}</b></div>
   {% endif %}
 </section>

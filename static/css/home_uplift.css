@@ -94,17 +94,18 @@ body.hu .hv-tog { border-radius: 8px; border-color: var(--border-bright); }
 body.hu .define-dialog, body.hu .food-card-dialog { background: linear-gradient(180deg, #111318, #0b0c0f) !important;
   border: 1px solid var(--border-bright) !important; }
 
-/* ── Motion (home_motion.js adds .hu-arm on <html> before first paint) ── */
+/* ── Motion (the head script adds .hu-arm on <html> before first paint, first open of the day only) ── */
 @media (prefers-reduced-motion: no-preference) {
-  html.hu-arm body.hu .hu-rv { opacity: 0; transform: translateY(10px) scale(.985); }
+  /* D72: shorter and smaller; and it only plays on the first open of the day. */
+  html.hu-arm body.hu .hu-rv { opacity: 0; transform: translateY(6px) scale(.99); }
   html.hu-arm body.hu .hu-rv.hu-in { opacity: 1; transform: none;
-    transition: opacity 420ms var(--hu-ease), transform 520ms var(--hu-ease); transition-delay: var(--hu-dl, 0ms); }
+    transition: opacity 260ms var(--hu-ease), transform 320ms var(--hu-ease); transition-delay: var(--hu-dl, 0ms); }
   html.hu-arm body.hu .hu-rv .hv-track i { transform-origin: left center; transform: scaleX(0); }
   html.hu-arm body.hu .hu-rv.hu-in .hv-track i { transform: scaleX(1);
-    transition: transform 700ms var(--hu-draw), width .6s cubic-bezier(.3,.7,.2,1); transition-delay: calc(var(--hu-dl, 0ms) + 160ms); }
+    transition: transform 480ms var(--hu-draw), width .6s cubic-bezier(.3,.7,.2,1); transition-delay: calc(var(--hu-dl, 0ms) + 100ms); }
   html.hu-arm body.hu .hu-rv .tw-cell .tw-st { opacity: 0; transform: scale(.82); }
   html.hu-arm body.hu .hu-rv.hu-in .tw-cell .tw-st { opacity: 1; transform: none;
-    transition: opacity 260ms var(--hu-ease), transform 380ms var(--hu-ease); transition-delay: calc(var(--hu-dl, 0ms) + 120ms + var(--hu-col, 0) * 45ms); }
+    transition: opacity 200ms var(--hu-ease), transform 260ms var(--hu-ease); transition-delay: calc(var(--hu-dl, 0ms) + 80ms + var(--hu-col, 0) * 30ms); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* No movement: cards simply fade in, quickly. */

@@ -5,7 +5,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/home_uplift.css') }}">
 {# Panels wait hidden for their entrance; if home_motion.js never runs, show them anyway. #}
-<script>document.documentElement.classList.add('hu-arm');setTimeout(function(){if(!window.__hu)document.documentElement.classList.remove('hu-arm');},2500);</script>
+<script>/* D72: the entrance plays on the first open of a training day (04:00 rollover) only. */
+(function(){var r=document.documentElement;try{var d=new Date(Date.now()-4*36e5),k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(localStorage.getItem('hu-seen')===k)return;r.dataset.huDay=k;}catch(e){}r.classList.add('hu-arm');setTimeout(function(){if(!window.__hu)r.classList.remove('hu-arm');},2500);})();</script>
 <style>
 /* ── Header ──────────────────────────────────────────────────────── */
 .dash-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; gap: 10px; }
@@ -111,7 +112,7 @@
 .fl-col-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
     letter-spacing: .1em; text-transform: uppercase; color: var(--meal-col); }
-.fl-col-title .fl-none { font-weight: 400; letter-spacing: .04em; text-transform: none; color: var(--dimmer); }
+.fl-col-title .fl-none { font-weight: 400; font-size: 11px; letter-spacing: .02em; text-transform: none; color: var(--muted); }
 .fl-col-total { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; color: var(--text-strong);
     font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fl-col-total small { font-size: 9px; font-weight: 400; color: var(--dim); margin-left: 2px; }
@@ -123,6 +124,25 @@
 .fl-plus .msym { font-size: 18px; }
 .fl-plus:hover { background: color-mix(in srgb, var(--meal-col) 20%, transparent); }
 .fl-col:has(.fl-inline-add.active) .fl-plus { transform: rotate(45deg); }
+/* D72: empty day — one prompt instead of four empty sections */
+.fl-grid.fl-empty-day { grid-template-columns: 1fr; }
+.fl-grid.fl-empty-day .fl-col { display: none; border: 0; }
+.fl-grid.fl-empty-day .fl-col:has(.fl-inline-add.active) { display: flex; }
+.fl-start { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px; }
+.fl-start-go { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 12px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--meal-col) 50%, var(--border)); background: color-mix(in srgb, var(--meal-col) 14%, transparent);
+    color: var(--text-strong); font: 600 13px/1 var(--font-sans); -webkit-tap-highlight-color: transparent;
+    transition: transform 140ms cubic-bezier(.23,1,.32,1); }
+.fl-start-go .msym { font-size: 18px; color: var(--meal-col); }
+.fl-start-or { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.fl-start-chip { min-height: 32px; padding: 0 10px; border-radius: 999px; cursor: pointer; border: 1px solid var(--border-bright, #2a2f37);
+    background: transparent; color: var(--muted); font: 500 11px/1 var(--font-mono); letter-spacing: .04em;
+    -webkit-tap-highlight-color: transparent; transition: transform 140ms cubic-bezier(.23,1,.32,1), color 140ms ease, border-color 140ms ease; }
+.fl-start-chip::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; background: var(--meal-col); vertical-align: 1px; }
+.fl-start-go:active, .fl-start-chip:active { transform: scale(.96); }
+.fl-grid.fl-empty-day:has(.fl-inline-add.active) .fl-start { display: none; }
+.fl-grid.fl-empty-day .fl-col:has(.fl-inline-add.active) { border-top: 0; }
+.hv-mb[hidden] { display: none; }
 /* share-of-day bar: this meal's kcal vs the calorie goal (or the day's total) */
 .fl-share { height: 4px; margin: 0 12px 6px 16px; background: var(--panel-soft); border-radius: 2px; overflow: hidden; }
 .fl-share i { display: block; height: 100%; background: var(--meal-col); border-radius: 2px;
@@ -350,6 +370,10 @@
     box-shadow: var(--elev-1); gap: 6px;
 }
 .mw-icon.msym { font-size: 17px; color: var(--dim); }
+.mw-spark { flex: none; color: var(--muted); }
+.mw-tr { font: 600 11px/1 var(--font-mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 2px; }
+.mw-tr small { font-size: 9.5px; font-weight: 500; margin-left: 2px; color: var(--muted); }
+.mw-input::placeholder { color: var(--muted); }
 .mw-val { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text-strong); }
 .mw-val-unit { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
 .btn-info {
@@ -411,6 +435,9 @@
 /* Day-fill: the radials now own calories + protein; keep only the settings cog row */
 #day-fill .df-ring, #day-fill .df-mrow, #day-fill .df-cal, #day-fill .df-cal-line { display: none; }
 #day-fill .df-top { padding-block: 6px; min-height: 0; }
+/* D72: it is only a label and a cog now, so it is a slim row */
+.fl-ledger #day-fill { padding-block: 2px; }
+.fl-ledger #day-fill .df-top { padding-block: 2px; }
 /* Calories over the day — pie of per-meal kcal + legend with share of day */
 .hv-mb { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .hv-mb-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -460,16 +487,19 @@
         </div>
         <form method="POST" action="/body-weight" class="mini-weight" id="mini-weight">
             <input type="hidden" name="date" value="{{ today }}">
-            <span class="mw-icon msym">monitor_weight</span>
+            {%- set wt = weight_trend -%}
+            {% if wt and wt.spark %}<svg class="mw-spark" width="34" height="14" viewBox="0 0 34 14" aria-hidden="true"><polyline points="{{ wt.spark }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+            {% else %}<span class="mw-icon msym">monitor_weight</span>{% endif %}
             {% if today_weight %}
               <span class="mw-val" id="mw-val" onclick="editWeight()">{{ today_weight | int if today_weight == today_weight | int else today_weight }}</span>
               <span class="mw-val-unit" id="mw-unit">kg</span>
               <input type="number" name="weight_kg" class="mw-input" id="mw-input" value="{{ today_weight }}" step="0.1" min="20" max="300" inputmode="decimal" style="display:none" aria-label="Body weight, kg">
               <button type="submit" class="mw-save" id="mw-save" style="display:none">save</button>
             {% else %}
-              <input type="number" name="weight_kg" class="mw-input" step="0.1" min="20" max="300" inputmode="decimal" placeholder="kg" aria-label="Body weight, kg">
+              <input type="number" name="weight_kg" class="mw-input" step="0.1" min="20" max="300" inputmode="decimal" placeholder="{{ wt.last if wt else 'kg' }}" aria-label="Body weight, kg{% if wt %} (last: {{ wt.last }} kg, {{ wt.when | lower }}){% endif %}">
               <button type="submit" class="mw-save">save</button>
             {% endif %}
+            {% if wt and wt.delta is not none %}<span class="mw-tr{% if wt.delta < 0 %} dn{% elif wt.delta > 0 %} up{% endif %}" title="Change over {{ wt.span_d }} days">{{ '%+.1f' | format(wt.delta) if wt.delta else '±0' }}<small>{{ wt.span_d }}d</small></span>{% endif %}
         </form>
     </div>
 </div>
@@ -480,7 +510,8 @@
 {% include '_today_radials.html' %}
 
 {# ── Today's food: unified ledger + calories over the day (shared) ────── #}
-<section class="hv-card hv-c8">
+{# D72: Top contributors is left out on a week with no food; the food card then takes the row. #}
+<section class="hv-card {{ 'hv-c8' if top_foods.wk['items'] else 'hv-c12' }}">
     <div class="hv-h"><h2>Today's food</h2></div>
     {# Day-fill now only supplies the settings cog (kcal/kJ + goal); ring/protein/segment bar
        are hidden — the radials above own them. #fl-grid is still flRender's target (G4). #}
@@ -495,13 +526,15 @@
 </section>
 
 {# ── Top calorie contributors (shared) ───────────────────────────────── #}
-{% include '_top_contributors.html' %}
+{% if top_foods.wk['items'] %}{% include '_top_contributors.html' %}{% endif %}
 
 {# ── Gym-related panels: profile 1 only (capability 'gym_panels') ───────── #}
 {% if 'gym_panels' in profile_caps %}
+{% if today_session %}{% include '_today_session.html' %}{% endif %}
 {% if fatigue %}{% include '_recovery_strips.html' %}{% endif %}
 {% include '_this_week.html' %}
 {% include '_weekly_summary.html' %}
+{% if near_mastery is defined and near_mastery is not none %}{% include '_close_to_mastery.html' %}{% endif %}
 {% endif %}
 
 {# ── Weekly food goals: profile 1 only (capability 'food_goals') ──────── #}
@@ -854,6 +887,13 @@
         }
     };
 
+    // The meal you are most likely logging now (local time).
+    function flMealNow() {
+        var h = new Date().getHours();
+        var m = h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : h < 21 ? 'dinner' : 'snack';
+        return MEAL_ORDER.indexOf(m) > -1 ? m : MEAL_ORDER[0];
+    }
+
     function flRender(opts) {
         opts = opts || {};
         var gridEl = document.getElementById('fl-grid');
@@ -872,7 +912,20 @@
         var dayCal = FL_ENTRIES.reduce(function(s, e) { return s + (e.calories || 0); }, 0);
         var shareGoal = (window.flGoalCal != null) ? window.flGoalCal : {{ food_goals.calories or 0 }};
         var shareDen = Math.max(shareGoal > 0 ? shareGoal : 0, dayCal);
+        // D72: an empty day shows one "Log <meal>" prompt (the meal for this
+        // time of day) and chips for the rest, not four empty sections. Opening
+        // a meal shows just that section.
+        var emptyDay = !FL_ENTRIES.length;
+        gridEl.classList.toggle('fl-empty-day', emptyDay);
         var html = '';
+        if (emptyDay) {
+            var nowMeal = flMealNow();
+            html += '<div class="fl-start"><button type="button" class="fl-start-go" style="--meal-col:var(--meal-' + nowMeal + ')" onclick="flToggleAdd(\'' + nowMeal + '\')">'
+                + '<span class="msym" aria-hidden="true">add</span>Log ' + MEAL_LABELS[nowMeal].toLowerCase() + '</button>'
+                + '<span class="fl-start-or">' + MEAL_ORDER.filter(function (m) { return m !== nowMeal; }).map(function (m) {
+                    return '<button type="button" class="fl-start-chip" style="--meal-col:var(--meal-' + m + ')" onclick="flToggleAdd(\'' + m + '\')">' + MEAL_LABELS[m] + '</button>';
+                }).join('') + '</span></div>';
+        }
         MEAL_ORDER.forEach(function (mt) {
             var rows = byMeal[mt];
             var mkcal = rows.reduce(function(s, e) { return s + (e.calories || 0); }, 0);
@@ -944,6 +997,10 @@
         if (typeof window.macroBarUpdate === 'function') {
             window.macroBarUpdate(totalCal, goalCal, totalPro, goalPro);
         }
+        [['tr-carbs', 'carbs_g'], ['tr-fat', 'fat_g']].forEach(function (kv) {
+            var el = document.getElementById(kv[0]); if (!el) return;
+            el.textContent = Math.round(FL_ENTRIES.reduce(function (s, e) { return s + (e[kv[1]] || 0); }, 0)) + ' g';
+        });
 
         // Day-fill panel (ring + protein bar + meal-coverage dots). Lives in its own
         // element ABOVE #fl-grid (never innerHTML'd, G4), updated in place here — the
@@ -1011,6 +1068,7 @@
                 return (_prevIds && !_prevIds[id] && opts.animateEntry) ? 'class="hv-pf new" data-id="' + id + '"' : all;
             });
             pie.innerHTML = svg ? '<svg viewBox="0 0 100 100" role="img" aria-label="Calories by meal">' + svg + '</svg>' : '';
+            var mb = pie.closest('.hv-mb'); if (mb) mb.hidden = !(tot > 0);   // D72: no empty donut
             leg.innerHTML = MEAL_ORDER.map(function (m, i) {
                 var pct = tot > 0 ? Math.round(kc[i] / tot * 100) : 0;
                 return '<div class="hv-pl' + (kc[i] > 0 ? '' : ' empty') + '" style="--mc:var(--meal-' + m + ')"><i></i><span>' +

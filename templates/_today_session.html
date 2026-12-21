@@ -1,0 +1,61 @@
+{# ── Today's session — Home (D72). Profile-1 only (capability 'gym_panels'),
+   today only, scheme engine. Expects today_session = {state: next|live|done,
+   planned, groups: [{g, label, lift, hours, due, load, ready, ready_at}], sets,
+   threshold_h}. What the cycle picks today (or your saved plan), the lift for
+   each group, whether it is due on the 48 h clock and whether it has
+   recovered; one button into Train. Groups are always named, never told
+   apart by colour alone. #}
+<style>
+.ts-pk { font: 600 10px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ts-rows { display: flex; flex-direction: column; }
+.ts-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 0; align-items: center; }
+.ts-row + .ts-row { border-top: 1px solid #14171c; }
+.ts-g { display: flex; align-items: center; gap: 8px; font: 500 14px/1.2 var(--font-sans); color: var(--text-strong); min-width: 0; }
+.ts-g i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.ts-lift { grid-column: 1; padding-left: 16px; font-size: 12px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-tags { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.ts-tag { font: 600 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 4px 7px; border-radius: 6px;
+          color: var(--muted); background: var(--panel-soft); white-space: nowrap; }
+.ts-tag.due { color: #8fd0ff; background: rgba(143,208,255,.1); }
+.ts-tag.rec { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--border-bright); }
+.ts-tag.ok { color: #48d17a; background: rgba(72,209,122,.1); }
+.ts-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; min-height: 44px; border-radius: 12px;
+         background: var(--accent); color: #14110d; text-decoration: none; font: 600 14px/1 var(--font-sans);
+         transition: transform 140ms cubic-bezier(.23,1,.32,1); -webkit-tap-highlight-color: transparent; }
+.ts-go:active { transform: scale(.97); }
+.ts-go .msym { font-size: 18px; }
+.ts-go.sec { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.ts-sum { font-size: 13px; color: var(--muted); margin: 0; }
+.ts-sum b { color: var(--text-strong); font-weight: 500; }
+</style>
+{%- set COL = {'chest': '#e07a7a', 'back': '#6b93c9', 'legs': '#7fb069', 'shoulders': '#d4a574', 'arms': '#6bb0a8', 'core': '#a785c2'} -%}
+{%- set ts = today_session -%}
+<section class="hv-card hv-c4 ts" id="ts" aria-labelledby="ts-h">
+  <div class="hv-h">
+    <h2 id="ts-h">Today's session</h2>
+    <span class="ts-pk">{% if ts.state == 'done' %}done{% elif ts.state == 'live' %}in progress{% elif ts.planned %}your plan{% else %}cycle pick{% endif %}</span>
+  </div>
+  {% if ts.state == 'done' %}
+    <p class="ts-sum"><b>{% for g in ts.groups %}{{ g.label }}{% if not loop.last %} × {% endif %}{% endfor %}</b> · {{ ts.sets }} set{{ '' if ts.sets == 1 else 's' }} logged. Rest well.</p>
+    <a class="ts-go sec" href="/train">Review session <span class="msym" aria-hidden="true">arrow_forward</span></a>
+  {% else %}
+  <div class="ts-rows">
+    {% for g in ts.groups %}
+    <div class="ts-row" data-g="{{ g.g }}">
+      <span class="ts-g"><i style="background:{{ COL.get(g.g, '#888') }}" aria-hidden="true"></i>{{ g.label }}</span>
+      <span class="ts-tags">
+        {% if ts.state == 'next' %}
+          {% if g.hours is none %}<span class="ts-tag due">new</span>
+          {% elif g.due %}<span class="ts-tag due">due · {{ g.ago }}</span>
+          {% else %}<span class="ts-tag">{{ g.ago }} ago</span>{% endif %}
+        {% endif %}
+        {% if g.ready %}<span class="ts-tag ok">recovered</span>
+        {% elif g.ready_at %}<span class="ts-tag rec">ready {{ g.ready_at }}</span>{% endif %}
+      </span>
+      <span class="ts-lift">{{ g.lift or 'Pick a lift in Train' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <a class="ts-go" href="/train">{% if ts.state == 'live' %}Resume · {{ ts.sets }} set{{ '' if ts.sets == 1 else 's' }} in{% else %}Start session{% endif %} <span class="msym" aria-hidden="true">arrow_forward</span></a>
+  {% endif %}
+</section>

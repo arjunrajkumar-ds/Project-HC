@@ -1,0 +1,55 @@
+{# ── Close to mastery — Home (D72). Profile-1 only (capability 'gym_panels'),
+   scheme engine. Expects near_mastery = [{id, name, group, tier, rung, weight,
+   have, T, togo, ladder: [done|now|part|off], mastered, rungs, when}], the
+   exercises nearest to mastering a rung at their current weight. Pips: one per
+   pass the rung needs, filled = banked. Ladder strip: gold = a mastered rung
+   (earned), cyan = the rung you are on, dim = started, empty = ahead. The full
+   per-exercise grid stays one tap away (#sa-more). #}
+<style>
+.cm-pk { font: 600 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cm-list { display: flex; flex-direction: column; }
+.cm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 11px 0; }
+.cm-row + .cm-row { border-top: 1px solid #14171c; }
+.cm-nm { display: flex; align-items: center; gap: 8px; min-width: 0; font: 500 13.5px/1.25 var(--font-sans); color: var(--text-strong); }
+.cm-nm i { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.cm-nm span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-go { font: 600 12px/1 var(--font-mono); color: var(--text-strong); white-space: nowrap; text-align: right; }
+.cm-go small { display: block; margin-top: 4px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.cm-at { grid-column: 1; display: flex; align-items: center; gap: 10px; padding-left: 15px; min-width: 0;
+         font: 500 11.5px/1 var(--font-mono); color: var(--muted); white-space: nowrap; }
+.cm-pips { display: inline-flex; gap: 3px; }
+.cm-pips b { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #3b4a57; }
+.cm-pips b.on { background: #8fd0ff; box-shadow: none; }
+.cm-lad { grid-column: 2; display: inline-flex; gap: 2px; justify-self: end; }
+.cm-lad b { width: 6px; height: 10px; border-radius: 1.5px; background: transparent; box-shadow: inset 0 0 0 1px #2a313a; }
+.cm-lad b.done { background: #e9b35f; box-shadow: none; }
+.cm-lad b.now { background: #8fd0ff; box-shadow: none; }
+.cm-lad b.part { background: #3b4a57; box-shadow: none; }
+.cm-none { margin: 0; font-size: 13px; color: var(--muted); }
+.cm-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 36px; padding: 0; border: 0; background: none; cursor: pointer;
+           font: 600 10.5px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); -webkit-tap-highlight-color: transparent;
+           transition: transform 140ms cubic-bezier(.23,1,.32,1); }
+.cm-more:active { transform: scale(.97); }
+</style>
+{%- set COL = {'chest': '#e07a7a', 'back': '#6b93c9', 'legs': '#7fb069', 'shoulders': '#d4a574', 'arms': '#6bb0a8', 'core': '#a785c2'} -%}
+<section class="hv-card hv-c12 cm" id="cm" aria-labelledby="cm-h">
+  <div class="hv-h"><h2 id="cm-h">Close to mastery</h2><span class="cm-pk">passes to next rung</span></div>
+  {% if near_mastery %}
+  <div class="cm-list">
+    {% for x in near_mastery %}
+    {%- set kg = (x.weight | int) if x.weight == (x.weight | int) else x.weight -%}
+    <div class="cm-row" data-ex="{{ x.id }}" aria-label="{{ x.name }}: {{ x.rung }} at {{ kg }} kg, {{ x.have }} of {{ x.T }} passes, {{ x.togo }} to go">
+      <span class="cm-nm"><i style="background:{{ COL.get(x.group, '#6b7480') }}" aria-hidden="true"></i><span>{{ x.name }}</span></span>
+      <span class="cm-go">{{ x.togo }} to go{% if x.when %}<small>last {{ x.when | lower if x.when in ('Today', 'Yesterday') else x.when }}</small>{% endif %}</span>
+      <span class="cm-at">{{ x.rung }} · {{ kg }} kg<span class="cm-pips" aria-hidden="true">{% for i in range(x.T) %}<b{% if i < x.have %} class="on"{% endif %}></b>{% endfor %}</span></span>
+      <span class="cm-lad" aria-hidden="true" title="{{ x.mastered }} of {{ x.rungs }} rungs mastered at {{ kg }} kg">{% for st in x.ladder %}<b class="{{ st }}"></b>{% endfor %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="cm-none">No rung is under way at its current weight yet. Pass one in Train and it shows here.</p>
+  {% endif %}
+  {% if scheme_viz and scheme_viz.exercises %}
+  <button type="button" class="cm-more" aria-controls="sa-more" onclick="var d=document.getElementById('sa-more'); if (d) { d.open = true; d.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); }">All ladders <span class="msym" aria-hidden="true" style="font-size:16px">south</span></button>
+  {% endif %}
+</section>

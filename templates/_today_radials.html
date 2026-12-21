@@ -3,6 +3,10 @@
    Expects macro = {cal, cal_goal, prot, prot_goal}, food_totals.
    Defines window.macroBarUpdate(cal, calGoal, prot, protGoal) — same name the food
    logger already calls, so the rings stay live after every add/delete.
+   D72: the ring says how much, the big number how much is left, so the bar
+   under them says something new: where you are against where you'd expect to
+   be by now (a tick at the expected share; eating window 07:00–21:00, linear).
+   A past day expects the whole goal. Carbs / fat stay visible on a phone.
 #}
 <style>
 .tr-card .rad { display: flex; align-items: center; gap: 20px; }
@@ -21,8 +25,13 @@
 .tr-rem small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 2px; }
 .tr-reml { font-size: 12px; color: var(--muted); margin: 2px 0 14px; }
 .tr-pct { display: flex; align-items: center; gap: 10px; }
-.tr-pct .hv-track { flex: 1; }
-.tr-pct span { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); }
+.tr-trk { position: relative; flex: 1; min-width: 0; }
+.tr-trk .hv-track { width: 100%; }
+.tr-tick { position: absolute; top: -4px; width: 2px; height: calc(100% + 8px); margin-left: -1px; border-radius: 1px;
+           background: var(--text-strong); opacity: .75; transition: left .6s cubic-bezier(.3,.7,.2,1); }
+.tr-tick[hidden] { display: none; }
+.tr-pct span { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.tr-pct span.ahead { color: var(--text-strong); }
 .tr-sub { display: flex; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .tr-sub div { font-family: var(--font-mono); font-size: 10px; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; }
 .tr-sub b { display: block; font-size: 12px; color: var(--text); font-weight: 600; letter-spacing: 0; text-transform: none; margin-top: 3px; }
@@ -31,13 +40,17 @@
   .tr-ring { width: 106px; height: 106px; margin: 0 auto; }
   .tr-val { font-size: 21px; }
   .tr-rem { font-size: 16px; text-align: center; } .tr-reml { text-align: center; margin-bottom: 10px; font-size: 11px; }
-  .tr-sub { display: none; }
+  .tr-pct { flex-direction: column; align-items: stretch; gap: 7px; }
+  .tr-pct span { text-align: center; font-size: 11px; }
+  .tr-sub { justify-content: center; gap: 12px; margin-top: 10px; padding-top: 9px; }
+  .tr-sub div { font-size: 10px; letter-spacing: .04em; display: flex; align-items: baseline; gap: 4px; }
+  .tr-sub b { display: inline; margin: 0; font-size: 11.5px; }
 }
 </style>
 {%- set C = 320.44 -%}
 {%- set cal = (macro.cal or 0) -%}{%- set cg = (macro.cal_goal or 0) -%}
 {%- set pr = (macro.prot or 0) -%}{%- set pg = (macro.prot_goal or 0) -%}
-<section class="hv-card tr-card hv-c6 hv-half">
+<section class="hv-card tr-card hv-c6 hv-half" data-today="{{ 1 if is_today else 0 }}">
   <div class="hv-h"><h2>Calories</h2></div>
   <div class="rad">
     <div class="tr-ring"><svg viewBox="0 0 120 120"><circle class="tr-track" cx="60" cy="60" r="51" fill="none" stroke-width="10"/>
@@ -48,8 +61,8 @@
     <div class="tr-side">
       <div class="tr-rem" id="mb-cal-readout"><span id="tr-cal-rem">{{ '{:,}'.format((cg - cal) | abs | round | int) }}</span><small>kcal</small></div>
       <div class="tr-reml" id="tr-cal-reml">{{ 'over goal' if cg and cal > cg else 'remaining today' }}</div>
-      <div class="tr-pct"><div class="hv-track"><i id="tr-cal-bar" style="width:{{ ([cal / cg, 1] | min) * 100 if cg else 0 }}%;background:var(--accent)"></i></div><span id="tr-cal-pct">{{ (cal / cg * 100) | round | int if cg else 0 }}%</span></div>
-      <div class="tr-sub"><div>Carbs<b>{{ food_totals.carbs_g | round | int }} g</b></div><div>Fat<b>{{ food_totals.fat_g | round | int }} g</b></div></div>
+      <div class="tr-pct"><div class="tr-trk"><div class="hv-track"><i id="tr-cal-bar" style="width:{{ ([cal / cg, 1] | min) * 100 if cg else 0 }}%;background:var(--accent)"></i></div><b class="tr-tick" id="tr-cal-tick" hidden aria-hidden="true"></b></div><span id="tr-cal-pct">{{ (cal / cg * 100) | round | int if cg else 0 }}%</span></div>
+      <div class="tr-sub"><div>Carbs<b id="tr-carbs">{{ food_totals.carbs_g | round | int }} g</b></div><div>Fat<b id="tr-fat">{{ food_totals.fat_g | round | int }} g</b></div></div>
     </div>
   </div>
 </section>
@@ -64,8 +77,8 @@
     <div class="tr-side">
       <div class="tr-rem" id="mb-prot-readout"><span id="tr-prot-rem">{{ ((pg - pr) | abs) | round | int }}</span><small>g</small></div>
       <div class="tr-reml" id="tr-prot-reml">{{ 'over goal' if pg and pr > pg else 'remaining today' }}</div>
-      <div class="tr-pct"><div class="hv-track"><i id="tr-prot-bar" style="width:{{ ([pr / pg, 1] | min) * 100 if pg else 0 }}%;background:var(--green)"></i></div><span id="tr-prot-pct">{{ (pr / pg * 100) | round | int if pg else 0 }}%</span></div>
-      <div class="tr-sub"><div>Goal<b>{{ pg | round | int }} g / day</b></div>{% if today_weight %}<div>Per kg<b>{{ '%.1f' | format(pr / today_weight) }} g</b></div>{% endif %}</div>
+      <div class="tr-pct"><div class="tr-trk"><div class="hv-track"><i id="tr-prot-bar" style="width:{{ ([pr / pg, 1] | min) * 100 if pg else 0 }}%;background:var(--green)"></i></div><b class="tr-tick" id="tr-prot-tick" hidden aria-hidden="true"></b></div><span id="tr-prot-pct">{{ (pr / pg * 100) | round | int if pg else 0 }}%</span></div>
+      <div class="tr-sub">{% if today_weight %}<div>Per kg<b id="tr-perkg" data-kg="{{ today_weight }}">{{ '%.1f' | format(pr / today_weight) }} g</b></div>{% else %}<div>Goal<b>{{ pg | round | int }} g</b></div>{% endif %}</div>
     </div>
   </div>
 </section>
@@ -100,10 +113,40 @@ window.macroBarUpdate = function (cal, calGoal, prot, protGoal) {
     }
     document.getElementById('tr-' + k + '-reml').textContent = over ? 'over goal' : 'remaining today';
     document.getElementById('tr-' + k + '-bar').style.width = (Math.min(p, 1) * 100) + '%';
-    document.getElementById('tr-' + k + '-pct').textContent = Math.round(p * 100) + '%';
+    pace(k, val, goal, fmt);
+  }
+  // Expected share of the goal by now: 0 before 07:00, 1 after 21:00, linear between.
+  // A past day expects all of it.
+  function expected() {
+    var card = document.querySelector('.tr-card[data-today]');
+    if (card && card.dataset.today === '0') return 1;
+    var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    return Math.max(0, Math.min(1, (h - 7) / 14));
+  }
+  function pace(k, val, goal, fmt) {
+    var tick = document.getElementById('tr-' + k + '-tick'), lab = document.getElementById('tr-' + k + '-pct');
+    if (!lab) return;
+    if (!(goal > 0)) { lab.textContent = ''; if (tick) tick.hidden = true; return; }
+    var ex = expected(), want = goal * ex, gap = val - want, unit = k === 'cal' ? '' : ' g';
+    var past = ex >= 1 && document.querySelector('.tr-card[data-today="0"]');
+    if (tick) { tick.hidden = ex <= 0 || ex >= 1; tick.style.left = (ex * 100).toFixed(1) + '%'; }
+    lab.classList.toggle('ahead', false);
+    if (k === 'cal' && val > goal) lab.textContent = fmt(val - goal) + unit + ' over';
+    else if (past) lab.textContent = Math.abs(goal - val) <= goal * 0.1 ? 'goal met' : fmt(goal - val) + unit + ' short';
+    else if (ex <= 0) lab.textContent = val > 0 ? 'early start' : 'day starts 7am';
+    else if (Math.abs(gap) <= goal * 0.1) lab.textContent = 'on pace';
+    else if (gap < 0) lab.textContent = fmt(-gap) + unit + ' behind pace';
+    else { lab.textContent = fmt(gap) + unit + ' ahead'; lab.classList.toggle('ahead', true); }
   }
   paint('cal', cal, calGoal, function (v) { return Math.round(v).toLocaleString(); });
   paint('prot', prot, protGoal, function (v) { return Math.round(v); });
+  var kg = document.getElementById('tr-perkg');
+  if (kg && +kg.dataset.kg > 0) kg.textContent = ((+prot || 0) / +kg.dataset.kg).toFixed(1) + ' g';
   var g = document.getElementById('tr-cal-goal'); if (g) g.textContent = '/ ' + Math.round(calGoal || 0).toLocaleString() + ' kcal';
 };
+</script>
+<script>
+// D72: the server-rendered % is a no-JS fallback; read the pace as soon as the page runs.
+(function () { var c = {{ cal | tojson }}, cg = {{ cg | tojson }}, p = {{ pr | tojson }}, pg = {{ pg | tojson }};
+  if (typeof window.macroBarUpdate === 'function') window.macroBarUpdate(c, cg, p, pg); })();
 </script>

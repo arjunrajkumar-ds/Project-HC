@@ -201,7 +201,9 @@ def windows_and_expiry(ids):
     _wipe()
     _set(ids['BB Squat'], 100, 5, now - timedelta(hours=40))
     _checkin_row('legs', 'sore', now - timedelta(hours=10), day=d(1))
-    _checkin_row('legs', 'normal', now - timedelta(hours=5))
+    # Explicit day: in a Melbourne morning the UTC date of "5 h ago" is
+    # yesterday's local date, which would collide with the row above.
+    _checkin_row('legs', 'normal', now - timedelta(hours=5), day=d(0))
     m = fz.Model(now=now)
     check("'normal' opens no window, but ends the sore one before it",
           len(m.wins['legs']) == 1 and abs(m.wins['legs'][0][1] - (m.now_h - 5)) < 1e-6 and m.feel_now['legs'][:2] == ('normal', 1.0), (m.wins['legs'], m.feel_now))

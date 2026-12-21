@@ -60,7 +60,8 @@
   {% if last_session %}
   <div class="tw-foot">
     <span class="pill">{{ (last_session.type or 'gym') | replace('_', ' ') }}</span>
-    <span class="txt">Last session: <b>{{ last_session.date }}{% if last_session.total_sets %} · {{ last_session.total_sets }} sets{% endif %}</b></span>
+    {%- set LG = {'chest': 'Chest', 'back': 'Back', 'legs': 'Legs', 'shoulders': 'Shoulders', 'arms': 'Arms', 'core': 'Core'} -%}
+    <span class="txt">Last: <b>{{ last_session.when or last_session.date }}{% if last_session.groups %} · {% for g in last_session.groups[:2] %}{{ LG.get(g, g|title) }}{% if not loop.last %} × {% endif %}{% endfor %}{% endif %}{% if last_session.total_sets %} · {{ last_session.total_sets }} {{ 'round' if last_session.type == 'muay_thai' else 'set' }}{{ '' if last_session.total_sets == 1 else 's' }}{% endif %}</b></span>
     {% if last_session.detail_href %}<a href="{{ last_session.detail_href }}">Open →</a>{% endif %}
   </div>
   {% endif %}

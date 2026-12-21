@@ -513,10 +513,18 @@ def overview(phases=None, ramps=()):
     out['recovery_h'] = {g: round(v, 1) for g, v in m.rec.items()}
     ci = checkins()
     now = {}
+    i_now = (0 - out['start_h']) // out['step_h']
     for g in GROUPS:
         a, c, ratio, spike = m.acwr(g)
         rin = m.ready_in_h(g)
+        # D72: hours since the group's last direct work (None: not in the window)
+        # and, for the 48 h clock groups, whether it is due now.
+        own = [h for h, _ in m.own[g] if h <= m.now_h]
+        since = round(m.now_h - max(own), 2) if own else None
+        clk = out['clock'].get(g)
+        due = bool(clk['due'][i_now]) if clk and 0 <= i_now < len(clk['due']) else None
         now[g] = {'load': round(m.load(g), 1), 'ready': m.load(g) <= READY, 'ready_in_h': round(rin, 2),
+                  'since_h': since, 'due': due,
                   'ready_at': _local(m.now + timedelta(hours=rin)) if rin > 0 else None,
                   'recovery_h': round(m.rec[g], 1), 'factor': round(m.factor[g], 3),
                   'checkin': ci.get(g), 'spike': spike, 'ratio': ratio,

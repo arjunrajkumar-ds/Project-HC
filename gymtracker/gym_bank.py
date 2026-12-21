@@ -1447,14 +1447,31 @@ def get_last_gym_session():
         conn.close()
         return None
     session_id = srow['id']
+    # phase is stamped by the program layer (warm / t1a / ...); older DBs may
+    # not carry the column yet.
+    has_phase = any(c['name'] == 'phase' for c in conn.execute("PRAGMA table_info(gym_progression)"))
     prog = conn.execute(
-        "SELECT exercise_id, weight_kg, sets, reps, duration_s, distance_m "
-        "FROM gym_progression WHERE session_id = ? ORDER BY recorded_at ASC, id ASC",
+        "SELECT exercise_id, weight_kg, sets, reps, duration_s, distance_m, "
+        + ("phase " if has_phase else "NULL AS phase ")
+        + "FROM gym_progression WHERE session_id = ? ORDER BY recorded_at ASC, id ASC",
         (session_id,)
     ).fetchall()
     conn.close()
 
     meta = _exercise_meta_map()
+
+    # The session's headline groups: its working tier-1 lifts' groups, in the
+    # order they were trained (D72). No T1 -> the groups with the most sets.
+    t1_groups, set_count = [], {}
+    for r in prog:
+        m = meta.get(r['exercise_id'], {})
+        g = m.get('muscle_group')
+        if not g or g == 'cardio' or is_mt_function(m.get('function')) or m.get('tracking_type') == 'cardio':
+            continue
+        set_count[g] = set_count.get(g, 0) + (r['sets'] or 1)
+        if m.get('tier') == 1 and r['phase'] != 'warm' and g not in t1_groups:
+            t1_groups.append(g)
+    groups = t1_groups or sorted(set_count, key=lambda g: -set_count[g])[:2]
 
     # Ordered, de-duplicated exercise names (first-seen order).
     names = []
@@ -1484,6 +1501,7 @@ def get_last_gym_session():
         'cardio_name': names[0] if names else None,
         'cardio_dur': cardio_dur,
         'cardio_dist': cardio_dist,
+        'groups': groups,
         # Modern gym sessions have no legacy per-session detail page; the card
         # points at the live Train view (B1b).
         'detail_href': '/train',
@@ -1491,6 +1509,9 @@ def get_last_gym_session():
     # A session whose every exercise is cardio-tracked reads better as a cardio
     # card (duration/distance) than as a 0-volume gym card.
     card['type'] = 'cardio' if all_cardio else 'gym'
+    # B101: a session of only Muay Thai rows (conditioning / bagwork) is Muay Thai.
+    if prog and all(is_mt_function(meta.get(r['exercise_id'], {}).get('function')) for r in prog):
+        card['type'] = 'muay_thai'
     return card
 
 
@@ -1542,6 +1563,37 @@ def get_last_session_multisource(pid, legacy_fallback=None):
 # _training_day('recorded_at') so morning sets land on the right day in UTC+n.
 
 
+# Muay Thai lives under the cardio group as two functions: conditioning
+# ('muay_thai') and bagwork ('muay_thai_bag', migrate_muay_thai_bagwork.py).
+# B101: the server only knew the first, so a bagwork day counted as a gym day.
+MT_FUNCTIONS = ('muay_thai', 'muay_thai_bag')
+_MT_SQL = "ge.function IN ('muay_thai', 'muay_thai_bag')"
+
+
+def is_mt_function(fn):
+    return fn in MT_FUNCTIONS
+
+
+def get_gym_exercise_groups():
+    """{exercise_id: muscle_group} for every exercise (archived included)."""
+    return {i: m.get('muscle_group') for i, m in _exercise_meta_map().items()}
+
+
+def get_gym_training_days(limit=400):
+    """Training days ('YYYY-MM-DD', newest first) with any gym work that is not
+    muay thai (D72: the Home streak and the weekly gym pace read these, not the
+    legacy sessions table)."""
+    conn = _gym_db()
+    day_expr = _training_day('gp.recorded_at')
+    rows = conn.execute((
+        "SELECT DISTINCT {day} AS day FROM gym_progression gp "
+        "JOIN gym_exercises ge ON ge.id = gp.exercise_id "
+        "WHERE ge.function IS NULL OR NOT {mt} "
+        "ORDER BY day DESC LIMIT ?").format(day=day_expr, mt=_MT_SQL), (int(limit),)).fetchall()
+    conn.close()
+    return [r['day'] for r in rows if r['day']]
+
+
 def get_week_activity_days(monday_iso, sunday_iso):
     """{ 'YYYY-MM-DD': [types] } for the modern gym week.
 
@@ -1552,15 +1604,15 @@ def get_week_activity_days(monday_iso, sunday_iso):
     """
     conn = _gym_db()
     day_expr = _training_day('gp.recorded_at')
-    rows = conn.execute(
+    rows = conn.execute((
         "SELECT {day} AS day, "
-        "       SUM(CASE WHEN ge.function = 'muay_thai' THEN 1 ELSE 0 END) AS mt, "
-        "       SUM(CASE WHEN ge.function IS NULL OR ge.function != 'muay_thai' "
+        "       SUM(CASE WHEN {mt} THEN 1 ELSE 0 END) AS mt, "
+        "       SUM(CASE WHEN ge.function IS NULL OR NOT {mt} "
         "                THEN 1 ELSE 0 END) AS other "
         "FROM gym_progression gp "
         "JOIN gym_exercises ge ON ge.id = gp.exercise_id "
         "WHERE {day} BETWEEN ? AND ? "
-        "GROUP BY {day}".format(day=day_expr),
+        "GROUP BY {day}").format(day=day_expr, mt=_MT_SQL),
         (monday_iso, sunday_iso)
     ).fetchall()
     conn.close()

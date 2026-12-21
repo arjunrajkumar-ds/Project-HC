@@ -6,7 +6,25 @@
    Context supplied by build_scheme_home_context(): scheme_viz.
    ────────────────────────────────────────────────────────────────────────── #}
 
-{# ── Scheme accumulation · read-only viz panel (matrix / bars / rings) ── #}
+{# ── Scheme accumulation · read-only viz panel (matrix / bars / rings) ──
+   D72: "Close to mastery" in the grid answers the everyday question; the full
+   per-exercise grid folds away here, opened by its "All ladders" link. #}
 {% if scheme_viz and scheme_viz.exercises %}
-{% include '_scheme_accumulation.html' %}
+<details class="sa-more" id="sa-more">
+  <summary><span class="sa-more-t">All ladders</span><span class="sa-more-s">every exercise · scheme × weight</span><span class="msym" aria-hidden="true">expand_more</span></summary>
+  {% include '_scheme_accumulation.html' %}
+</details>
+<style>
+.sa-more { margin-top: 12px; }
+.sa-more > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(180deg, #0f1115, #0a0b0e); -webkit-tap-highlight-color: transparent; }
+.sa-more > summary::-webkit-details-marker { display: none; }
+.sa-more-t { font: 600 10px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-strong); }
+.sa-more-s { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-more > summary .msym { font-size: 20px; color: var(--muted); transition: transform 200ms cubic-bezier(.23,1,.32,1); }
+.sa-more[open] > summary .msym { transform: rotate(180deg); }
+.sa-more[open] > summary { border-radius: 16px 16px 0 0; border-bottom-color: transparent; }
+.sa-more[open] .sa-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .sa-more > summary .msym { transition: none; } }
+</style>
 {% endif %}

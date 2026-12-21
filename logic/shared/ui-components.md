@@ -104,8 +104,21 @@ The home calendar strip (`_week_board.html`), redesigned (D27).
 | Element | Content |
 |---|---|
 | Day glyph | `training`: a mini pillar pair (two small rings in the slot groups' colours, filled once that slot has a set, D60) · `recovery`: one dashed green ring, `REC` · `cardio`: an orange dot · rest: a faint dot |
-| Header counters | Sessions n / target · recovery n (separate, D16) · streak |
+| Header counters | Sessions n / target · recovery n (separate, D16) · streak (sessions, D72) |
 | **Coverage grid** | One row per cycle group, one column per day. A dot marks a day that group's clock was reset. The line between dots is solid when the gap is within the threshold and dashed red when it went over. |
+
+## Home (D72–D74)
+
+Gym section, in order: **Today's session** · **Recovery** · **This week** · **Weekly summary** · **Close to mastery**; the full accumulation grid folds behind *All ladders* at the bottom.
+
+| Panel | Content |
+|---|---|
+| Today's session | `today_session_card()`: the plan's groups or the cycle's pick; per group its lift (plan, else rotation), *due · 52h* / *new* / *20h ago*, *recovered* / *ready 4:59pm*; Start (or Resume) → `/train`; once finished, a one-line summary. |
+| Weekly summary | Gym target = 4-week pace (`gym_target()`); the streak in sessions (`cycle_streak()`, gap ≤ 3 days). Monday with nothing logged: last week, dimmed. |
+| Close to mastery | `close_to_mastery()` over the accumulation seed: fewest passes to go on the rung in progress at the current weight; pips (cyan = banked) and a ladder strip (gold mastered, cyan current, dim started, empty ahead). |
+| Macro cards | Ring = how much; big number = how much is left; bar = pace (tick at the expected share, 07:00–21:00 linear) with *on pace* / *n behind pace* / *n ahead*. |
+| Today's food | Empty day: *Log <meal>* for the time of day plus chips for the rest; opening one shows only that section. |
+| Header weight | Last weigh-in as placeholder, 14-day sparkline, change vs ≥ 7 days earlier (`weight_trend()`). |
 
 ## Cockpit skin (D65–D67)
 

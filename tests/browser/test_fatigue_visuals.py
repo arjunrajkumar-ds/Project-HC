@@ -68,7 +68,8 @@ def home_strips(h):
     p.mouse.move(5, 5); p.wait_for_timeout(100)
 
     btn = '#rs .rs-row[data-g="shoulders"] .rs-g'
-    check("a group name says 'check in' until answered", 'check in' in p.text_content(btn))
+    # D72: no bare "check in" under every name; only an answer or "due" shows there.
+    check("a group name carries no 'check in' label", 'check in' not in p.text_content('#rs').lower())
     p.click(btn); p.wait_for_timeout(250)
     check("tapping it opens the three chips", p.get_attribute(btn, 'aria-expanded') == 'true'
           and p.evaluate("document.getElementById('rs-ci-shoulders').classList.contains('on')"))
@@ -78,7 +79,7 @@ def home_strips(h):
           and '+15%' in p.text_content('#rs .rs-row[data-g="shoulders"] .rs-st'), p.text_content('#rs .rs-row[data-g="shoulders"] .rs-st'))
     check("…and the chip is pressed", p.get_attribute('#rs-ci-shoulders button.sore', 'aria-pressed') == 'true')
     p.click('#rs-ci-shoulders button.sore'); p.wait_for_timeout(700)
-    check("tapping SORE again clears it", 'shoulders' not in fz.checkins() and 'check in' in p.text_content(btn), fz.checkins())
+    check("tapping SORE again clears it", 'shoulders' not in fz.checkins() and 'sore' not in p.text_content(btn), fz.checkins())
     p.click('#rs-ci-shoulders button.normal'); p.wait_for_timeout(700)
     check("NORMAL is stored too (no drain shift shown)", fz.checkins().get('shoulders') == 'normal'
           and '%' not in p.text_content('#rs .rs-row[data-g="shoulders"] .rs-st'))

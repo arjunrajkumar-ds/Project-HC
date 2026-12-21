@@ -12,7 +12,7 @@ from .swim_routes import bp as swim_bp
 from .pilates_routes import bp as pilates_bp
 from .database import TIER_BOUNDS
 from .energy import KJ_PER_KCAL
-from .gym_bank import get_last_gym_session, get_last_session_multisource, get_week_activity_days, get_weight_rep_day_groups, get_gym_bank, get_gym_bank_grouped, get_gym_exercise, gym_add_exercise, gym_update_exercise, gym_set_enabled, gym_archive_exercise, gym_unarchive_exercise, gym_delete_exercise, gym_reorder_function, get_gym_functions, gym_add_function, log_gym_set, get_today_tally, undo_last_today, get_or_create_today_gym_session, get_exercise_prefill, get_live_session_state, get_recent_sessions, training_today, is_today_session_finished, apply_session_rollover, get_exercise_recency, get_e1rm_bests, get_previous_session_sets, delete_gym_set, end_gym_session, _valid_training_day, TRACKING_TYPES, TRACKING_FIELDS, PROGRESSION_FIELD_LABELS, TIER_LABELS
+from .gym_bank import get_last_gym_session, get_last_session_multisource, get_week_activity_days, get_gym_training_days, get_gym_exercise_groups, get_weight_rep_day_groups, get_gym_bank, get_gym_bank_grouped, get_gym_exercise, gym_add_exercise, gym_update_exercise, gym_set_enabled, gym_archive_exercise, gym_unarchive_exercise, gym_delete_exercise, gym_reorder_function, get_gym_functions, gym_add_function, log_gym_set, get_today_tally, undo_last_today, get_or_create_today_gym_session, get_exercise_prefill, get_live_session_state, get_recent_sessions, training_today, is_today_session_finished, apply_session_rollover, get_exercise_recency, get_e1rm_bests, get_previous_session_sets, delete_gym_set, end_gym_session, _valid_training_day, TRACKING_TYPES, TRACKING_FIELDS, PROGRESSION_FIELD_LABELS, TIER_LABELS
 app = Flask(__name__,
             template_folder=_os.path.join(_os.path.dirname(_os.path.dirname(__file__)), 'templates'),
             static_folder=_os.path.join(_os.path.dirname(_os.path.dirname(__file__)), 'static'))
@@ -502,12 +502,112 @@ _ADH_CAL_LO, _ADH_CAL_HI = 0.80, 1.10
 _ADH_PROT_LO = 0.80
 
 
-def _home_week_metrics(profile_id, today, monday, goals, week_days):
+# D72: the gym streak counts SESSIONS, not calendar days. A 48 h cycle never
+# asks for back-to-back days, so "consecutive days" read 0 for a lifter who
+# never missed a cycle. A run survives up to STREAK_MAX_GAP days between
+# training days (two rest days: a group trained on day 0 is due on day 2 and
+# picked up on day 3 at the latest).
+STREAK_MAX_GAP = 3
+PACE_WEEKS = 4
+
+
+def cycle_streak(days_desc, today, max_gap=STREAK_MAX_GAP):
+    """{sessions, alive, last, keep_by} from training days (ISO, newest first).
+
+    sessions: training days in the current run (each within max_gap days of the
+    next). alive: the run can still continue (today is within max_gap of the
+    last session). keep_by: the last day a session keeps it alive."""
+    ds = sorted({date_type.fromisoformat(d) for d in days_desc if d and date_type.fromisoformat(d) <= today},
+                reverse=True)
+    if not ds or (today - ds[0]).days > max_gap:
+        return {'sessions': 0, 'alive': False, 'last': ds[0].isoformat() if ds else None, 'keep_by': None}
+    n = 1
+    for a, b in zip(ds, ds[1:]):
+        if (a - b).days > max_gap:
+            break
+        n += 1
+    return {'sessions': n, 'alive': True, 'last': ds[0].isoformat(),
+            'keep_by': (ds[0] + timedelta(days=max_gap)).isoformat()}
+
+
+def gym_pace(days_desc, monday, weeks=PACE_WEEKS):
+    """Average training days per week over the `weeks` full weeks before
+    `monday`, or None when none of them has a session (no history to go on)."""
+    start = monday - timedelta(days=7 * weeks)
+    n = sum(1 for d in set(days_desc) if d and start <= date_type.fromisoformat(d) < monday)
+    return round(n / weeks, 2) if n else None
+
+
+def gym_target(days_desc, monday, goals=None):
+    """D72: the Weekly summary's gym target. The 48 h cycle has no fixed weekly
+    count, and workout_target was never set by any screen (it is the column
+    default), so the target is your own recent pace: the 4-week average rounded,
+    2..7. No history -> workout_target."""
+    pace = gym_pace(days_desc, monday)
+    if pace is None:
+        return int((goals or {}).get('workout_target') or 5), None
+    return max(2, min(7, int(round(pace + 1e-9)))), pace
+
+
+def rel_day(iso, today):
+    """'Today' / 'Yesterday' / weekday (within the week) / 'Mon 14 Dec'."""
+    try:
+        d = date_type.fromisoformat(str(iso)[:10])
+    except ValueError:
+        return str(iso)
+    k = (today - d).days
+    if k == 0:
+        return 'Today'
+    if k == 1:
+        return 'Yesterday'
+    if 1 < k < 7:
+        return d.strftime('%A')
+    return '%s %d %s' % (d.strftime('%a'), d.day, d.strftime('%b'))
+
+
+def weight_trend(history, today):
+    """D72: the header weight's context: the latest weight on or before `today`,
+    its change against the latest weight at least 7 days older (span_d says how
+    far back that really was; None once either end is stale), and up to 14
+    days of points for a sparkline."""
+    pts = []
+    for r in history or []:
+        try:
+            d, w = date_type.fromisoformat(str(r['date'])[:10]), float(r['weight_kg'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if d <= today and w > 0:
+            pts.append((d, w))
+    if not pts:
+        return None
+    pts.sort()
+    last_d, last_w = pts[-1]
+    older = [p for p in pts if p[0] <= last_d - timedelta(days=7)]
+    ref = older[-1] if older else None
+    recent = [p for p in pts if p[0] > last_d - timedelta(days=14)]
+    spark = None
+    if len(recent) >= 3:
+        W, H = 34.0, 14.0
+        t0, t1 = recent[0][0], recent[-1][0]
+        lo, hi = min(w for _, w in recent), max(w for _, w in recent)
+        rng, days = (hi - lo) or 1.0, ((t1 - t0).days or 1)
+        spark = ' '.join('%.1f,%.1f' % ((d - t0).days / days * W, 1 + (hi - w) / rng * (H - 2)) for d, w in recent)
+    # A change is only worth showing while it is current: the last weigh-in in
+    # the past 14 days, compared with one no more than 31 days before it.
+    fresh = (today - last_d).days <= 14 and ref is not None and (last_d - ref[0]).days <= 31
+    return {'last': round(last_w, 1), 'last_date': last_d.isoformat(), 'when': rel_day(last_d.isoformat(), today),
+            'delta': round(last_w - ref[1], 1) if fresh else None,
+            'span_d': (last_d - ref[0]).days if ref else None, 'spark': spark}
+
+
+def _home_week_metrics(profile_id, today, monday, goals, week_days, gym_days=None):
     """Compute {workouts, adherence, streak} for the home hero rings + board.
 
     Opens its own short-lived DB connection (callers may have already closed
     theirs). `week_days` is the already-built 7-day list; workouts_done is
     counted from its `active` flags so gym-day logic stays in one place.
+    gym_days: training days from the modern gym tables (scheme engine); the
+    streak then counts sessions (D72) instead of legacy consecutive days.
     """
     workouts_done = sum(1 for d in week_days if d.get('active'))
     target = int((goals or {}).get('workout_target') or 5)
@@ -541,17 +641,22 @@ def _home_week_metrics(profile_id, today, monday, goals, week_days):
     adherence = {'cal_pct': cal_pct, 'prot_pct': prot_pct,
                  'cal_days': cal_hits, 'prot_days': prot_hits, 'days_elapsed': days_elapsed}
 
-    # Streak: consecutive days with a gym session, counting back from today.
-    gym_rows = db.execute(
-        "SELECT DISTINCT date FROM sessions WHERE profile_id=? AND type='gym' ORDER BY date DESC LIMIT 400",
-        (profile_id,)).fetchall()
-    gym_dates = {r['date'] for r in gym_rows}
-    streak_days = 0
-    cur = today
-    while cur.isoformat() in gym_dates:
-        streak_days += 1
-        cur = cur - timedelta(days=1)
-    streak = {'days': streak_days}
+    if gym_days is not None:
+        streak = cycle_streak(gym_days, today)
+        streak['days'] = streak['sessions']
+        streak['today'] = today.isoformat() in set(gym_days)
+    else:
+        # Legacy (ladder) profiles: consecutive days with a gym session, back from today.
+        gym_rows = db.execute(
+            "SELECT DISTINCT date FROM sessions WHERE profile_id=? AND type='gym' ORDER BY date DESC LIMIT 400",
+            (profile_id,)).fetchall()
+        gym_dates = {r['date'] for r in gym_rows}
+        streak_days = 0
+        cur = today
+        while cur.isoformat() in gym_dates:
+            streak_days += 1
+            cur = cur - timedelta(days=1)
+        streak = {'days': streak_days}
     db.close()
 
     return workouts, adherence, streak
@@ -689,10 +794,46 @@ def _build_scheme_viz(threshold=None, include_today=False):
             'passes': passes,
             'current': {'weight_kg': cur_w, 'col': cur_col},
             'T': T,
+            'last_day': ex['last_day'],
         }
 
     order = sorted(totals, key=lambda e: (-totals[e], data[str(e)]['name']))
     return {'exercises': [str(e) for e in order], 'data': data}
+
+
+def close_to_mastery(viz, today, limit=5, groups=None):
+    """D72: the exercises nearest to mastering a rung at their current weight,
+    from the accumulation seed (_build_scheme_viz). The target rung is the one
+    the Train card suggests (exercise_track): the highest rung passed at that
+    weight, or the next one once it is mastered. Only rungs already started
+    (>= 1 pass) count; fewest passes to go first, then most recently trained.
+    groups: {exercise_id: muscle_group} for the colour dot."""
+    out = []
+    for key in (viz or {}).get('exercises') or []:
+        d = viz['data'][key]
+        cur = (d.get('current') or {}).get('weight_kg')
+        if cur is None:
+            continue
+        wi = next((i for i, w in enumerate(d['weights']) if w['kg'] == cur), None)
+        if wi is None:
+            continue
+        T, cols = d['T'], d['cols']
+        n = [d['passes'].get('%d,%d' % (ci, wi), 0) for ci in range(len(cols))]
+        hi = max([i for i, x in enumerate(n) if x > 0], default=-1)
+        if hi < 0:
+            continue
+        sug = hi if n[hi] < T else next((i for i in range(hi + 1, len(cols)) if n[i] < T), None)
+        if sug is None or n[sug] < 1:
+            continue
+        ladder = [('done' if x >= T else 'now' if i == sug else 'part' if x > 0 else 'off') for i, x in enumerate(n)]
+        out.append({'id': d['exercise_id'], 'name': d['name'], 'tier': d['tier'],
+                    'group': (groups or {}).get(d['exercise_id']),
+                    'rung': cols[sug]['label'], 'weight': cur, 'have': n[sug], 'T': T, 'togo': T - n[sug],
+                    'ladder': ladder, 'mastered': sum(1 for x in n if x >= T), 'rungs': len(cols),
+                    'last_day': d.get('last_day'),
+                    'when': rel_day(d['last_day'], today) if d.get('last_day') else None})
+    out.sort(key=lambda x: (x['togo'], -(date_type.fromisoformat(x['last_day']).toordinal() if x['last_day'] else 0), x['name']))
+    return out[:limit]
 
 
 def _home_rows(rows, today, today_finished):
@@ -814,12 +955,13 @@ def home_prot_status(prot, goal):
     return 'par' if r >= HOME_PROT_PARTIAL else 'mis'
 
 
-def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gym):
+def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gym, target=None, pace=None):
     """This-week grid + Weekly summary for home v2.
 
     Past days are scored; today is scored only once it is a hit (otherwise it is
     still in progress → 'up'); future days are 'up'. Training rows exist only when
-    `gym` (the profile holds gym_panels)."""
+    `gym` (the profile holds gym_panels). target / pace: the gym row's target and
+    the 4-week pace it came from (D72); None -> workout_target."""
     sunday = monday + timedelta(days=6)
     db = get_db()
     rows = db.execute(
@@ -868,8 +1010,10 @@ def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gy
 
     summary = []
     if gym:
-        target = int((goals or {}).get('workout_target') or 5)
-        summary.append({'key': 'gym', 'icon': 'fitness_center', 'label': 'Gym', 'done': gym_done, 'planned': target})
+        if target is None:
+            target = int((goals or {}).get('workout_target') or 5)
+        summary.append({'key': 'gym', 'icon': 'fitness_center', 'label': 'Gym', 'done': gym_done, 'planned': target,
+                        'sub': ('your %s/wk pace' % ('%g' % round(pace, 1))) if pace else None})
         summary.append({'key': 'muay_thai', 'icon': 'sports_mma', 'label': 'Muay Thai', 'done': mt_done, 'planned': None})
     summary.append({'key': 'cal', 'icon': 'local_fire_department', 'label': 'Calories', 'sub': 'in ±10%',
                     'done': cal_hits, 'planned': days_scored})
@@ -884,6 +1028,7 @@ def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gy
         s['pct'] = round(min(s['done'] / p, 1) * 100) if p else None
     return {'grid': grid, 'summary': summary,
             'streak_days': (streak or {}).get('days', 0) if gym else None,
+            'streak': (streak or {}) if gym else None,
             'range': '%d – %d %s' % (monday.day, sunday.day, sunday.strftime('%b'))}
 
 
@@ -900,6 +1045,60 @@ def _home_top_foods(pid, start_iso, end_iso, limit=5):
     out = [{'name': r['name'], 'kcal': round(r['kcal'] or 0), 'n': r['n'],
             'pct': round((r['kcal'] or 0) / total * 100) if total else 0} for r in rows[:limit]]
     return {'items': out, 'total': round(total)}
+
+
+def _build_week_days(pid, monday, today):
+    """Superset week_days (Mon..Sun around `monday`): multi-type activities
+    (scheme) + gym `active` flag (ladder), plus the cycle week board data."""
+    sunday = monday + timedelta(days=6)
+    db = get_db()
+    week_session_rows = db.execute(
+        'SELECT date, type FROM sessions WHERE date BETWEEN ? AND ? AND profile_id = ?',
+        (monday.isoformat(), sunday.isoformat(), pid)
+    ).fetchall()
+    db.close()
+    week_activity = {}
+    for r in week_session_rows:
+        week_activity.setdefault(r['date'], [])
+        if r['type'] not in week_activity[r['date']]:
+            week_activity[r['date']].append(r['type'])
+
+    # Scheme engine: gym days live in the modern gym_* tables, and muay-thai days
+    # are detectable there (a 'muay_thai'-function set). Merge those in so the
+    # week board shows a barbell for gym and a fist for muay thai, instead of a
+    # rest tile. Legacy swim/pilates/cardio rows above are kept. Ladder profiles
+    # read legacy only. See docs/PLAN-last-session-rewire.md.
+    if get_workout_engine(pid) == 'scheme':
+        modern_days = get_week_activity_days(monday.isoformat(), sunday.isoformat())
+        for _day, _acts in modern_days.items():
+            bucket = week_activity.setdefault(_day, [])
+            for _a in _acts:
+                if _a not in bucket:
+                    bucket.append(_a)
+    # 48-hour cycle week board (scheme engine): per-day pillar glyphs, active
+    # recovery as its own kind (not counted toward the workouts target, D16) and
+    # Cycle coverage bands. See logic/shared/ui-components.md § Week board.
+    week_cycle = None
+    if get_workout_engine(pid) == 'scheme':
+        try:
+            from .programs.cycle import week_summary
+            week_cycle = week_summary(monday.isoformat(), sunday.isoformat())
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('week_summary failed: %s', e)
+    week_days = []
+    for i in range(7):
+        day = monday + timedelta(days=i)
+        day_iso = day.isoformat()
+        acts = list(week_activity.get(day_iso, []))
+        cyc = (week_cycle or {}).get('days', {}).get(day_iso)
+        if cyc and cyc['kind'] == 'recovery' and 'gym' in acts:
+            acts = [a for a in acts if a != 'gym'] + ['recovery']
+        week_days.append({
+            'date': day_iso, 'iso': day_iso,
+            'day_short': day.strftime('%a'), 'day_num': day.day,
+            'is_today': day == today, 'is_past': day < today,
+            'activities': acts, 'active': 'gym' in acts, 'cycle': cyc})
+    return week_days, week_cycle
 
 
 def _shared_home_context(pid, today, actual_today):
@@ -975,67 +1174,41 @@ def _shared_home_context(pid, today, actual_today):
     recent_foods = get_recent_foods(pid, limit=8)
     food_suggestions = get_food_suggestions(pid)   # TODAY autofill (food_match.js)
 
-    # Superset week_days: multi-type activities (scheme) + gym `active` flag (ladder).
-    week_session_rows = db.execute(
-        'SELECT date, type FROM sessions WHERE date BETWEEN ? AND ? AND profile_id = ?',
-        (monday.isoformat(), sunday.isoformat(), pid)
-    ).fetchall()
     db.close()
-    week_activity = {}
-    for r in week_session_rows:
-        week_activity.setdefault(r['date'], [])
-        if r['type'] not in week_activity[r['date']]:
-            week_activity[r['date']].append(r['type'])
-
-    # Scheme engine: gym days live in the modern gym_* tables, and muay-thai days
-    # are detectable there (a 'muay_thai'-function set). Merge those in so the
-    # week board shows a barbell for gym and a fist for muay thai, instead of a
-    # rest tile. Legacy swim/pilates/cardio rows above are kept. Ladder profiles
-    # read legacy only. See docs/PLAN-last-session-rewire.md.
-    if get_workout_engine(pid) == 'scheme':
-        modern_days = get_week_activity_days(monday.isoformat(), sunday.isoformat())
-        for _day, _acts in modern_days.items():
-            bucket = week_activity.setdefault(_day, [])
-            for _a in _acts:
-                if _a not in bucket:
-                    bucket.append(_a)
-    # 48-hour cycle week board (scheme engine): per-day pillar glyphs, active
-    # recovery as its own kind (not counted toward the workouts target, D16) and
-    # Cycle coverage bands. See logic/shared/ui-components.md § Week board.
-    week_cycle = None
-    if get_workout_engine(pid) == 'scheme':
-        try:
-            from .programs.cycle import week_summary
-            week_cycle = week_summary(monday.isoformat(), sunday.isoformat())
-        except Exception as e:   # the home page must never fail on this panel
-            app.logger.warning('week_summary failed: %s', e)
-    week_days = []
-    for i in range(7):
-        day = monday + timedelta(days=i)
-        day_iso = day.isoformat()
-        acts = list(week_activity.get(day_iso, []))
-        cyc = (week_cycle or {}).get('days', {}).get(day_iso)
-        if cyc and cyc['kind'] == 'recovery' and 'gym' in acts:
-            acts = [a for a in acts if a != 'gym'] + ['recovery']
-        week_days.append({
-            'date': day_iso, 'iso': day_iso,
-            'day_short': day.strftime('%a'), 'day_num': day.day,
-            'is_today': day == today, 'is_past': day < today,
-            'activities': acts, 'active': 'gym' in acts, 'cycle': cyc})
+    week_days, week_cycle = _build_week_days(pid, monday, today)
 
     macro = {'cal': (food_totals.get('calories') or 0), 'cal_goal': ((macro_goals or {}).get('calories') or 0),
              'prot': (food_totals.get('protein_g') or 0), 'prot_goal': ((macro_goals or {}).get('protein_g') or 0)}
-    workouts, adherence, streak = _home_week_metrics(pid, today, monday, macro_goals, week_days)
+    scheme = get_workout_engine(pid) == 'scheme'
+    gym_days = get_gym_training_days() if scheme else None
+    workouts, adherence, streak = _home_week_metrics(pid, today, monday, macro_goals, week_days, gym_days)
     # Capability set + (privately) nicotine data, read only when the capability is held.
     caps = get_profile_capabilities(pid)
+    gym = 'gym_panels' in caps
     # Weekly food goals are profile-capability-gated (home v2): not read otherwise.
     if 'food_goals' in caps:
         weekly_goals = get_weekly_goal_progress(pid, monday.isoformat(), sunday.isoformat())
         goal_foods = get_goal_foods()
     else:
         weekly_goals, goal_foods = [], []
+    target, pace = gym_target(gym_days, monday, macro_goals) if gym_days is not None else (None, None)
     home_week = _home_v2_week(pid, today, monday, macro_goals, week_days, weekly_goals,
-                              streak, 'gym_panels' in caps)
+                              streak, gym, target, pace)
+    # D72: a new week reads all zeros on Monday. Until anything lands, show
+    # last week's result (dimmed) instead.
+    if gym and today.weekday() == 0 and not any(r['done'] for r in home_week['summary']):
+        try:
+            p_mon, p_sun = monday - timedelta(days=7), monday - timedelta(days=1)
+            p_days, _ = _build_week_days(pid, p_mon, p_sun)
+            p_goals = (get_weekly_goal_progress(pid, p_mon.isoformat(), p_sun.isoformat())
+                       if 'food_goals' in caps else [])
+            p_target, p_pace = gym_target(gym_days, p_mon, macro_goals) if gym_days is not None else (None, None)
+            prev = _home_v2_week(pid, p_sun, p_mon, macro_goals, p_days, p_goals, None, gym, p_target, p_pace)
+            home_week['last_week'] = {'summary': prev['summary'], 'range': prev['range']}
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('last week summary failed: %s', e)
+    if last_session and last_session.get('date'):
+        last_session['when'] = rel_day(last_session['date'], actual_today)
     top_foods = {'wk': _home_top_foods(pid, monday.isoformat(), today_iso),
                  'td': _home_top_foods(pid, today_iso, today_iso)}
     # Recovery strips (D69): today only, gym profiles on the scheme engine.
@@ -1054,6 +1227,7 @@ def _shared_home_context(pid, today, actual_today):
         'fatigue': fatigue,
         'today_weight': today_weight,
         'weight_history': [dict(r) for r in (weight_history or [])],
+        'weight_trend': weight_trend(weight_history, today),
         'macro': macro, 'macro_goals': macro_goals, 'food_goals': macro_goals,
         'workouts': workouts, 'adherence': adherence, 'streak': streak,
         'food_entries': food_entries, 'recent_foods': recent_foods,
@@ -1074,6 +1248,62 @@ def _shared_home_context(pid, today, actual_today):
     }
 
 
+def _ago(h):
+    """Hours since -> '9h' / '52h' / '4d'."""
+    return '%dh' % round(h) if h < 72 else '%dd' % round(h / 24.0)
+
+
+def _clock_at(local_str, now=None):
+    """'YYYY-MM-DD HH:MM' local -> '4:59pm' today, 'tmrw 9am', 'Tue 9am'."""
+    try:
+        t = _datetime.strptime(local_str, '%Y-%m-%d %H:%M')
+    except (TypeError, ValueError):
+        return None
+    now = now or _datetime.now()
+    hm = (t.strftime('%-I:%M%p') if t.minute else t.strftime('%-I%p')).lower()
+    k = (t.date() - now.date()).days
+    return hm if k <= 0 else ('tmrw ' + hm if k == 1 else t.strftime('%a ') + hm)
+
+
+def today_session_card(live, fatigue=None, now=None):
+    """D72: the Home "Today's session" card from a get_live_session_state()
+    payload: the two slot groups (plan, else the cycle's pick), each with its
+    lift, 48 h clock and recovery; state next / live / done. None without a
+    program pick."""
+    prog = (live or {}).get('program') or {}
+    groups = list(prog.get('groups') or [])[:2]
+    if not groups:
+        return None
+    rec = prog.get('recommend') or {}
+    clock = prog.get('clock') or {}
+    hours, thr = clock.get('hours') or {}, clock.get('threshold_h') or 48
+    plan = prog.get('plan') or {}
+    lifts = dict(rec.get('lifts') or {})
+    lifts.update({g: i for g, i in (plan.get('lifts') or {}).items() if i})
+    names = {}
+    for rot in (rec.get('rotation') or {}).values():
+        for e in rot or []:
+            names[e['id']] = e['name']
+    fnow = (fatigue or {}).get('now') or {}
+    sets = (live or {}).get('sets') or []
+    out = []
+    for g in groups:
+        h, f = hours.get(g), fnow.get(g) or {}
+        lid = lifts.get(g)
+        try:
+            lid = int(lid) if lid is not None else None
+        except (TypeError, ValueError):
+            lid = None
+        out.append({'g': g, 'label': g.title(), 'lift': names.get(lid), 'hours': h,
+                    'ago': _ago(h) if h is not None else None,
+                    'due': h is None or h >= thr,
+                    'load': f.get('load'), 'ready': f.get('ready', True) if f else True,
+                    'ready_at': _clock_at(f.get('ready_at'), now) if f.get('ready_at') else None})
+    state = 'done' if (live or {}).get('finished') else ('live' if sets else 'next')
+    return {'state': state, 'planned': bool(prog.get('has_plan')), 'groups': out,
+            'sets': len(sets), 'threshold_h': thr}
+
+
 def build_scheme_home_context(pid, today, actual_today, shared):
     """Scheme engine extras: the accumulation viz + food-date navigation labels."""
     food_date = shared['today']
@@ -1085,8 +1315,30 @@ def build_scheme_home_context(pid, today, actual_today, shared):
         food_date_label = 'Yesterday'
     else:
         food_date_label = food_d.strftime('%a, %b %-d')
+    caps = shared.get('profile_caps') or set()
+    today_session = None
+    if shared.get('is_today') and 'gym_panels' in caps:
+        try:
+            live = get_live_session_state()
+            finished = bool(live.get('finished'))
+            today_session = today_session_card(live, shared.get('fatigue'))
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('today session card failed: %s', e)
+            finished = is_today_session_finished()
+    else:
+        finished = is_today_session_finished()
+    scheme_viz = _build_scheme_viz(include_today=finished)
+    near = None
+    if 'gym_panels' in caps:
+        try:
+            meta = get_gym_exercise_groups()
+            near = close_to_mastery(scheme_viz, actual_today, groups=meta)
+        except Exception as e:   # the home page must never fail on this panel
+            app.logger.warning('close to mastery failed: %s', e)
     return {
-        'scheme_viz': _build_scheme_viz(include_today=is_today_session_finished()),
+        'today_session': today_session,
+        'near_mastery': near,
+        'scheme_viz': scheme_viz,
         'food_date': food_date,
         'food_prev_date': (food_d - timedelta(days=1)).isoformat(),
         'food_next_date': (food_d + timedelta(days=1)).isoformat(),

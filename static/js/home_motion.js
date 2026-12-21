@@ -1,4 +1,9 @@
-/* home_motion.js — the Today screen's entrance, once per load.
+/* home_motion.js — the Today screen's entrance, once per training day (D72).
+ *
+ * The inline head script arms it (<html>.hu-arm) only on the first open of a
+ * training day; every later open shows the page as it is, at once. Home is a
+ * screen you check many times a day, so the entrance is a greeting, not a
+ * toll. The earned (gilt) state is kept current either way.
  *
  *  - each panel reveals once as it scrolls into view (one entrance per panel,
  *    short non-uniform stagger for the ones already on screen);
@@ -67,13 +72,13 @@
       if (!card.contains(r.c) || r.done) return;
       r.done = true;
       void r.c.getBoundingClientRect();
-      r.c.style.transition = 'stroke-dashoffset 900ms cubic-bezier(.3,.7,.2,1) 120ms, stroke .2s';
+      r.c.style.transition = 'stroke-dashoffset 700ms cubic-bezier(.3,.7,.2,1) 80ms, stroke .2s';
       // Only if nothing repainted it meanwhile (the food logger owns it after load)
       if (r.c.style.strokeDashoffset === r.c.getAttribute('stroke-dasharray')) r.c.style.strokeDashoffset = r.to;
-      setTimeout(function () { r.c.style.transition = ''; }, 1200);
+      setTimeout(function () { r.c.style.transition = ''; }, 900);
     });
-    countUp(card.querySelector('#tr-cal-val'), 800);
-    countUp(card.querySelector('#tr-prot-val'), 800);
+    countUp(card.querySelector('#tr-cal-val'), 600);
+    countUp(card.querySelector('#tr-prot-val'), 600);
   }
 
   function reveal(card) {
@@ -82,21 +87,30 @@
     drawRings(card);
   }
 
+  function keepEarned() {
+    earned();
+    var prev = window.macroBarUpdate;
+    if (typeof prev === 'function') {
+      window.macroBarUpdate = function () { var r = prev.apply(this, arguments); earned(); return r; };
+    }
+  }
+
   function init() {
+    if (!root.classList.contains('hu-arm')) { keepEarned(); return; }   // seen today: no entrance
     var cards = [].slice.call(document.querySelectorAll(
       'body.hu .hv-grid > .hv-card, body.hu .hv-grid > .hv-cell, body.hu .sa-card'));
     if (!cards.length) { root.classList.remove('hu-arm'); return; }
     window.__hu = true;
+    try { if (root.dataset.huDay) localStorage.setItem('hu-seen', root.dataset.huDay); } catch (e) { /* private mode */ }
     cards.forEach(function (c) { c.classList.add('hu-rv'); });
     // Week board LEDs light by column: tag each cell with its column index.
     document.querySelectorAll('body.hu .tw-cell').forEach(function (cell) {
       var row = cell.parentElement, idx = [].indexOf.call(row.querySelectorAll('.tw-cell'), cell);
       cell.style.setProperty('--hu-col', idx);
     });
-    earned();
     armRings();
 
-    var vh = window.innerHeight, k = 0, delays = [0, 50, 90, 125, 155, 180, 200];
+    var vh = window.innerHeight, k = 0, delays = [0, 40, 70, 95, 115, 130, 140];
     if (!('IntersectionObserver' in window)) { cards.forEach(reveal); return; }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
@@ -116,10 +130,7 @@
     });
 
     // Keep the earned state current as the food logger repaints the radials.
-    var prev = window.macroBarUpdate;
-    if (typeof prev === 'function') {
-      window.macroBarUpdate = function () { var r = prev.apply(this, arguments); earned(); return r; };
-    }
+    keepEarned();
   }
 
   // If anything here throws, show the page as it is rather than leave panels hidden.
