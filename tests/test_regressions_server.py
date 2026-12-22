@@ -27,6 +27,10 @@ gate, CSRF check, view — and tracker.db is never opened.
        sheet ignoring live warm-up tags, back-dated stamps read 11 h late, and
        learning reading the future. Pinned in tests/browser/test_fatigue_ui.py,
        tests/test_fatigue_regressions.py and tests/test_train_backdate_endpoints.py.
+  B84-B97  Muay Thai combo practice (20 Dec 2026): the live session's frozen
+       clock and over-credited skip, then the review of the Yant page. Pinned in
+       tests/test_mt_regressions.py, tests/js/mt_engine.test.js (via
+       tests/test_mt_engine.py) and tests/browser/test_muay_thai.py.
 
 Run:
     TZ=Australia/Melbourne python -m tests.test_regressions_server

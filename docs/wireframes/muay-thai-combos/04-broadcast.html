@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · Broadcast — Run of Show</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root {
+    --gx-page: #06080b; --gx-screen-bg: #0a0d12;
+    --bg: #0a0d12; --p1: #121821; --p2: #18202c; --line: rgba(255,255,255,.08); --ink: #f2f5f8; --mut: #7d8796;
+    --lime: #c6ff3d; --amber: #ffb020; --red: #ff3b3b; --cyan: #3ee0ff;
+    --ease: cubic-bezier(.23,1,.32,1); --spring: cubic-bezier(.34,1.56,.64,1);
+    --c: "Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  .gx-screen { background: var(--bg); color: var(--ink); font-family: "Barlow", system-ui, sans-serif; }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transform: translateX(18px); transition: opacity 260ms var(--ease), transform 380ms var(--ease); }
+  .scr.on { opacity: 1; pointer-events: auto; transform: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .press { transition: transform 130ms var(--ease); } .press:active { transform: scale(.96); }
+  .slant { transform: skewX(-12deg); } .slant > * { display: inline-block; transform: skewX(12deg); }
+  .bug { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; background: var(--red); font: 800 12px/1 var(--c); letter-spacing: .14em; text-transform: uppercase; }
+  .bug i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: blink 1.2s infinite; } @keyframes blink { 50% { opacity: .2; } }
+  .hdr { padding: 58px 16px 10px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .hdr h2 { margin: 0; font: 800 34px/.9 var(--c); text-transform: uppercase; letter-spacing: .01em; }
+  .hdr h2 span { color: var(--lime); }
+  .lbl { font: 700 11px/1 var(--c); letter-spacing: .2em; text-transform: uppercase; color: var(--mut); }
+  .scroll { flex: 1; overflow-y: auto; padding: 0 14px 110px; scrollbar-width: none; } .scroll::-webkit-scrollbar { display: none; }
+  .go { position: absolute; left: 14px; right: 14px; bottom: 28px; height: 60px; background: var(--lime); color: #0a0d12; font: 800 22px/60px var(--c); letter-spacing: .14em; text-transform: uppercase; text-align: center; z-index: 5;
+    clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+  .go[disabled] { opacity: .3; }
+  svg.mt-g { width: 20px; height: 20px; }
+  .gl { display: flex; gap: 2px; align-items: center; } .gl .lead { color: var(--cyan); } .gl .rear { color: var(--lime); }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip { height: 30px; padding: 0 12px; background: var(--p1); border: 1px solid var(--line); font: 700 12px/28px var(--c); letter-spacing: .12em; text-transform: uppercase; color: var(--mut); transform: skewX(-12deg); }
+  .chip.on { background: var(--ink); color: #000; border-color: var(--ink); }
+
+  /* ── profile (library) ──────────────────────────── */
+  .tape { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); margin: 0 0 12px; }
+  .tape div { background: var(--p1); padding: 10px 8px; } .tape b { display: block; font: 800 26px/1 var(--c); } .tape span { font: 700 10px/1.3 var(--c); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; }
+  .tape b.l { color: var(--lime); } .tape b.a { color: var(--amber); }
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th { font: 700 10px/1 var(--c); letter-spacing: .16em; text-transform: uppercase; color: var(--mut); text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .tbl th.on { color: var(--lime); }
+  .tbl td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; font: 600 14px/1.1 var(--c); }
+  .tbl tr { cursor: pointer; } .tbl tr:active td { background: rgba(255,255,255,.03); }
+  .tbl td h4 { margin: 0 0 4px; font: 700 16px/1 var(--c); text-transform: uppercase; letter-spacing: .02em; }
+  .meter { width: 54px; height: 6px; background: rgba(255,255,255,.08); position: relative; transform: skewX(-12deg); }
+  .meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); } .meter.hi i { background: var(--lime); }
+  .due { font: 700 11px/1 var(--c); letter-spacing: .08em; text-transform: uppercase; } .due.o { color: var(--amber); } .due.n { color: var(--cyan); }
+  .plus { height: 34px; padding: 0 14px; background: var(--ink); color: #000; font: 800 13px/34px var(--c); letter-spacing: .12em; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+
+  /* ── run of show ───────────────────────────────── */
+  .tl { position: relative; height: 112px; margin: 8px 0 4px; user-select: none; touch-action: none; }
+  .tl .axis { position: absolute; left: 0; right: 0; top: 76px; height: 1px; background: var(--line); }
+  .tl .tick { position: absolute; top: 80px; font: 600 10px/1 var(--c); color: var(--mut); transform: translateX(-50%); }
+  .tl .tick::before { content: ""; position: absolute; left: 50%; top: -8px; width: 1px; height: 5px; background: var(--mut); }
+  .tl .seg { position: absolute; top: 18px; height: 52px; transform: skewX(-12deg); overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding-left: 7px; transition: left 280ms var(--ease), width 280ms var(--ease), background 200ms; }
+  .tl .seg > * { transform: skewX(12deg); }
+  .tl .seg b { font: 800 15px/1 var(--c); color: #000; } .tl .seg small { font: 700 9px/1.2 var(--c); letter-spacing: .1em; color: rgba(0,0,0,.65); text-transform: uppercase; white-space: nowrap; }
+  .tl .seg.focus { background: var(--ink); } .tl .seg.callout { background: var(--lime); } .tl .seg.ladder { background: var(--cyan); } .tl .seg.freeflow { background: #6b7585; }
+  .tl .seg.sel { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .tl .rest { position: absolute; top: 40px; height: 8px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 3px, transparent 3px 6px); transition: left 280ms var(--ease), width 280ms var(--ease); }
+  .tl .handle { position: absolute; top: 4px; width: 26px; height: 80px; margin-left: -13px; cursor: ew-resize; transition: left 120ms; z-index: 2; }
+  .tl .handle::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: var(--amber); }
+  .tl .handle::after { content: attr(data-t); position: absolute; left: 50%; top: -2px; transform: translateX(-50%); background: var(--amber); color: #000; font: 800 11px/1 var(--c); padding: 3px 5px; white-space: nowrap; }
+  .tl .ghost { position: absolute; top: 18px; height: 52px; border: 1px dashed rgba(255,255,255,.12); transform: skewX(-12deg); }
+  .templates { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; margin: 10px 0 4px; padding: 2px 6px; }
+  .templates .chip, .chips .chip { flex: none; white-space: nowrap; }
+  .rundown { margin-top: 10px; }
+  .rd { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 10px; background: var(--p1); margin-bottom: 4px; border-left: 3px solid var(--mc, var(--ink)); width: 100%; text-align: left; transition: background 200ms; }
+  .rd.sel { background: var(--p2); box-shadow: inset 0 0 0 1px var(--amber); }
+  .rd .n { font: 800 22px/1 var(--c); color: var(--mut); }
+  .rd h4 { margin: 0 0 4px; font: 700 16px/1 var(--c); text-transform: uppercase; }
+  .rd .w { font: 600 11px/1.2 "Barlow", sans-serif; color: var(--mut); }
+  .rd .w.new { color: var(--cyan); } .rd .w.due { color: var(--amber); }
+  .mode { height: 28px; padding: 0 10px; font: 800 11px/28px var(--c); letter-spacing: .14em; text-transform: uppercase; color: #000; background: var(--mc); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .ed { background: var(--p2); padding: 10px; margin: -2px 0 6px; border-left: 3px solid var(--amber); }
+  .ed .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+  .ed .modes button { height: 34px; font: 800 11px/1 var(--c); letter-spacing: .1em; text-transform: uppercase; background: var(--p1); color: var(--mut); }
+  .ed .modes button.on { background: var(--mc); color: #000; }
+  .ed .alt { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .ed .alt button { flex: none; padding: 8px 10px; background: var(--p1); text-align: left; border: 1px solid transparent; }
+  .ed .alt button.on { border-color: var(--lime); }
+  .ed .alt h5 { margin: 0 0 3px; font: 700 13px/1 var(--c); text-transform: uppercase; white-space: nowrap; } .ed .alt small { font: 600 10px/1 "Barlow"; color: var(--mut); }
+
+  /* ── live ───────────────────────────────────────── */
+  #live { background: radial-gradient(90% 55% at 50% 42%, #162030 0%, #0a0d12 70%); }
+  #live.rest { background: radial-gradient(90% 55% at 50% 42%, #1c1a10 0%, #0a0d12 70%); }
+  .sb { position: absolute; top: 56px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; }
+  .score { display: flex; align-items: stretch; height: 40px; }
+  .score > div { display: flex; align-items: center; padding: 0 10px; font: 800 15px/1 var(--c); letter-spacing: .08em; text-transform: uppercase; }
+  .score .rdn { background: var(--ink); color: #000; } .score .clk { background: rgba(10,13,18,.85); font-size: 30px; letter-spacing: 0; font-variant-numeric: tabular-nums; min-width: 92px; justify-content: center; border: 1px solid var(--line); }
+  .score .clk.w { color: var(--amber); }
+  .score .ph { background: var(--lime); color: #000; font-size: 12px; } #live.rest .score .ph { background: var(--amber); }
+  .prog { position: absolute; top: 100px; left: 12px; width: 220px; height: 3px; background: rgba(255,255,255,.08); z-index: 4; }
+  .prog i { display: block; height: 100%; background: var(--lime); } #live.rest .prog i { background: var(--amber); }
+  .stagewrap { position: absolute; left: 0; right: 0; top: 100px; bottom: 236px; }
+  .stagewrap .mqhost { position: absolute; inset: 0; }
+  .stats { position: absolute; right: 12px; top: 112px; width: 92px; z-index: 4; background: rgba(10,13,18,.75); border: 1px solid var(--line); }
+  .stats div { padding: 7px 9px; border-bottom: 1px solid var(--line); } .stats div:last-child { border: 0; }
+  .stats b { display: block; font: 800 22px/1 var(--c); font-variant-numeric: tabular-nums; } .stats span { font: 700 9px/1.3 var(--c); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; }
+  .replay { position: absolute; left: 12px; top: 112px; z-index: 4; background: var(--amber); color: #000; font: 800 12px/1 var(--c); letter-spacing: .14em; padding: 5px 8px; display: none; }
+  #live.rest .replay { display: block; }
+  .l3 { position: absolute; left: 0; right: 0; bottom: 124px; z-index: 4; padding: 0 12px; }
+  .l3 .k { display: inline-flex; gap: 0; height: 26px; transform: translateX(-10px); }
+  .l3 .k span { display: flex; align-items: center; padding: 0 10px 0 20px; font: 800 12px/1 var(--c); letter-spacing: .16em; text-transform: uppercase; color: #000; background: var(--mc, var(--lime)); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  .l3 .k em { display: flex; align-items: center; padding: 0 12px 0 14px; margin-left: -6px; font: 700 12px/1 var(--c); font-style: normal; letter-spacing: .12em; background: rgba(10,13,18,.9); color: var(--mut); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  .l3 .main { margin-top: 2px; background: linear-gradient(90deg, rgba(18,24,33,.97), rgba(18,24,33,.85)); border-left: 4px solid var(--mc, var(--lime)); padding: 10px 12px 10px; overflow: hidden; }
+  .l3 .main h3 { margin: 0; font: 800 38px/.92 var(--c); text-transform: uppercase; letter-spacing: .005em; }
+  .l3 .main.wipe { animation: wipe 420ms var(--ease); } @keyframes wipe { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+  .strip { display: flex; gap: 3px; margin-top: 8px; }
+  .strip span { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 9px 0 6px; background: rgba(255,255,255,.06); font: 700 12px/1 var(--c); letter-spacing: .08em; text-transform: uppercase; transition: background 120ms, transform 150ms var(--spring), opacity 300ms; }
+  .strip span svg { width: 22px; height: 22px; } .strip span.lead { color: var(--cyan); } .strip span.rear { color: var(--lime); }
+  .strip span.hit { background: rgba(255,255,255,.22); transform: translateY(-3px); }
+  .strip span.off { opacity: .15; }
+  .strip span.added { animation: pop 600ms var(--spring); } @keyframes pop { 0% { transform: scale(.3); } 100% { transform: none; } }
+  .ticker { position: absolute; left: 0; right: 0; bottom: 96px; height: 24px; background: var(--ink); color: #000; z-index: 4; overflow: hidden; font: 800 12px/24px var(--c); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .ticker span { display: inline-block; padding-left: 100%; animation: tick 16s linear infinite; } @keyframes tick { to { transform: translateX(-100%); } }
+  .alert { position: absolute; left: 0; right: 0; top: 300px; z-index: 6; height: 46px; background: var(--amber); color: #000; font: 800 24px/46px var(--c); letter-spacing: .2em; text-align: center; transform: scaleY(0); }
+  .alert.go { animation: alert 1.4s var(--ease); } @keyframes alert { 0% { transform: scaleY(0); } 12%, 80% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+  .ctl { position: absolute; left: 12px; right: 12px; bottom: 30px; display: grid; grid-template-columns: 70px 1fr 70px; gap: 6px; z-index: 4; }
+  .ctl button { height: 54px; background: var(--p2); font: 800 15px/1 var(--c); letter-spacing: .14em; text-transform: uppercase; border: 1px solid var(--line); }
+  .ctl .p { background: var(--ink); color: #000; }
+
+  /* ── analysis (rating) ──────────────────────────── */
+  .an { background: var(--p1); margin-bottom: 6px; padding: 12px; border-left: 3px solid var(--line); transition: border-color 200ms; }
+  .an.done { border-left-color: var(--lime); }
+  .an h4 { margin: 0; font: 800 19px/1 var(--c); text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; }
+  .an h4 small { font: 700 11px/1 var(--c); letter-spacing: .12em; color: var(--mut); }
+  .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; background: var(--bg); padding: 3px; gap: 3px; }
+  .seg3 button { height: 40px; font: 800 13px/1 var(--c); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); transition: background 160ms, color 160ms; }
+  .seg3 button.on[data-r="sloppy"] { background: var(--red); color: #fff; } .seg3 button.on[data-r="ok"] { background: var(--ink); color: #000; } .seg3 button.on[data-r="crisp"] { background: var(--lime); color: #000; }
+  .delta { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: 10px; font: 700 12px/1 var(--c); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); min-height: 18px; }
+  .delta .bars { display: flex; gap: 3px; } .delta .bars i { flex: 1; height: 8px; background: rgba(255,255,255,.08); transform: skewX(-12deg); transition: background 300ms; }
+  .delta .bars i.f { background: var(--ink); } .delta .bars i.g { background: var(--lime); } .delta .bars i.x { background: var(--red); }
+  .delta b { color: var(--ink); }
+  .report { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); margin-bottom: 12px; }
+  .report div { background: var(--p1); padding: 10px; } .report b { display: block; font: 800 26px/1 var(--c); } .report span { font: 700 9.5px/1.3 var(--c); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; }
+
+  /* ── entry ──────────────────────────────────────── */
+  .en-top { display: flex; justify-content: space-between; align-items: center; padding: 56px 14px 8px; }
+  .en-top button { font: 800 14px/1 var(--c); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); }
+  .en-top .sv { background: var(--lime); color: #000; padding: 9px 14px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .en-top .sv:disabled { opacity: .25; }
+  .monitor { position: relative; height: 200px; margin: 0 14px; background: #0d121a; border: 1px solid var(--line); overflow: hidden; }
+  .monitor .mqhost { position: absolute; inset: 0; }
+  .monitor .tag { position: absolute; left: 8px; top: 8px; z-index: 2; font: 800 11px/1 var(--c); letter-spacing: .16em; background: var(--red); padding: 4px 7px; }
+  .monitor .parsed { position: absolute; left: 8px; bottom: 8px; right: 8px; z-index: 2; font: 800 20px/1 var(--c); text-transform: uppercase; }
+  .cmd { margin: 8px 14px 0; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; background: var(--p1); border: 1px solid var(--line); font-family: ui-monospace, "SF Mono", monospace; }
+  .cmd::before { content: "›"; color: var(--lime); font-size: 22px; }
+  .cmd input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font: 600 18px/1 ui-monospace, "SF Mono", monospace; text-transform: uppercase; }
+  .cmd span { font: 700 10px/1 var(--c); letter-spacing: .14em; color: var(--mut); } .cmd span.bad { color: var(--red); } .cmd span.ok { color: var(--lime); }
+  .kb { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 8px 14px 0; }
+  .kb button { height: 56px; background: var(--p1); border-bottom: 2px solid var(--mc, var(--ink)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 700 9.5px/1 var(--c); letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+  .kb button svg { width: 22px; height: 22px; } .kb button.lead { --mc: var(--cyan); } .kb button.lead svg { color: var(--cyan); } .kb button.rear { --mc: var(--lime); } .kb button.rear svg { color: var(--lime); }
+  .kb button:active { background: var(--p2); }
+  .chain { display: flex; gap: 3px; flex-wrap: wrap; margin: 8px 14px 0; min-height: 30px; }
+  .chain button { height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 5px; background: var(--p2); font: 700 11px/1 var(--c); letter-spacing: .08em; text-transform: uppercase; }
+  .chain .ph { font: 600 12px/28px "Barlow"; color: var(--mut); }
+  .fld { margin: 10px 14px 0; } .fld .lbl { margin-bottom: 6px; display: block; }
+  .fld input { width: 100%; height: 40px; background: var(--p1); border: 1px solid var(--line); color: var(--ink); padding: 0 10px; font: 500 14px/1 "Barlow"; outline: none; }
+
+  /* ── telestrator (detail) ───────────────────────── */
+  .tele { position: relative; height: 420px; flex: none; background: radial-gradient(80% 60% at 50% 45%, #182232 0%, #0a0d12 75%); }
+  .tele .mqhost { position: absolute; inset: 0; }
+  .tele .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 26px 26px; pointer-events: none; }
+  .tele .back { position: absolute; top: 56px; left: 12px; z-index: 3; height: 32px; padding: 0 12px; background: rgba(10,13,18,.8); border: 1px solid var(--line); font: 800 12px/30px var(--c); letter-spacing: .14em; }
+  .tele .bugs { position: absolute; top: 56px; right: 12px; z-index: 3; display: flex; gap: 4px; }
+  .tele .bugs button { height: 32px; padding: 0 10px; background: rgba(10,13,18,.8); border: 1px solid var(--line); font: 800 12px/30px var(--c); letter-spacing: .1em; color: var(--mut); }
+  .tele .bugs button.on { background: var(--lime); color: #000; border-color: var(--lime); }
+  .tele .cap { position: absolute; left: 12px; bottom: 12px; z-index: 3; font: 800 11px/1 var(--c); letter-spacing: .16em; color: var(--mut); }
+  .frames { position: relative; height: 64px; background: var(--p1); margin-top: 10px; border: 1px solid var(--line); overflow: hidden; }
+  .frames .fr { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.05); }
+  .frames .imp { position: absolute; top: 8px; width: 38px; margin-left: -19px; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform 150ms var(--spring); }
+  .frames .imp svg { width: 22px; height: 22px; } .frames .imp.lead { color: var(--cyan); } .frames .imp.rear { color: var(--lime); }
+  .frames .imp.hit { transform: scale(1.35); }
+  .frames .ms { position: absolute; bottom: 5px; transform: translateX(-50%); font: 700 10px/1 ui-monospace, monospace; color: var(--amber); }
+  .frames .ph { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); margin-top: 8px; }
+  .facts div { background: var(--p1); padding: 9px 10px; } .facts b { display: block; font: 800 18px/1.1 var(--c); text-transform: uppercase; } .facts span { font: 700 9.5px/1.3 var(--c); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; }
+  .quote { margin-top: 8px; padding: 10px 12px; background: var(--p1); border-left: 3px solid var(--lime); font-size: 14px; color: #c9d0da; line-height: 1.4; }
+</style>
+</head>
+<body class="gx">
+<div class="gx-device" id="device"><div class="gx-island"></div><div class="gx-status"><span id="gx-time">18:10</span><span class="gx-sig"><i></i><b></b></span></div>
+<div class="gx-screen">
+
+  <!-- PROFILE -->
+  <section class="scr" id="prof">
+    <div class="hdr"><div><div class="lbl">Fighter profile · orthodox</div><h2>Tale of <span>the tape</span></h2></div><button class="plus press" id="p-add">+ COMBO</button></div>
+    <div class="scroll">
+      <div class="tape" id="p-tape"></div>
+      <table class="tbl"><thead><tr><th data-s="name">Combo</th><th data-s="level">Mastery</th><th data-s="due" class="on">Due</th><th data-s="rounds">Rds</th></tr></thead><tbody id="p-rows"></tbody></table>
+    </div>
+    <button class="go press" id="p-go">Plan the run of show</button>
+  </section>
+
+  <!-- RUN OF SHOW -->
+  <section class="scr" id="show">
+    <div class="hdr"><div><div class="lbl" id="s-lbl">Run of show</div><h2>Drag to <span>set length</span></h2></div><button class="lbl press" id="s-back" style="padding:8px 0">‹ Profile</button></div>
+    <div class="scroll">
+      <div class="tl" id="s-tl"></div>
+      <div class="templates" id="s-tpl"></div>
+      <div class="chips" id="s-theme" style="margin-top:4px"></div>
+      <div class="rundown" id="s-rd"></div>
+    </div>
+    <button class="go press" id="s-go">Go live</button>
+  </section>
+
+  <!-- LIVE -->
+  <section class="scr" id="live">
+    <div class="sb"><div class="score"><div class="rdn" id="lv-rd">RD 1</div><div class="clk" id="lv-clk">3:00</div><div class="ph" id="lv-ph">LIVE</div></div><span class="bug"><i></i>REC</span></div>
+    <div class="prog"><i id="lv-prog" style="width:0"></i></div>
+    <div class="stagewrap"><div class="mqhost" id="lv-mq"></div></div>
+    <div class="replay">REPLAY · ½×</div>
+    <div class="stats" id="lv-stats"></div>
+    <div class="alert" id="lv-alert">INCOMING CALL</div>
+    <div class="l3" id="lv-l3"></div>
+    <div class="ticker"><span id="lv-tick"></span></div>
+    <div class="ctl"><button class="press" id="lv-end">End</button><button class="p press" id="lv-pause">Pause</button><button class="press" id="lv-skip">Skip ›</button></div>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section class="scr" id="ana">
+    <div class="hdr"><div><div class="lbl" id="a-lbl">Post-fight</div><h2>Analysis <span>desk</span></h2></div></div>
+    <div class="scroll"><div class="report" id="a-rep"></div><div id="a-list"></div></div>
+    <button class="go press" id="a-go" disabled>Rate every combo</button>
+  </section>
+
+  <!-- ENTRY -->
+  <section class="scr" id="entry">
+    <div class="en-top"><button id="en-x">‹ Cancel</button><span class="lbl">New combo</span><button class="sv" id="en-sv" disabled>Save</button></div>
+    <div class="scroll" style="padding:0 0 30px">
+      <div class="monitor"><span class="tag">PREVIEW</span><div class="mqhost" id="en-mq"></div><div class="parsed" id="en-parsed"></div></div>
+      <label class="cmd"><input id="en-sh" placeholder="1 2 RK" autocomplete="off" spellcheck="false"><span id="en-shs">SHORTHAND</span></label>
+      <div class="chain" id="en-chain"></div>
+      <div class="kb" id="en-kb"></div>
+      <div class="fld"><span class="lbl">Learned at</span><div class="chips" id="en-src"></div></div>
+      <div class="fld"><span class="lbl">Tags</span><div class="chips" id="en-tags"></div></div>
+      <div class="fld"><span class="lbl">Pro clip → timing analysis</span><input id="en-vid" placeholder="Paste a link"></div>
+    </div>
+  </section>
+
+  <!-- TELESTRATOR -->
+  <section class="scr" id="tele">
+    <div class="tele"><div class="grid"></div><div class="mqhost" id="t-mq"></div><button class="back press" id="t-back">‹ PROFILE</button>
+      <div class="bugs" id="t-sp"><button data-x=".25">¼×</button><button data-x=".5">½×</button><button data-x="1" class="on">1×</button></div><div class="cap">TELESTRATOR · DRAG TO ORBIT</div></div>
+    <div class="scroll" style="padding-top:12px">
+      <div class="lbl" id="t-lbl"></div><h2 id="t-name" style="margin:4px 0 0;font:800 32px/.95 var(--c);text-transform:uppercase"></h2>
+      <div class="frames" id="t-frames"></div>
+      <div class="facts" id="t-facts"></div>
+      <div class="quote" id="t-note"></div>
+    </div>
+    <button class="go press" id="t-go">Drill it · 3 rounds</button>
+  </section>
+</div><div class="gx-home"></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="combos.js"></script><script src="engine.js"></script><script src="mannequin.js"></script><script src="kit.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const M = MT, K = MTKit;
+const mq = MTMannequin.create({style: 'holo', interactive: true, trails: true, trailColor: '#c6ff3d', trailFade: '#0a0d12', view: [62, 6]});
+const MC = {focus: 'var(--ink)', callout: 'var(--lime)', ladder: 'var(--cyan)', freeflow: '#6b7585'};
+const MSHORT = {focus: 'FOCUS', callout: 'CALLOUT', ladder: 'LADDER', freeflow: 'OPEN'};
+let plan = null, sess = null, st = {minutes: 20, mode: 'mixed', theme: 'any'}, sel = -1, sortBy = 'due', detailC = null, callsDone = 0, callsRound = 0;
+const show = id => { $$('.scr').forEach(s => s.classList.toggle('on', s.id === id)); K.status('screen: <b>' + id + '</b>'); };
+const gl = codes => `<span class="gl">${codes.map(k => `<span class="${M.STRIKES[k].side || ''}">${M.glyph(k)}</span>`).join('')}</span>`;
+const strip = (codes, n) => codes.map((k, i) => `<span class="${M.STRIKES[k].side || ''} ${n != null && i >= n ? 'off' : ''}">${M.glyph(k)}${M.STRIKES[k].short}</span>`).join('');
+
+/* ── profile ─────────────────────────────────────── */
+function renderProf(){
+  const due = M.COMBOS.filter(c => M.days(c.due, M.TODAY) >= 0).length, owned = M.COMBOS.filter(c => c.level >= 4).length, rds = M.COMBOS.reduce((a, c) => a + c.rounds, 0);
+  $('#p-tape').innerHTML = `<div><b>${M.COMBOS.length}</b><span>combos</span></div><div><b class="a">${due}</b><span>due</span></div><div><b class="l">${owned}</b><span>sharp+</span></div><div><b>${rds}</b><span>rounds</span></div>`;
+  const list = M.COMBOS.slice().sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : sortBy === 'level' ? b.level - a.level : sortBy === 'rounds' ? b.rounds - a.rounds : a.due.localeCompare(b.due));
+  $$('.tbl th').forEach(th => { th.classList.toggle('on', th.dataset.s === sortBy); th.onclick = () => { sortBy = th.dataset.s; renderProf(); }; });
+  $('#p-rows').innerHTML = list.map(c => { const od = M.days(c.due, M.TODAY), nw = M.days(c.learned, M.TODAY) <= 7;
+    return `<tr data-id="${c.id}"><td><h4>${K.esc(c.name)}</h4>${gl(c.codes)}</td><td><div class="meter ${c.level >= 4 ? 'hi' : ''}"><i style="width:${c.level * 20}%"></i></div><div class="lbl" style="margin-top:5px;font-size:9.5px">${M.LEVELS[c.level]}</div></td>
+      <td><span class="due ${nw ? 'n' : od > 0 ? 'o' : ''}">${nw ? 'NEW' : od > 0 ? '+' + od + 'D' : od === 0 ? 'TODAY' : -od + 'D'}</span></td><td>${c.rounds}</td></tr>`; }).join('');
+  $$('#p-rows tr').forEach(tr => tr.onclick = () => openTele(M.byId(tr.dataset.id)));
+}
+$('#p-add').onclick = () => openEntry(); $('#p-go').onclick = () => openShow();
+
+/* ── run of show: draggable timeline ──────────────── */
+const TPL = [['mixed', 'Mixed show'], ['focus', 'All focus'], ['callout', 'All callout'], ['ladder', 'All ladder'], ['freeflow', 'Open + calls']];
+const MAXMIN = 32, MAXR = 8;
+function openShow(){ show('show'); mq.idle(); sel = -1; build(); }
+function build(){ plan = M.plan({minutes: st.minutes, mode: st.mode, theme: st.theme}); renderShow(); }
+function renderShow(){
+  const W = 362, px = s => s / (MAXMIN * 60) * W; let t = 0, h = '';
+  for(let m = 0; m <= 30; m += 5) h += `<span class="tick" style="left:${px(m * 60)}px">${m}</span>`;
+  h += `<div class="ghost" style="left:0;width:${W}px"></div>`;
+  plan.rounds.forEach((r, i) => {
+    h += `<div class="seg ${r.mode} ${sel === i ? 'sel' : ''}" data-i="${i}" style="left:${px(t)}px;width:${px(plan.roundS) - 2}px"><b>R${i + 1}</b><small>${MSHORT[r.mode]}</small></div>`; t += plan.roundS;
+    if(i < plan.rounds.length - 1){ h += `<div class="rest" style="left:${px(t)}px;width:${px(plan.restS)}px"></div>`; t += plan.restS; }
+  });
+  h += `<div class="axis"></div><div class="handle" id="tl-h" data-t="${Math.round(plan.totalS / 60)} MIN" style="left:${px(plan.totalS)}px"></div>`;
+  $('#s-tl').innerHTML = h;
+  $('#s-lbl').textContent = 'Run of show · ' + plan.rounds.length + ' × ' + M.fmt(plan.roundS) + ' · ' + M.fmt(plan.restS) + ' breaks';
+  $$('#s-tl .seg').forEach(sg => sg.onclick = () => { sel = sel === +sg.dataset.i ? -1 : +sg.dataset.i; renderShow(); });
+  // drag the end handle: snaps to whole rounds
+  const hd = $('#tl-h'); hd.onpointerdown = e => { hd.setPointerCapture(e.pointerId); const box = $('#s-tl').getBoundingClientRect(), scale = box.width / W;
+    hd.onpointermove = ev => { const x = (ev.clientX - box.left) / scale, sec = x / W * MAXMIN * 60, n = Math.max(1, Math.min(MAXR, Math.round((sec + plan.restS) / (plan.roundS + plan.restS))));
+      const mins = n * 4 - 1 + 1; if(mins !== st.minutes){ st.minutes = mins; build(); } };
+    hd.onpointerup = () => { hd.onpointermove = null; }; };
+  $('#s-tpl').innerHTML = TPL.map(([k, l]) => `<button class="chip press ${st.mode === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+  $$('#s-tpl .chip').forEach(b => b.onclick = () => { st.mode = b.dataset.k; build(); });
+  $('#s-theme').innerHTML = M.THEMES.map(t => `<button class="chip press ${st.theme === t.k ? 'on' : ''}" data-t="${t.k}" style="height:26px;line-height:24px;font-size:11px">${t.label}</button>`).join('');
+  $$('#s-theme .chip').forEach(b => b.onclick = () => { st.theme = b.dataset.t; build(); });
+  const why = new Map(M.suggest({theme: st.theme}).map(s => [s.combo, s.why]));
+  $('#s-rd').innerHTML = plan.rounds.map((r, i) => { const w = why.get(r.combo);
+    const row = `<button class="rd ${sel === i ? 'sel' : ''}" data-i="${i}" style="--mc:${MC[r.mode]}"><span class="n">${i + 1}</span><div><h4>${r.mode === 'freeflow' ? 'Open round' : r.mode === 'callout' ? 'Calls · ' + plan.lineup.length + ' combos' : K.esc(r.combo.name)}</h4>
+      <div class="w ${w.k}">${r.mode === 'freeflow' ? r.calls.length + ' surprise calls' : r.mode === 'callout' ? plan.lineup.slice(0, 3).map(c => c.name).join(' / ') : w.t}</div></div><span class="mode">${MSHORT[r.mode]}</span></button>`;
+    if(sel !== i) return row;
+    return row + `<div class="ed" style="--mc:${MC[r.mode]}"><div class="modes">${M.MODE_KEYS.map(k => `<button class="${r.mode === k ? 'on' : ''}" data-m="${k}" style="--mc:${MC[k]}">${MSHORT[k]}</button>`).join('')}</div>
+      <div class="alt">${M.suggest({theme: st.theme}).slice(0, 8).map(s => `<button class="${s.combo === r.combo ? 'on' : ''}" data-c="${s.combo.id}"><h5>${K.esc(s.combo.name)}</h5><small>${s.why.t}</small></button>`).join('')}</div></div>`; }).join('');
+  $$('#s-rd .rd').forEach(b => b.onclick = () => { sel = sel === +b.dataset.i ? -1 : +b.dataset.i; renderShow(); });
+  $$('#s-rd [data-m]').forEach(b => b.onclick = () => { M.setRoundMode(plan, sel, b.dataset.m); renderShow(); });
+  $$('#s-rd [data-c]').forEach(b => b.onclick = () => { M.setRoundCombo(plan, sel, M.byId(b.dataset.c)); renderShow(); });
+}
+$('#s-back').onclick = () => { show('prof'); renderProf(); };
+$('#s-go').onclick = () => startLive();
+
+/* ── live ─────────────────────────────────────────── */
+function startLive(){
+  if(!plan) build(); if(sess) sess.stop(); callsDone = 0;
+  show('live'); mq.mount($('#lv-mq')); mq.zoom(1.05, .92); mq.setView(64, 6);
+  sess = new M.Session(plan).on('phase', onPhase).on('tick', onTick).on('call', onCall).on('pause', p => $('#lv-pause').textContent = p ? 'Resume' : 'Pause');
+  sess.start(); ticker();
+}
+function ticker(){ $('#lv-tick').textContent = plan.rounds.map((r, i) => `R${i + 1} · ${MSHORT[r.mode]} · ${r.mode === 'freeflow' ? 'OPEN ROUND' : r.combo.name}`).join('   ◆   ') + '   ◆   '; }
+function stats(){ $('#lv-stats').innerHTML = `<div><b>${callsRound}</b><span>calls rd</span></div><div><b>${callsDone}</b><span>calls total</span></div><div><b>${M.fmt(sess ? sess.worked : 0)}</b><span>worked</span></div>`; }
+function l3(kicker, sub, title, codes, n, mc, wipe){
+  $('#lv-l3').style.setProperty('--mc', mc);
+  $('#lv-l3').innerHTML = `<div class="k"><span>${kicker}</span><em>${sub}</em></div><div class="main ${wipe ? 'wipe' : ''}"><h3>${K.esc(title)}</h3>${codes ? '<div class="strip">' + strip(codes, n) + '</div>' : ''}</div>`;
+}
+function onPhase(ph, r){
+  if(ph === 'done') return openAna();
+  $('#live').classList.toggle('rest', ph === 'rest'); callsRound = 0; stats();
+  $('#lv-rd').textContent = 'RD ' + (ph === 'rest' ? sess.ri + 2 : sess.ri + 1) + '/' + plan.rounds.length;
+  $('#lv-ph').textContent = ph === 'rest' ? 'BREAK' : ph === 'ready' ? 'STANDBY' : MSHORT[r.mode];
+  const R = ph === 'rest' ? sess.next : r;
+  if(ph === 'rest'){ l3('Up next', MSHORT[R.mode], R.mode === 'freeflow' ? 'Open round' : R.combo.name, R.mode === 'freeflow' ? null : R.combo.codes, null, 'var(--amber)', true); R.mode === 'freeflow' ? mq.idle() : play(R.combo, null, .5); }
+  else if(ph === 'ready'){ l3('Standby', 'Round ' + (sess.ri + 1), R.mode === 'freeflow' ? 'Open round' : R.mode === 'callout' ? 'Callouts' : R.combo.name, R.mode === 'freeflow' || R.mode === 'callout' ? null : R.combo.codes, null, MC[R.mode], true); R.mode === 'freeflow' ? mq.idle() : play(R.mode === 'callout' ? plan.lineup[0] : R.combo); }
+  else if(R.mode === 'freeflow') open();
+}
+function open(){ l3('Open round', 'listen for calls', 'Your own work', null, null, '#6b7585', true); mq.idle(); }
+function play(c, n, sp){ mq.play(n ? c.codes.slice(0, n) : c.codes, n ? c.timing.slice(0, n) : c.timing, {rest: 650, speed: sp || 1, onStrike: i => { const s = $$('#lv-l3 .strip span')[i]; if(s){ s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 200); } }}); }
+function onCall(call, s){
+  const r = s.round, c = call.combo, n = call.prefix; callsRound++; callsDone++; stats();
+  if(call.surprise){ const a = $('#lv-alert'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go');
+    l3('Incoming', 'surprise call', c.name, c.codes, null, 'var(--amber)', true); play(c);
+    clearTimeout(onCall.t); onCall.t = setTimeout(() => { if(s.phase === 'round' && s.call === call) open(); }, 9000 / M.speed + 1500); return; }
+  const lad = r.mode === 'ladder';
+  l3(MSHORT[r.mode], lad ? 'Step ' + n + ' of ' + c.codes.length + (call.build && n > 1 ? ' · + ' + M.STRIKES[c.codes[n - 1]].short : '') : r.mode === 'callout' ? 'Call ' + s.ci : 'All round', lad ? M.nameOf(c.codes.slice(0, n)) : c.name, c.codes, lad ? n : null, MC[r.mode], r.mode !== 'focus' || n === 1);
+  if(lad && call.build && n > 1) $$('#lv-l3 .strip span')[n - 1].classList.add('added');
+  play(c, lad ? n : null);
+}
+function onTick(s){
+  $('#lv-clk').textContent = M.fmt(s.left); $('#lv-clk').classList.toggle('w', s.phase === 'round' && s.left <= 10);
+  $('#lv-prog').style.width = (s.t / s.len * 100) + '%';
+  if(Math.floor(s.t * 4) % 4 === 0) stats();
+  K.status(`phase <b>${s.phase}</b> · round <b>${s.ri + 1}/${plan.rounds.length}</b> · ${M.MODES[s.round.mode].label} · left <b>${M.fmt(s.left)}</b>`);
+}
+$('#lv-pause').onclick = () => sess && sess.pause(); $('#lv-skip').onclick = () => sess && sess.skip();
+$('#lv-end').onclick = () => { sess && sess.stop(); openAna(); };
+
+/* ── analysis ─────────────────────────────────────── */
+function openAna(){
+  if(sess) sess.stop(); if(!plan) build(); show('ana'); mq.idle();
+  const drilled = M.drilledIn(plan), got = {}, calls = plan.rounds.reduce((a, r) => a + r.calls.length, 0);
+  $('#a-lbl').textContent = 'Post-fight · ' + plan.rounds.length + ' rounds';
+  $('#a-rep').innerHTML = `<div><b>${Math.round(plan.rounds.length * plan.roundS / 60)}</b><span>min worked</span></div><div><b>${calls}</b><span>calls</span></div><div><b>${drilled.length}</b><span>combos</span></div>`;
+  const bars = (a, b) => [1, 2, 3, 4, 5].map(i => `<i class="${i <= Math.min(a, b) ? 'f' : i <= b ? 'g' : i <= a ? 'x' : ''}"></i>`).join('');
+  $('#a-list').innerHTML = drilled.map(c => `<div class="an" data-id="${c.id}"><h4>${K.esc(c.name)}<small>${plan.rounds.filter(r => r.combo === c).length} RDS · ${M.LEVELS[c.level].toUpperCase()}</small></h4>
+    <div class="seg3"><button data-r="sloppy">Sloppy</button><button data-r="ok">OK</button><button data-r="crisp">Crisp</button></div>
+    <div class="delta"><span>Mastery</span><span class="bars">${bars(c.level, c.level)}</span><span class="nx">—</span></div></div>`).join('');
+  const go = $('#a-go'); go.disabled = true; go.textContent = 'Rate every combo · 0/' + drilled.length;
+  $$('#a-list .an').forEach(row => row.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    const c = M.byId(row.dataset.id); got[c.id] = b.dataset.r; row.classList.add('done'); row.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b));
+    const pv = M.preview(c, b.dataset.r); row.querySelector('.bars').innerHTML = bars(pv.before, pv.after);
+    row.querySelector('.nx').innerHTML = `<b>${M.LEVELS[pv.after].toUpperCase()}</b> · ${M.dueText(pv.dueAfter).replace('due ', '').toUpperCase()}`;
+    const k = Object.keys(got).length; go.disabled = k < drilled.length; go.textContent = k < drilled.length ? 'Rate every combo · ' + k + '/' + drilled.length : 'File the report';
+  }));
+  go.onclick = () => { drilled.forEach(c => { M.rate(c, got[c.id]); c.rounds += plan.rounds.filter(r => r.combo === c).length; }); sortBy = 'due'; show('prof'); renderProf(); };
+}
+
+/* ── entry ────────────────────────────────────────── */
+let draft = [], src = 'Tue night class', tags = new Set();
+function openEntry(){ draft = []; tags = new Set(); $('#en-sh').value = ''; show('entry'); mq.mount($('#en-mq')); mq.zoom(1, .92); mq.setView(64, 6); renderE(); renderMeta(); }
+function renderE(){
+  $('#en-chain').innerHTML = draft.length ? draft.map((k, i) => `<button data-i="${i}"><span class="gl"><span class="${M.STRIKES[k].side || ''}">${M.glyph(k)}</span></span>${M.STRIKES[k].short} ✕</button>`).join('') : '<span class="ph">Key in strikes, or type the shorthand above.</span>';
+  $$('#en-chain button').forEach(b => b.onclick = () => { draft.splice(+b.dataset.i, 1); $('#en-sh').value = M.toShorthand(draft); renderE(); });
+  $('#en-parsed').textContent = draft.length ? M.nameOf(draft) : ''; $('#en-sv').disabled = !draft.length;
+  draft.length ? mq.play(draft, M.defaultTiming(draft), {rest: 700}) : mq.idle();
+}
+$('#en-sh').oninput = e => { const r = M.parse(e.target.value); draft = r.codes; const s = $('#en-shs'); s.textContent = r.bad.length ? 'UNKNOWN: ' + r.bad.join(' ').toUpperCase() : draft.length ? '✓ ' + draft.length + ' STRIKES' : 'SHORTHAND'; s.className = r.bad.length ? 'bad' : draft.length ? 'ok' : ''; renderE(); };
+$('#en-kb').innerHTML = M.PAD.flat().map(k => `<button class="${M.STRIKES[k].side || ''}" data-c="${k}">${M.glyph(k)}${M.STRIKES[k].short}</button>`).join('') + '<button data-c="del" style="grid-column:span 2">⌫ UNDO</button>';
+$$('#en-kb button').forEach(b => b.onclick = () => { b.dataset.c === 'del' ? draft.pop() : draft.push(b.dataset.c); $('#en-sh').value = M.toShorthand(draft); $('#en-shs').textContent = '✓ ' + draft.length + ' STRIKES'; $('#en-shs').className = 'ok'; renderE(); });
+function renderMeta(){
+  $('#en-src').innerHTML = ['Tue night class', 'Thu fundamentals', 'Sat sparring class', 'Pad session'].map(s => `<button class="chip ${s === src ? 'on' : ''}" data-s="${s}" style="height:28px;line-height:26px;font-size:11px">${s}</button>`).join('');
+  $$('#en-src .chip').forEach(b => b.onclick = () => { src = b.dataset.s; renderMeta(); });
+  $('#en-tags').innerHTML = ['boxing', 'kicks', 'counter', 'clinch', 'elbows', 'knees'].map(t => `<button class="chip ${tags.has(t) ? 'on' : ''}" data-t="${t}" style="height:28px;line-height:26px;font-size:11px">${t}</button>`).join('');
+  $$('#en-tags .chip').forEach(b => b.onclick = () => { tags.has(b.dataset.t) ? tags.delete(b.dataset.t) : tags.add(b.dataset.t); renderMeta(); });
+}
+$('#en-x').onclick = () => { show('prof'); renderProf(); };
+$('#en-sv').onclick = () => { M.COMBOS.push({id: 100 + M.COMBOS.length, codes: draft.slice(), name: M.nameOf(draft), learned: M.TODAY, source: src, note: '', tags: [...tags], stance: 'orthodox',
+  timing: M.defaultTiming(draft), timingSrc: $('#en-vid').value ? 'video:1' : 'default', level: 0, due: M.TODAY, interval: 0, rounds: 0, history: []}); sortBy = 'due'; show('prof'); renderProf(); };
+
+/* ── telestrator ──────────────────────────────────── */
+function openTele(c){
+  detailC = c; show('tele'); mq.mount($('#t-mq')); mq.zoom(1.15, .86); mq.setView(62, 8);
+  $('#t-lbl').textContent = 'Learned ' + M.ago(c.learned) + ' · ' + c.source; $('#t-name').textContent = c.name;
+  let acc = 0; const imp = c.codes.map((k, i) => acc += c.timing[i]), tot = acc + 300, X = ms => 8 + ms / tot * 84;
+  let fr = ''; for(let ms = 0; ms < tot; ms += 1000 / 30) fr += `<div class="fr" style="left:${X(ms)}%"></div>`;
+  $('#t-frames').innerHTML = fr + c.codes.map((k, i) => `<div class="imp ${M.STRIKES[k].side || ''}" style="left:${X(imp[i])}%">${M.glyph(k)}</div>` + (i ? `<div class="ms" style="left:${X((imp[i] + imp[i - 1]) / 2)}%">${c.timing[i]}ms</div>` : '')).join('') + '<div class="ph" id="t-ph"></div>';
+  $('#t-facts').innerHTML = `<div><b>${M.LEVELS[c.level]}</b><span>mastery</span></div><div><b>${M.dueText(c.due).replace('due ', '')}</b><span>next drill</span></div><div><b>${c.timingSrc.startsWith('video') ? c.timingSrc.split(':')[1] + ' clips' : 'Default'}</b><span>timing source</span></div>`;
+  $('#t-note').textContent = c.note || 'No coach note yet.';
+  playT(1);
+}
+function playT(x){ $$('#t-sp button').forEach(b => b.classList.toggle('on', +b.dataset.x === x));
+  mq.play(detailC.codes, detailC.timing, {speed: x, onStrike: i => { const e = $$('#t-frames .imp')[i]; if(e){ e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 200 / x); } }}); }
+$$('#t-sp button').forEach(b => b.onclick = () => playT(+b.dataset.x));
+(function ph(){ requestAnimationFrame(ph); const p = $('#t-ph'); if(!p || !mq.seq || !$('#tele').classList.contains('on')) return;
+  const c = detailC; const tot = c.timing.reduce((a, b) => a + b, 0) + 300, first = mq.seq.items[0].impact; const ms = mq.progress * mq.seq.len - first;
+  p.style.left = (8 + Math.max(0, Math.min(1, ms / tot)) * 84) + '%'; })();
+$('#t-back').onclick = () => { show('prof'); renderProf(); };
+$('#t-go').onclick = () => { plan = M.plan({minutes: 11, mode: 'focus', lineup: [detailC]}); plan.rounds.forEach(r => r.combo = detailC); M.setRoundMode(plan, 0, 'ladder'); M.replan(plan); startLive(); };
+
+/* ── panel ────────────────────────────────────────── */
+const ensure = () => { if(!plan) build(); };
+K.stage({kind: 'Concept 04 · Ringside broadcast', title: 'Run of Show',
+  blurb: 'The workout is a TV run of show. Drag the end of the timeline to set the length and it fills with rounds. Tap any segment to re-cut it. Live, you get a scorebug, lower-thirds and a telestrator mannequin that draws trails behind every strike.',
+  flow: ['<b>Tale of the tape</b>: the library as a stats table, sortable by mastery, due date or rounds.', '<b>Run of show</b>: drag the amber handle and the rounds snap in. Pick a template (Mixed, All focus…) and a theme. Tap a segment to change its mode or combo.', '<b>Go live</b>: scorebug clock, a lower-third with the combo and strike strip, a calls counter, and a ticker with the whole show.', '<b>Break</b>: a REPLAY bug, with the next combo playing at ½× and trails on.', '<b>Analysis desk</b>: Sloppy / OK / Crisp, with mastery bars showing the change (lime gained, red lost) before you file it.'],
+  notes: ['Lime = <b>rear</b>, cyan = <b>lead</b>. Trails follow whichever glove or foot is firing.', 'Freeflow: an amber INCOMING CALL banner wipes in for surprise calls.', 'Ladder: the lower-third subtitle reads "+ CROSS" as each strike is added.', 'Telestrator: a 30 fps frame strip, with impact markers and the ms gaps from pro clips.'],
+  jumps: [
+    {label: 'Tale of the tape', fn: () => { sess && sess.stop(); show('prof'); renderProf(); }},
+    {label: 'New combo', fn: () => { sess && sess.stop(); openEntry(); }},
+    {label: 'Telestrator', fn: () => { sess && sess.stop(); openTele(M.byId(78)); }},
+    {label: 'Run of show', fn: () => { sess && sess.stop(); openShow(); }},
+    {label: 'Go live', fn: () => { ensure(); startLive(); }},
+    {label: 'Ladder round', fn: () => { ensure(); let i = plan.rounds.findIndex(r => r.mode === 'ladder'); if(i < 0){ i = 1; M.setRoundMode(plan, 1, 'ladder'); } startLive(); sess.jump('round', i); }},
+    {label: 'Callout round', fn: () => { ensure(); let i = plan.rounds.findIndex(r => r.mode === 'callout'); if(i < 0){ i = plan.rounds.length - 1; M.setRoundMode(plan, i, 'callout'); } startLive(); sess.jump('round', i); }},
+    {label: 'Open + call', fn: () => { ensure(); M.setRoundMode(plan, 0, 'freeflow'); startLive(); sess.jump('round', 0); }},
+    {label: 'Break (replay)', fn: () => { ensure(); startLive(); sess.jump('rest', 0); }},
+    {label: 'Analysis desk', fn: () => { ensure(); openAna(); }}
+  ], onSpace: () => sess && sess.pause(), onSkip: () => sess && sess.skip()});
+renderProf(); show('prof');
+})();
+</script>
+</body>
+</html>

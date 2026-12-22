@@ -10,6 +10,7 @@ from datetime import datetime as _datetime
 from .database import init_db, get_db, get_session_cardio, get_cardio_choices, log_cardio_session, get_muscle_group_activity, bank_scope_for_profile, get_fatigue_state, get_sessions_with_headlines, get_session_detail_with_progression, get_macro_goals, set_macro_goals, sync_food_log_from_library, get_food_log, add_food_entry, log_food_entry, delete_food_entry, get_pending_foods, define_food_item, delete_food_item, get_food_history, get_recent_foods, get_food_suggestions, get_food_library, get_food_components, get_food_component_mode, save_food_components, save_food_components_pct, get_profiles, _parse_qty_name, _parse_gram_prefix, _food_key, log_food_reconciliation, get_food_reconciliations, log_body_weight, get_body_weight, get_body_weight_history, get_pilates_session, get_mission_progress, clear_mission_stage, get_exercise_tallies, bump_exercise_tally, ack_exercise_tally, get_crew_status, get_food_types, create_food_type, update_food_type, delete_food_type, count_foods_with_type, get_distinct_source_names, enrich_log_entries, get_goal_foods, add_food_goal, update_food_goal, delete_food_goal, get_weekly_goal_progress, get_workout_engine, set_workout_engine, get_profile_capabilities, has_capability, grant_capability, revoke_capability, nicotine_bump, nicotine_undo, get_nicotine_today, get_nicotine_week
 from .swim_routes import bp as swim_bp
 from .pilates_routes import bp as pilates_bp
+from .mt_routes import bp as mt_bp
 from .database import TIER_BOUNDS
 from .energy import KJ_PER_KCAL
 from .gym_bank import get_last_gym_session, get_last_session_multisource, get_week_activity_days, get_gym_training_days, get_gym_exercise_groups, get_weight_rep_day_groups, get_gym_bank, get_gym_bank_grouped, get_gym_exercise, gym_add_exercise, gym_update_exercise, gym_set_enabled, gym_archive_exercise, gym_unarchive_exercise, gym_delete_exercise, gym_reorder_function, get_gym_functions, gym_add_function, log_gym_set, get_today_tally, undo_last_today, get_or_create_today_gym_session, get_exercise_prefill, get_live_session_state, get_recent_sessions, training_today, is_today_session_finished, apply_session_rollover, get_exercise_recency, get_e1rm_bests, get_previous_session_sets, delete_gym_set, end_gym_session, _valid_training_day, TRACKING_TYPES, TRACKING_FIELDS, PROGRESSION_FIELD_LABELS, TIER_LABELS
@@ -65,6 +66,7 @@ def _fmt_date(iso_str):
 app.jinja_env.filters['fmt_date'] = _fmt_date
 app.register_blueprint(swim_bp)
 app.register_blueprint(pilates_bp)
+app.register_blueprint(mt_bp)
 
 def _csrf_token():
     if 'csrf_token' not in session:

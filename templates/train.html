@@ -1988,6 +1988,7 @@ function renderMT(){
         + '<div class="mt-sect">Conditioning<span class="ms">' + (mtSets(MT_COND).length ? mtSets(MT_COND).length + ' sets' : '') + '</span></div>'
         + (condRows || '<div class="empty-note">No conditioning drills in the databank.</div>')
         + '<div class="mt-sect">Bagwork<span class="ms">' + (bagSets.length ? mtRounds(bagSets.length) + ' · ' + fmtDur(mtSecs(bagSets)) : '') + '</span></div>'
+        + '<a class="mt-free" href="/train/muay-thai" style="text-decoration:none;color:inherit"><span class="fn">&#9654;&ensp;Practice · combos</span><span class="fm">3:00 rounds · 90 s halves · rest 1:30</span></a>'
         + freeBtn
         + (combos.length ? '<div class="sect">Combos</div>' + comboRows : '')
         + '<a class="mt-manage" href="/exercise-db">+ Add combos in the databank (Cardio &rsaquo; MT · Bagwork)</a>';

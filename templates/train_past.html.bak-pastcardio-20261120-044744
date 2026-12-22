@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Log a past workout{% endblock %}
+{% block body_class %}pandora{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Past-session composer (D57) ──────────────────────────────────────────
+   The text is the document; the receipt is a render of it. Two panes side by
+   side where there is room, stacked on a phone with the receipt ON TOP so it
+   stays visible above the keyboard. */
+.pc-wrap { display:flex; flex-direction:column; gap:12px; }
+
+.pc-date { display:flex; align-items:center; gap:10px; background:var(--panel);
+           border:1px solid var(--border); border-radius:var(--radius-md); padding:10px 12px; }
+.pc-date .pc-d { font-family:var(--font-sans); font-size:15px; font-weight:600; color:var(--text-strong); flex:1; text-align:center; }
+.pc-nav { background:var(--panel-soft); border:1px solid var(--border); color:var(--text);
+          border-radius:var(--radius-sm); width:38px; height:38px; font-size:17px; cursor:pointer;
+          -webkit-tap-highlight-color:transparent; }
+.pc-nav:disabled { opacity:.3; cursor:default; }
+
+.pc-existing { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+               background:var(--panel-soft); border:1px solid #d48a3a; border-radius:var(--radius-sm);
+               padding:9px 12px; font-family:var(--font-mono); font-size:11px; color:#d48a3a; }
+.pc-existing.hidden { display:none; }
+.pc-mini { background:none; border:1px solid currentColor; color:inherit; border-radius:var(--radius-pill);
+           font-family:var(--font-mono); font-size:10px; letter-spacing:.06em; text-transform:uppercase;
+           padding:5px 11px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+
+.pc-panes { display:grid; grid-template-columns:1fr; gap:12px; }
+@media (min-width:760px){ .pc-panes { grid-template-columns:1fr 1fr; } }
+
+.pc-pane { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; display:flex; flex-direction:column; }
+.pc-ph { font-family:var(--font-mono); font-size:9px; letter-spacing:.14em; text-transform:uppercase;
+         color:var(--dim); padding:10px 13px 7px; display:flex; align-items:baseline; gap:8px; }
+.pc-ph .pc-tally { margin-left:auto; color:var(--dimmer); letter-spacing:.04em; text-transform:none; }
+
+/* Receipt first on a phone, text pane first on a wide screen. */
+.pc-panes > .pc-receipt-pane { order:1; }
+.pc-panes > .pc-text-pane    { order:2; }
+@media (min-width:760px){
+  .pc-panes > .pc-text-pane    { order:1; }
+  .pc-panes > .pc-receipt-pane { order:2; }
+}
+
+#pc-text { width:100%; min-height:190px; resize:vertical; background:var(--panel-soft);
+           border:none; border-top:1px solid var(--border); color:var(--text);
+           font-family:var(--font-mono); font-size:14px; line-height:1.75; padding:11px 13px; }
+#pc-text:focus { outline:none; }
+
+.pc-receipt { border-top:1px solid var(--border); background:var(--panel-soft); min-height:190px; }
+.pc-line { display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:9px;
+           padding:8px 13px; border-bottom:1px solid var(--border); border-left:3px solid var(--g,transparent); }
+.pc-line[data-g="chest"]{--g:#e07a7a}.pc-line[data-g="shoulders"]{--g:#d4a574}
+.pc-line[data-g="back"]{--g:#6b93c9}.pc-line[data-g="legs"]{--g:#7fb069}
+.pc-line[data-g="core"]{--g:#a785c2}.pc-line[data-g="arms"]{--g:#6bb0a8}
+.pc-line[data-g="muay_thai"]{--g:#d1495b}
+.pc-line:last-child { border-bottom:none; }
+.pc-line.bad { --g:var(--red); background:color-mix(in srgb, var(--red) 7%, transparent); }
+.pc-ln { font-family:var(--font-mono); font-size:10px; color:var(--dimmer); text-align:right; }
+.pc-nm { font-family:var(--font-sans); font-size:13.5px; font-weight:600; color:var(--text-strong); }
+.pc-sub { font-family:var(--font-mono); font-size:11px; color:var(--dim); margin-top:1px; }
+.pc-line.bad .pc-sub { color:var(--red); }
+.pc-fz { font-family:var(--font-mono); font-size:7.5px; letter-spacing:.1em; text-transform:uppercase;
+         color:var(--dimmer); border:1px solid var(--border); border-radius:3px; padding:1px 4px; margin-left:7px; vertical-align:middle; }
+.pc-tier { font-family:var(--font-mono); font-size:9px; font-weight:700; color:var(--dimmer); }
+.pc-empty { padding:24px 16px; text-align:center; font-family:var(--font-sans); font-size:13px; color:var(--dim); }
+.pc-eg { display:flex; flex-direction:column; gap:5px; align-items:center; margin-top:11px; }
+.pc-eg code { font-family:var(--font-mono); font-size:11px; color:var(--dimmer); }
+
+.pc-actions { display:flex; gap:10px; }
+.pc-addbtn { flex:1; background:var(--panel); border:1px dashed var(--border); color:var(--dim);
+             font-family:var(--font-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+             padding:14px; border-radius:var(--radius-md); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.pc-addbtn:active { border-color:var(--accent); color:var(--accent); }
+.pc-savebtn { flex:1.4; background:var(--accent); color:var(--bg); border:none; border-radius:var(--radius-md);
+              font-family:var(--font-mono); font-size:13px; font-weight:700; letter-spacing:.06em;
+              text-transform:uppercase; padding:14px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.pc-savebtn:disabled { background:var(--panel-soft); color:var(--dimmer); cursor:default; }
+/* Replacing a day is destructive and only ever reached deliberately. */
+.pc-savebtn.danger { background:var(--red); color:#fff; }
+.pc-savebtn.danger:disabled { background:var(--panel-soft); color:var(--dimmer); }
+
+/* ── Tap spine sheet ───────────────────────────────────────────────────── */
+.pc-sheet { display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.6); align-items:flex-end; justify-content:center; }
+.pc-sheet.on { display:flex; }
+.pc-sheet-p { background:var(--panel); border-radius:var(--radius-md) var(--radius-md) 0 0; width:100%; max-width:520px;
+              max-height:80vh; overflow-y:auto; padding:16px 16px calc(16px + var(--nav-h) + var(--sab)); overscroll-behavior:contain; }
+.pc-sh { display:flex; align-items:center; gap:9px; margin-bottom:14px; }
+.pc-sh b { font-family:var(--font-sans); font-size:16px; color:var(--text-strong); flex:1; }
+.pc-x { background:none; border:none; color:var(--dim); font-size:17px; cursor:pointer; padding:4px 2px 4px 8px; }
+.pc-steps { display:flex; gap:3px; }
+.pc-dot { font-size:13px; color:var(--border); }
+.pc-dot.on { color:var(--accent); } .pc-dot.done { color:var(--dim); }
+.pc-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.pc-gbtn { background:var(--panel-soft); border:1px solid var(--border); border-left:4px solid var(--g,var(--accent));
+           border-radius:var(--radius-md); padding:14px 12px; cursor:pointer; text-align:left;
+           display:flex; flex-direction:column; gap:3px; -webkit-tap-highlight-color:transparent; }
+.pc-gbtn[data-g="chest"]{--g:#e07a7a}.pc-gbtn[data-g="shoulders"]{--g:#d4a574}
+.pc-gbtn[data-g="back"]{--g:#6b93c9}.pc-gbtn[data-g="legs"]{--g:#7fb069}
+.pc-gbtn[data-g="core"]{--g:#a785c2}.pc-gbtn[data-g="arms"]{--g:#6bb0a8}
+.pc-gbtn[data-g="muay_thai"]{--g:#d1495b}
+.pc-gbtn b { font-family:var(--font-sans); font-size:14px; color:var(--text-strong); }
+.pc-gbtn small { font-family:var(--font-mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+.pc-list { display:flex; flex-direction:column; }
+.pc-row { display:flex; align-items:center; gap:10px; background:none; border:none; border-bottom:1px solid var(--border);
+          padding:12px 2px; cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; width:100%; }
+.pc-rn { font-family:var(--font-sans); font-size:14px; color:var(--text-strong); flex:1; }
+.pc-rt { font-family:var(--font-mono); font-size:9px; font-weight:700; color:var(--dimmer); }
+.pc-nums { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
+.pc-nf { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pc-nf > span:first-child { font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
+.pc-step { display:flex; align-items:center; gap:7px; }
+.pc-step button { width:38px; height:42px; border:1px solid var(--border); background:var(--panel-soft);
+                  color:var(--text); border-radius:var(--radius-sm); font-size:18px; font-family:var(--font-mono);
+                  cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.pc-step input { width:84px; text-align:center; background:var(--panel-soft); border:1px solid var(--border);
+                 border-radius:var(--radius-sm); color:var(--text); font-family:var(--font-mono); font-size:18px; padding:9px; }
+.pc-step input:focus { outline:none; border-color:var(--accent); }
+.pc-add { width:100%; background:var(--accent); color:var(--bg); border:none; border-radius:var(--radius-md);
+          font-family:var(--font-mono); font-size:13px; font-weight:700; letter-spacing:.06em;
+          text-transform:uppercase; padding:15px; cursor:pointer; }
+
+.pc-toast { position:fixed; left:50%; bottom:calc(var(--nav-h) + 18px); transform:translateX(-50%); z-index:300;
+            background:var(--green); color:#07100a; font-family:var(--font-mono); font-size:12px;
+            padding:10px 16px; border-radius:var(--radius-sm); opacity:0; pointer-events:none; transition:opacity .2s;
+            max-width:88vw; text-align:center; }
+.pc-toast.on { opacity:1; }
+.pc-toast.bad { background:var(--red); color:#fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lw-header" style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px">
+  <div style="font-family:var(--font-sans);font-size:20px;font-weight:500;color:var(--text-strong)">Log a past workout</div>
+  <a href="/train" style="font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-decoration:none">← Train</a>
+</div>
+
+<div class="pc-wrap">
+  <div class="pc-date">
+    <button type="button" class="pc-nav" onclick="pcStep(-1)" aria-label="Previous day">&#8249;</button>
+    <span class="pc-d" id="pc-day">—</span>
+    <button type="button" class="pc-nav" id="pc-next" onclick="pcStep(1)" aria-label="Next day">&#8250;</button>
+  </div>
+
+  <div class="pc-existing hidden" id="pc-existing"></div>
+
+  <div class="pc-panes">
+    <div class="pc-pane pc-text-pane">
+      <div class="pc-ph">Type it out</div>
+      <textarea id="pc-text" spellcheck="false" autocapitalize="off" autocomplete="off"
+        placeholder="BB Squat - 3x5 @ 100&#10;DB Row - 3x8 @ 30&#10;Plank - 3x45s"></textarea>
+    </div>
+    <div class="pc-pane pc-receipt-pane">
+      <div class="pc-ph">Session receipt <span class="pc-tally" id="pc-tally"></span></div>
+      <div class="pc-receipt" id="pc-receipt"></div>
+    </div>
+  </div>
+
+  <div class="pc-actions">
+    <button type="button" class="pc-addbtn" onclick="pcOpenSpine()">+ Add exercise</button>
+    <button type="button" class="pc-savebtn" id="pc-save" onclick="pcSave()" disabled>Save</button>
+  </div>
+</div>
+
+<div class="pc-sheet" id="pc-sheet" onclick="if(event.target===this)pcCloseSpine()">
+  <div class="pc-sheet-p" id="pc-sheet-body"></div>
+</div>
+<div class="pc-toast" id="pc-toast"></div>
+
+<script>
+const GROUPS    = {{ groups | tojson }};
+const EXERCISES = {{ exercises | tojson }};
+const ACTUAL_TODAY = {{ actual_today | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/name_match.js') }}"></script>
+<script src="{{ url_for('static', filename='js/train_past.js') }}"></script>
+{% endblock %}

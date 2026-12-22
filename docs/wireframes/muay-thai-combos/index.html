@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muay Thai combos — five workout concepts</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+  :root { --ink: #0c0c0d; --card: #141416; --line: #26262a; --txt: #e9e9ec; --mut: #8e8e96; --red: #e3263a; --ease: cubic-bezier(.23,1,.32,1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--txt); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 56px 28px 80px; }
+  .eyebrow { font: 600 11px/1 ui-monospace, "SF Mono", "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--mut); }
+  h1 { font: 700 clamp(40px, 6vw, 70px)/.95 "Oswald", sans-serif; text-transform: uppercase; letter-spacing: -.005em; margin: 14px 0 16px; }
+  h1 em { font-style: normal; color: var(--red); }
+  .lede { max-width: 780px; color: #b4b4bb; font-size: 16.5px; margin: 0 0 26px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 56px; }
+  .facts div { padding: 14px 16px; box-shadow: inset -1px -1px 0 var(--line); }
+  .facts b { display: block; font-size: 13px; color: var(--txt); margin-bottom: 2px; }
+  .facts span { font-size: 12.5px; color: var(--mut); }
+  h2 { display: flex; align-items: baseline; gap: 14px; font-size: 22px; letter-spacing: -.02em; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; margin-bottom: 56px; }
+  a.card { display: block; color: inherit; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; transition: transform 200ms var(--ease), border-color 200ms ease; }
+  a.card:active { transform: scale(.985); }
+  @media (hover: hover) and (pointer: fine) { a.card:hover { border-color: #3a3a40; transform: translateY(-2px); } }
+  .thumb { position: relative; height: 430px; overflow: hidden; background: #070708; border-bottom: 1px solid var(--line); }
+  .thumb iframe { position: absolute; top: 0; left: 50%; width: 820px; height: 960px; border: 0; transform: translateX(-50%) scale(.44); transform-origin: top center; pointer-events: none; margin-top: 4px; }
+  .meta { padding: 16px 18px 18px; }
+  .meta .eyebrow { display: flex; justify-content: space-between; }
+  .meta h3 { margin: 8px 0 6px; font-size: 20px; letter-spacing: -.02em; }
+  .meta p { margin: 0 0 12px; color: #a5a5ad; font-size: 14px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags span { font-size: 11.5px; color: #c6c6cc; border: 1px solid #2c2c31; border-radius: 999px; padding: 3px 9px; }
+  .tblw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; min-width: 900px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 10.5px/1.2 ui-monospace, "SF Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
+  td:first-child { color: var(--txt); font-weight: 600; white-space: nowrap; }
+  td { color: #a9a9b0; }
+  .foot { color: var(--mut); font-size: 13px; margin-top: 40px; }
+  code { font: 12.5px ui-monospace, "SF Mono", monospace; color: #d6d6da; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Muay Thai · combo library + bag workouts · concepts · 20 Dec 2026</div>
+  <h1>Five ways to drill<br>what you <em>learned in class</em>.</h1>
+  <p class="lede">Each concept is a complete, clickable workout. Save a combo after class with the strike pad or shorthand. Pick a length, and the app suggests what to drill: <b>newly learned</b> and <b>due</b> (spaced repetition) first, weighted by the theme you choose. Then you work the bag. A 3D mannequin demos each combo in your timing, the voice calls it, and the screen shows it big enough to read from the floor. Rate each combo once at the end, and that sets when it comes back. Use <b>Jump to</b> on the side panel to reach any screen. The clock runs at ×8 by default so a round goes by in about 20 s.</p>
+  <div class="facts">
+    <div><b>Combo = structured strikes</b><span>19-strike vocabulary, lead/rear aware. Typed shorthand <code>1 2 rk</code> or a tap pad</span></div>
+    <div><b>Four round modes</b><span>Focus · Callout (every 20 s) · Ladder (strike by strike) · Freeflow + surprise calls</span></div>
+    <div><b>Suggestions</b><span>New (first 10 days) + overdue + shaky + theme match, each with a "why"</span></div>
+    <div><b>Spaced repetition</b><span>Rated once at the end: Crisp +1 level, ×2.2 interval · OK holds · Sloppy −1, back tomorrow</span></div>
+    <div><b>3D mannequin</b><span>three.js, a key pose per strike, blended. Timing from pro clips (impact to impact)</span></div>
+  </div>
+
+  <h2>The five concepts <span class="eyebrow">each one is a different flow and a different look</span></h2>
+  <div class="grid">
+    <a class="card" href="01-stadium.html"><div class="thumb"><iframe loading="lazy" src="01-stadium.html" tabindex="-1" title="Stadium Night"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>01 · Planner</span><span>stadium night</span></div><h3>Fight Card</h3>
+      <p>You plan the workout round by round, like a fight card. Each bout says why it's there, and you tap it to change its mode or combo. Ring lights, red and blue corners, an announcer walk-out, and a judges' 10-point scorecard.</p>
+      <div class="tags"><span>most control</span><span>mixed card default</span><span>scorecard rating</span><span>red = rear · blue = lead</span></div></div></a>
+    <a class="card" href="02-poster.html"><div class="thumb"><iframe loading="lazy" src="02-poster.html" tabindex="-1" title="Fight Poster"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>02 · Deck draw</span><span>Thai fight poster</span></div><h3>The Draw</h3>
+      <p>The app deals one poster per round, best suggestion first. Swipe right to keep it, left to redraw. Risograph halftone, misregistered ink and Thai headlines. You rate each card with a rubber stamp.</p>
+      <div class="tags"><span>playful</span><span>swipe to keep/redraw</span><span>toon mannequin</span><span>stamp rating</span></div></div></a>
+    <a class="card" href="03-yant.html"><div class="thumb"><iframe loading="lazy" src="03-yant.html" tabindex="-1" title="Sak Yant"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>03 · One tap</span><span>Sak Yant ink</span></div><h3>Practice</h3>
+      <p>Spaced repetition writes today's practice. In Guided mode it also picks how each line is drilled (new → built, shaky → held, sure → called). Your library is a yant that inks darker as you master it.</p>
+      <div class="tags"><span>least friction</span><span>guided modes</span><span>line-drawn figure</span><span>yant mastery map</span></div></div></a>
+    <a class="card" href="04-broadcast.html"><div class="thumb"><iframe loading="lazy" src="04-broadcast.html" tabindex="-1" title="Broadcast"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>04 · Timeline</span><span>ringside broadcast</span></div><h3>Run of Show</h3>
+      <p>Drag the end of a timeline to set the length and the rounds snap in. Tap a segment to re-cut it. Live, there's a scorebug, lower-thirds, a ticker and a telestrator mannequin that draws trails behind every strike.</p>
+      <div class="tags"><span>visual planning</span><span>drag-to-length</span><span>motion trails</span><span>stats table library</span></div></div></a>
+    <a class="card" href="05-chalk.html"><div class="thumb"><iframe loading="lazy" src="05-chalk.html" tabindex="-1" title="Chalk"></iframe></div>
+      <div class="meta"><div class="eyebrow"><span>05 · Quick dial</span><span>gym chalkboard</span></div><h3>Quick Dial</h3>
+      <p>Built for wrapped hands and a phone 3 m away. Spin the dial, slap a tile, GO. The whole screen is the combo in chalk. Tap anywhere to pause, swipe to skip. You rate one combo per screen with 96 px buttons.</p>
+      <div class="tags"><span>glove-friendly</span><span>readable from the floor</span><span>tap-anywhere pause</span><span>chalk tally marks</span></div></div></a>
+  </div>
+
+  <h2>How each concept covers the brief</h2>
+  <div class="tblw"><table>
+    <tr><th></th><th>Setup (X-min workout)</th><th>Live round</th><th>Rest</th><th>End-of-session rating</th><th>Library</th><th>Combo entry</th><th>3D figure</th></tr>
+    <tr><td>01 Fight Card</td><td>Minute chips, 5 modes incl. Mixed, theme. Editable bout list with "why"</td><td>LED clock, ring lights, strike tiles pulse on impact</td><td>"Corner": next combo + coach note</td><td>Judges' 8/9/10 scorecard → decision</td><td>Fighter's record, mastery belts</td><td>Red/blue corner pad + shorthand</td><td>Lit, shaded, stadium rim lights</td></tr>
+    <tr><td>02 The Draw</td><td>Ticket ±5 min, stamp a format, tape a theme → deal</td><td>Full-bleed poster per round, starburst NOW!</td><td>Ticket stub + next card</td><td>Rubber stamps, preview the mastery change</td><td>Poster wall, ink = mastery</td><td>Chunky riso keys + shorthand</td><td>Flat toon in a halftone sun</td></tr>
+    <tr><td>03 Practice</td><td>Pre-written practice, ±min, Guided or one mode</td><td>Ink ring timer, Thai numerals, strikes drawn in</td><td>Breathing circle</td><td>Unsteady / steady / sure, yant re-inks, chop seal</td><td>The yant: ray weight = mastery</td><td>Monoline glyph pad + shorthand</td><td>Line drawing, vermilion on impact</td></tr>
+    <tr><td>04 Run of Show</td><td>Draggable timeline, templates, tap a segment to re-cut</td><td>Scorebug, lower-third, ticker, calls counter</td><td>REPLAY at ½× with trails</td><td>Analysis desk, mastery bars gained/lost</td><td>Sortable tale-of-the-tape table</td><td>Broadcast keys + command line</td><td>Dark holo, lime rim, motion trails</td></tr>
+    <tr><td>05 Quick Dial</td><td>Rotary dial, 4 giant tiles, swap ↻ per line</td><td>96 pt clock, 64 pt combo, tap anywhere to pause</td><td>Board wipe, next one written in</td><td>One combo per screen, 96 px buttons</td><td>Chalk list, tally marks, circled late</td><td>72 px glove-friendly pad</td><td>Chalk outline with grain</td></tr>
+  </table></div>
+
+  <p class="foot">Shared layer: <code>combos.js</code> (strike vocabulary, shorthand parser, glyphs, 11 seed combos incl. your <code>1 2 3</code> and <code>1 2 rear roundhouse</code>), <code>engine.js</code> (suggestions, plans, the live clock, bell, voice, spaced repetition), <code>mannequin.js</code> (three.js fighter), <code>kit.js / kit.css</code> (phone frame + demo panel). Spec: <code>docs/PLAN-muay-thai-combos.md</code>. Everything is vendored, with no CDN.</p>
+</div>
+</body>
+</html>

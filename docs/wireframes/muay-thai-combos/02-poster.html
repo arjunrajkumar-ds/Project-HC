@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Fight Poster — The Draw</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root {
+    --gx-page: #1a1714; --gx-screen-bg: #f2ead8; --gx-status-ink: #141414;
+    --paper: #f2ead8; --paper2: #e8dec7; --ink: #141414; --pink: #ff3d9a; --yel: #ffe600; --blue: #1f4bff; --mut: #6f675a;
+    --ease: cubic-bezier(.23,1,.32,1); --spring: cubic-bezier(.34,1.56,.64,1);
+    --head: "Anton", "Oswald", Impact, sans-serif; --thai: "Kanit", sans-serif;
+  }
+  .gx-screen { background: var(--paper); color: var(--ink); font-family: "Kanit", system-ui, sans-serif; }
+  /* paper grain over everything */
+  .gx-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 80; opacity: .35; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .4  0 0 0 0 .32  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity 260ms var(--ease), transform 420ms var(--ease); transform: scale(.98) rotate(-.6deg); }
+  .scr.on { opacity: 1; pointer-events: auto; transform: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .press { transition: transform 130ms var(--ease); } .press:active { transform: scale(.95) rotate(-1deg); }
+  .mis { text-shadow: 2px 1px 0 var(--pink), -1.5px -1px 0 rgba(31,75,255,.8); }
+  .thai { font-family: var(--thai); font-weight: 800; }
+  .hd { padding: 58px 18px 8px; position: relative; }
+  .hd .k { font: 800 12px/1 var(--thai); letter-spacing: .16em; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .hd h2 { margin: 8px 0 0; font: 400 56px/.86 var(--head); text-transform: uppercase; letter-spacing: -.005em; }
+  .scroll { flex: 1; overflow-y: auto; padding: 0 14px 120px; scrollbar-width: none; } .scroll::-webkit-scrollbar { display: none; }
+  .tape { display: inline-block; padding: 5px 10px 4px; background: var(--yel); font: 800 11px/1 var(--thai); letter-spacing: .14em; text-transform: uppercase; transform: rotate(-2deg); box-shadow: 0 1px 0 rgba(0,0,0,.15); }
+  .tape.p { background: var(--pink); color: #fff; } .tape.b { background: var(--blue); color: #fff; } .tape.k { background: var(--ink); color: var(--paper); }
+  .big { position: absolute; left: 14px; right: 14px; bottom: 28px; height: 66px; background: var(--ink); color: var(--yel); font: 400 30px/66px var(--head); letter-spacing: .04em; text-transform: uppercase; text-align: center;
+    box-shadow: 5px 5px 0 var(--pink); z-index: 6; }
+  .big:active { box-shadow: 2px 2px 0 var(--pink); transform: translate(3px,3px); }
+  .big[disabled] { opacity: .3; }
+  .tabs { position: absolute; left: 14px; top: 102px; display: flex; gap: 6px; z-index: 4; }
+  .g { display: block; } .g svg, svg.mt-g { width: 22px; height: 22px; }
+
+  /* ── wall ─────────────────────────────────────────── */
+  .wall { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 6px; }
+  .post { position: relative; aspect-ratio: 3 / 4; padding: 10px 10px 9px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; color: var(--ink);
+    background: var(--bgc, var(--paper2)); box-shadow: 0 1px 0 rgba(0,0,0,.1), 0 8px 18px -10px rgba(0,0,0,.4); transform: rotate(var(--r, 0deg)); }
+  .post::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(0,0,0,.16) 1px, transparent 1.4px); background-size: 6px 6px; opacity: var(--dots, .5); pointer-events: none; }
+  .post .gl { display: flex; flex-wrap: wrap; gap: 2px; position: relative; }
+  .post .gl svg { width: 30px; height: 30px; }
+  .post h3 { margin: 0; font: 400 25px/.9 var(--head); text-transform: uppercase; position: relative; }
+  .post .ft { display: flex; justify-content: space-between; align-items: flex-end; font: 600 10px/1.2 var(--thai); position: relative; letter-spacing: .04em; }
+  .pips { display: flex; gap: 2px; } .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; } .pips i.f { background: currentColor; }
+  .post.new::after { content: "NEW!"; position: absolute; top: 12px; right: -24px; transform: rotate(35deg); background: var(--pink); color: #fff; font: 400 12px/1 var(--head); letter-spacing: .1em; padding: 4px 30px; }
+  .post.add { background: transparent; border: 2.5px dashed var(--ink); align-items: center; justify-content: center; font: 400 26px/1 var(--head); text-transform: uppercase; text-align: center; box-shadow: none; }
+  .post.add b { font-size: 60px; line-height: .8; display: block; }
+
+  /* ── draw ─────────────────────────────────────────── */
+  .ticket { display: grid; grid-template-columns: 54px 1fr 54px; align-items: center; background: var(--ink); color: var(--paper); height: 92px; position: relative; margin-top: 4px;
+    -webkit-mask: radial-gradient(circle 10px at 0 50%, transparent 98%, #000) left, radial-gradient(circle 10px at 100% 50%, transparent 98%, #000) right; -webkit-mask-size: 51% 100%; -webkit-mask-repeat: no-repeat; }
+  .ticket button { height: 92px; font: 400 40px/1 var(--head); color: var(--yel); }
+  .ticket .v { text-align: center; } .ticket .v b { font: 400 50px/.9 var(--head); display: block; } .ticket .v span { font: 800 10px/1.4 var(--thai); letter-spacing: .2em; color: #c9bfaa; }
+  .stamps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .stamp { height: 62px; border: 2.5px solid var(--ink); text-align: left; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; transition: background 160ms, color 160ms, transform 300ms var(--spring); }
+  .stamp b { font: 400 22px/1 var(--head); text-transform: uppercase; } .stamp span { font: 500 11px/1.3 var(--thai); color: var(--mut); }
+  .stamp.on { background: var(--ink); color: var(--paper); transform: rotate(-1.5deg); } .stamp.on span { color: var(--yel); }
+  .lab { font: 800 11px/1 var(--thai); letter-spacing: .18em; text-transform: uppercase; margin: 18px 2px 8px; display: flex; justify-content: space-between; }
+  .themes { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+  .themes button { padding: 6px 10px 5px; font: 800 12px/1 var(--thai); letter-spacing: .1em; text-transform: uppercase; background: var(--paper2); transform: rotate(var(--r)); transition: background 150ms; }
+  .themes button.on { background: var(--yel); box-shadow: 2px 2px 0 var(--ink); }
+
+  #deal { background: var(--paper); }
+  .deck { position: relative; flex: 1; margin: 4px 0 0; }
+  .dcard { position: absolute; left: 34px; right: 34px; top: 10px; height: 470px; padding: 14px 16px; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bgc); color: var(--ink); box-shadow: 0 2px 0 rgba(0,0,0,.08), 0 24px 40px -18px rgba(0,0,0,.55); touch-action: none; transition: transform 520ms var(--spring), opacity 300ms; }
+  .dcard::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(0,0,0,.18) 1.1px, transparent 1.5px); background-size: 7px 7px; opacity: .45; pointer-events: none; }
+  .dcard > * { position: relative; }
+  .dcard .rn { display: flex; justify-content: space-between; align-items: baseline; }
+  .dcard .rn b { font: 400 64px/.85 var(--head); } .dcard .rn span { font: 800 32px/1 var(--thai); }
+  .dcard h3 { font: 400 46px/.88 var(--head); text-transform: uppercase; margin: 10px 0 6px; text-wrap: balance; }
+  .dcard .why { align-self: flex-start; }
+  .dcard .mq-c { position: relative; flex: 1; margin: 8px -16px 0; }
+  .dcard .mq-c::before { content: ""; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; background: radial-gradient(var(--ink) 1.3px, transparent 1.7px) 0 0 / 7px 7px; opacity: .22; }
+  .dcard .row { display: flex; gap: 4px; }
+  .dcard .row span { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 52px; background: var(--ink); color: var(--paper); font: 800 9px/1 var(--thai); letter-spacing: .08em; text-transform: uppercase; gap: 3px; }
+  .dcard .row span.lead { background: var(--blue); } .dcard .row span.rear { background: var(--pink); }
+  .dcard.back { transform: translate(14px, 16px) rotate(4deg); opacity: .9; z-index: 0; }
+  .dcard.back2 { transform: translate(-12px, 26px) rotate(-5deg); opacity: .7; z-index: -1; }
+  .dcard.gone-l { transform: translate(-460px, 40px) rotate(-28deg) !important; opacity: 0; }
+  .dcard.gone-r { transform: translate(460px, 40px) rotate(24deg) !important; opacity: 0; }
+  .dcard.enter { transform: translateY(560px) rotate(10deg); }
+  .dealbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 28px; position: relative; z-index: 5; }
+  .dealbtns button { height: 62px; font: 400 26px/1 var(--head); text-transform: uppercase; border: 2.5px solid var(--ink); }
+  .dealbtns button.keep { background: var(--ink); color: var(--yel); box-shadow: 4px 4px 0 var(--pink); }
+  .dprog { display: flex; gap: 4px; justify-content: center; margin: 2px 0 6px; } .dprog i { width: 26px; height: 6px; background: rgba(0,0,0,.14); } .dprog i.k { background: var(--ink); } .dprog i.n { background: var(--pink); }
+  .bill { padding: 0 14px; }
+  .bill .bl { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 2px solid var(--ink); }
+  .bill .bl b { font: 400 38px/.9 var(--head); } .bill .bl h4 { margin: 0; font: 400 22px/.95 var(--head); text-transform: uppercase; }
+  .bill .bl small { font: 600 11px/1.3 var(--thai); color: var(--mut); }
+
+  /* ── live: one poster per round ───────────────────── */
+  #live { background: var(--bgc, var(--pink)); transition: background 500ms var(--ease); }
+  #live::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(0,0,0,.2) 1.2px, transparent 1.6px); background-size: 8px 8px; opacity: .35; pointer-events: none; }
+  .lv-h { padding: 54px 16px 0; display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 3; }
+  .lv-h .yok { font: 800 15px/1 var(--thai); letter-spacing: .06em; }
+  .lv-h .yok b { display: block; font: 400 30px/.9 var(--head); letter-spacing: .02em; margin-top: 4px; }
+  .lv-clock { font: 400 108px/.8 var(--head); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .lv-clock.warn { color: #fff; -webkit-text-stroke: 3px var(--ink); }
+  .lv-stage { position: relative; flex: 1; min-height: 0; z-index: 2; }
+  .lv-stage .sun { position: absolute; left: 50%; top: 50%; width: 330px; height: 330px; margin: -165px 0 0 -165px; border-radius: 50%; background: var(--sun, var(--yel)); }
+  .lv-stage .sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(var(--ink) 1.3px, transparent 1.8px) 0 0 / 8px 8px; opacity: .25; }
+  .lv-stage .mqhost { position: absolute; inset: 0; }
+  .lv-call { position: relative; z-index: 3; padding: 0 16px 6px; min-height: 186px; }
+  .lv-call h3 { margin: 6px 0 0; font: 400 58px/.84 var(--head); text-transform: uppercase; text-wrap: balance; }
+  .lv-call h3.slam { animation: slam 480ms var(--spring); }
+  @keyframes slam { 0% { transform: translateY(-40px) rotate(-6deg) scale(1.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .blocks { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+  .blocks span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; height: 60px; background: var(--ink); color: var(--paper); font: 800 9px/1 var(--thai); letter-spacing: .08em; text-transform: uppercase; transition: transform 140ms var(--ease), opacity 300ms; }
+  .blocks span svg { width: 30px; height: 30px; }
+  .blocks span.lead { background: var(--blue); } .blocks span.rear { background: #fff; color: var(--ink); }
+  .blocks span.hit { transform: translateY(-6px) rotate(-3deg); box-shadow: 0 6px 0 var(--ink); }
+  .blocks span.off { opacity: .14; }
+  .blocks span.added { animation: drop 600ms var(--spring); }
+  @keyframes drop { 0% { transform: translateY(-80px) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .burst { position: absolute; z-index: 5; right: 6px; top: 160px; width: 150px; height: 150px; display: grid; place-items: center; font: 400 40px/1 var(--head); color: var(--ink); transform: scale(0) rotate(-20deg); pointer-events: none;
+    background: var(--yel); clip-path: polygon(50% 0, 61% 31%, 95% 20%, 72% 47%, 100% 68%, 64% 68%, 64% 100%, 47% 74%, 20% 96%, 29% 63%, 0 55%, 31% 42%, 10% 13%, 41% 28%); }
+  .burst.go { animation: burst 900ms var(--spring) forwards; }
+  @keyframes burst { 0% { transform: scale(0) rotate(-40deg); } 35% { transform: scale(1.1) rotate(4deg); } 80% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+  .lv-ctl { display: grid; grid-template-columns: 70px 1fr 70px; gap: 8px; padding: 0 14px 30px; position: relative; z-index: 3; }
+  .lv-ctl button { height: 58px; background: var(--ink); color: var(--paper); font: 400 22px/1 var(--head); text-transform: uppercase; letter-spacing: .04em; }
+  .lv-ctl .mid { background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); }
+  .stub { display: inline-block; padding: 6px 12px; background: var(--paper); font: 800 12px/1 var(--thai); letter-spacing: .14em; text-transform: uppercase; border: 2px dashed var(--ink); }
+  .note { margin-top: 8px; font: 500 14px/1.35 var(--thai); max-width: 320px; }
+
+  /* ── rating: stamp each card ──────────────────────── */
+  .rcard { position: relative; background: var(--paper2); padding: 12px 14px 12px; margin-bottom: 12px; transform: rotate(var(--r)); box-shadow: 0 10px 20px -14px rgba(0,0,0,.6); overflow: hidden; }
+  .rcard h4 { margin: 0 0 3px; font: 400 26px/.92 var(--head); text-transform: uppercase; padding-right: 60px; }
+  .rcard .s { font: 500 11.5px/1.3 var(--thai); color: var(--mut); margin-bottom: 10px; }
+  .rbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .rbtns button { height: 44px; border: 2.5px solid var(--ink); font: 400 19px/1 var(--head); text-transform: uppercase; letter-spacing: .04em; }
+  .rbtns button[data-r="crisp"] { color: var(--pink); border-color: var(--pink); } .rbtns button[data-r="sloppy"] { color: var(--blue); border-color: var(--blue); }
+  .inked { position: absolute; right: 10px; top: 10px; padding: 4px 10px; border: 3.5px solid currentColor; border-radius: 6px; font: 400 30px/1 var(--head); text-transform: uppercase; transform: rotate(-14deg) scale(2.2); opacity: 0; pointer-events: none; mix-blend-mode: multiply; }
+  .inked.on { animation: stamp 380ms var(--spring) forwards; }
+  @keyframes stamp { 0% { transform: rotate(-14deg) scale(2.4); opacity: 0; } 60% { opacity: .95; } 100% { transform: rotate(-14deg) scale(1); opacity: .9; } }
+  .inked.crisp { color: var(--pink); } .inked.ok { color: var(--ink); } .inked.sloppy { color: var(--blue); }
+  .rres { font: 600 12px/1.3 var(--thai); margin-top: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .rres b { background: var(--yel); padding: 1px 4px; }
+
+  /* ── entry ────────────────────────────────────────── */
+  .en-top { display: flex; justify-content: space-between; align-items: center; padding: 56px 16px 6px; font: 800 12px/1 var(--thai); letter-spacing: .14em; text-transform: uppercase; }
+  .en-top button { padding: 8px 2px; } .en-top .save { background: var(--ink); color: var(--yel); padding: 9px 14px; } .en-top .save:disabled { opacity: .25; }
+  .proof { position: relative; height: 230px; margin: 4px 14px 0; background: var(--yel); overflow: hidden; }
+  .proof::before { content: ""; position: absolute; inset: 0; background: radial-gradient(var(--ink) 1.2px, transparent 1.6px) 0 0 / 7px 7px; opacity: .14; }
+  .proof h3 { position: absolute; left: 12px; bottom: 10px; right: 120px; margin: 0; font: 400 34px/.88 var(--head); text-transform: uppercase; z-index: 2; }
+  .proof .mqhost { position: absolute; left: 110px; right: -10px; top: 0; bottom: 0; }
+  .shin { margin: 10px 14px 0; display: flex; align-items: center; height: 54px; border: 2.5px solid var(--ink); background: var(--paper); padding: 0 12px; gap: 8px; }
+  .shin input { flex: 1; min-width: 0; border: 0; background: none; font: 400 28px/1 var(--head); letter-spacing: .06em; text-transform: uppercase; outline: none; color: var(--ink); }
+  .shin span { font: 800 10px/1 var(--thai); letter-spacing: .14em; } .shin span.bad { color: var(--pink); }
+  .chain { display: flex; flex-wrap: wrap; gap: 3px; margin: 8px 14px 0; min-height: 30px; }
+  .chain button { display: flex; align-items: center; gap: 3px; padding: 4px 6px; background: var(--ink); color: var(--paper); font: 800 10px/1 var(--thai); text-transform: uppercase; }
+  .chain button.lead { background: var(--blue); } .chain button.rear { background: var(--pink); }
+  .chain button svg { width: 16px; height: 16px; } .chain .ph { font: 500 12px/30px var(--thai); color: var(--mut); }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 10px 14px 0; }
+  .keys button { height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 800 10px/1 var(--thai); text-transform: uppercase; letter-spacing: .06em; background: var(--blue); color: #fff; box-shadow: 0 3px 0 var(--ink); transition: transform 80ms, box-shadow 80ms; }
+  .keys button.rear { background: var(--pink); } .keys button.def { background: var(--paper2); color: var(--ink); }
+  .keys button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+  .keys button svg { width: 26px; height: 26px; }
+  .form { margin: 12px 14px 0; display: grid; gap: 10px; }
+  .form label { display: block; font: 800 10px/1 var(--thai); letter-spacing: .18em; text-transform: uppercase; margin-bottom: 6px; }
+  .form input { width: 100%; height: 40px; border: 0; border-bottom: 2.5px solid var(--ink); background: none; font: 500 15px/1 var(--thai); outline: none; color: var(--ink); }
+
+  /* ── detail ───────────────────────────────────────── */
+  #detail { background: var(--bgc); }
+  #detail::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(0,0,0,.2) 1.2px, transparent 1.6px); background-size: 8px 8px; opacity: .3; pointer-events: none; }
+  .d-stage { position: relative; height: 380px; z-index: 1; }
+  .d-stage .sun { position: absolute; left: 50%; top: 52%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: var(--paper); }
+  .d-stage .mqhost { position: absolute; inset: 0; }
+  .d-x { position: absolute; top: 56px; left: 14px; z-index: 4; font: 400 22px/1 var(--head); background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .d-sp { position: absolute; top: 56px; right: 14px; z-index: 4; display: flex; gap: 4px; }
+  .d-sp button { background: var(--paper); border: 2px solid var(--ink); font: 400 16px/1 var(--head); padding: 6px 8px; } .d-sp button.on { background: var(--ink); color: var(--yel); }
+  .beats { position: relative; height: 82px; margin: 10px 0 0; background: var(--paper); border: 2.5px solid var(--ink); }
+  .beats .ln { position: absolute; left: 10px; right: 10px; top: 46px; height: 2.5px; background: var(--ink); }
+  .beats .bt { position: absolute; top: 34px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font: 400 13px/1 var(--head); transition: transform 150ms var(--spring); }
+  .beats .bt.lead { background: var(--blue); } .beats .bt.rear { background: var(--pink); }
+  .beats .bt.hit { transform: scale(1.4); }
+  .beats .ms { position: absolute; top: 66px; font: 600 10px/1 var(--thai); transform: translateX(-50%); }
+  .beats .cap { position: absolute; left: 10px; top: 8px; font: 800 10px/1 var(--thai); letter-spacing: .14em; text-transform: uppercase; }
+  .beats .cap b { background: var(--yel); padding: 1px 4px; }
+</style>
+</head>
+<body class="gx">
+<div class="gx-device" id="device"><div class="gx-island"></div><div class="gx-status"><span id="gx-time">18:10</span><span class="gx-sig"><i></i><b></b></span></div>
+<div class="gx-screen">
+
+  <!-- WALL -->
+  <section class="scr" id="wall">
+    <div class="hd"><div class="k"><span class="thai">มวยไทย · ผนัง</span><span id="w-count"></span></div><h2 class="mis">The poster<br>wall</h2></div>
+    <div class="scroll"><div class="wall" id="w-grid"></div></div>
+    <button class="big press" id="w-draw">Draw tonight's bill ▸</button>
+  </section>
+
+  <!-- DRAW SETTINGS -->
+  <section class="scr" id="draw">
+    <div class="hd"><div class="k"><span class="thai">จับฉลาก · the draw</span><button id="dr-back">✕ Wall</button></div><h2 class="mis">How long<br>tonight?</h2></div>
+    <div class="scroll">
+      <div class="ticket"><button class="press" id="dr-minus">–</button><div class="v"><b id="dr-min">20 MIN</b><span id="dr-rds">5 ROUNDS · 3:00 / 1:00</span></div><button class="press" id="dr-plus">+</button></div>
+      <div class="lab"><span>Stamp the format</span></div>
+      <div class="stamps" id="dr-modes"></div>
+      <div class="lab"><span>Tonight's theme</span></div>
+      <div class="themes" id="dr-themes"></div>
+    </div>
+    <button class="big press" id="dr-deal">Deal the cards ▸</button>
+  </section>
+
+  <!-- DEAL -->
+  <section class="scr" id="deal">
+    <div class="hd" style="padding-bottom:0"><div class="k"><span id="dl-k">ROUND 1 OF 5</span><button id="dl-back">‹ Format</button></div></div>
+    <div class="dprog" id="dl-prog"></div>
+    <div class="deck" id="dl-deck"></div>
+    <div class="dealbtns"><button class="press" id="dl-redraw">⟲ Redraw</button><button class="keep press" id="dl-keep">Keep ✓</button></div>
+  </section>
+
+  <!-- BILL -->
+  <section class="scr" id="bill">
+    <div class="hd"><div class="k"><span class="thai">คืนนี้ · tonight</span><button id="bl-back">‹ Re-deal</button></div><h2 class="mis">Tonight's<br>bill</h2></div>
+    <div class="scroll"><div class="bill" id="bl-list"></div></div>
+    <button class="big press" id="bl-go">Fight! ▸</button>
+  </section>
+
+  <!-- LIVE -->
+  <section class="scr" id="live">
+    <div class="lv-h"><div class="yok"><span id="lv-yok">ยก 1</span><b id="lv-rd">ROUND 1/5</b></div><div class="lv-clock" id="lv-clock">3:00</div></div>
+    <div class="lv-stage"><div class="sun"></div><div class="mqhost" id="lv-mq"></div></div>
+    <div class="burst" id="lv-burst">NOW!</div>
+    <div class="lv-call" id="lv-call"></div>
+    <div class="lv-ctl"><button class="press" id="lv-end">End</button><button class="mid press" id="lv-pause">Pause</button><button class="press" id="lv-skip">Skip</button></div>
+  </section>
+
+  <!-- RATE -->
+  <section class="scr" id="rate">
+    <div class="hd"><div class="k"><span class="thai">จบ · the final bell</span><span id="r-k"></span></div><h2 class="mis">Stamp<br>the cards</h2></div>
+    <div class="scroll" id="r-list"></div>
+    <button class="big press" id="r-go" disabled>Stamp them all</button>
+  </section>
+
+  <!-- ENTRY -->
+  <section class="scr" id="entry">
+    <div class="en-top"><button id="en-x">✕ Cancel</button><span>Print a new poster</span><button class="save" id="en-save" disabled>Print</button></div>
+    <div class="scroll" style="padding:0 0 30px">
+      <div class="proof"><h3 id="en-title" class="mis">Your combo</h3><div class="mqhost" id="en-mq"></div></div>
+      <label class="shin"><input id="en-sh" placeholder="1 2 rk" autocomplete="off" spellcheck="false"><span id="en-shs">TYPE IT</span></label>
+      <div class="chain" id="en-chain"></div>
+      <div class="keys" id="en-keys"></div>
+      <div class="form">
+        <div><label>Learned at</label><div class="themes" id="en-src"></div></div>
+        <div><label>Tags</label><div class="themes" id="en-tags"></div></div>
+        <div><label>Pro clip → timing</label><input id="en-vid" placeholder="Paste a link"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="scr" id="detail">
+    <div class="d-stage"><div class="sun"></div><div class="mqhost" id="d-mq"></div><button class="d-x press" id="d-x">‹ Wall</button><div class="d-sp" id="d-sp"><button data-x=".25">¼</button><button data-x=".5">½</button><button data-x="1" class="on">1×</button></div></div>
+    <div class="scroll" style="position:relative;z-index:2">
+      <span class="tape k" id="d-tape"></span>
+      <h2 class="mis" id="d-name" style="font:400 50px/.86 var(--head);text-transform:uppercase;margin:8px 0 0"></h2>
+      <div class="beats" id="d-beats"></div>
+      <div class="note" id="d-note" style="font-size:15px"></div>
+      <div class="rres" id="d-meta" style="font-size:13px;margin-top:10px"></div>
+    </div>
+    <button class="big press" id="d-drill">Drill it now ▸</button>
+  </section>
+</div><div class="gx-home"></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="combos.js"></script><script src="engine.js"></script><script src="mannequin.js"></script><script src="kit.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const M = MT, K = MTKit;
+const mq = MTMannequin.create({style: 'toon', interactive: true, view: [58, 6], floor: false});
+const INKS = ['var(--pink)', 'var(--yel)', 'var(--blue)', '#fff', 'var(--paper2)'];
+const LVLC = ['var(--paper2)', '#fff', 'var(--yel)', 'var(--yel)', 'var(--pink)', 'var(--pink)'];
+let plan = null, sess = null, st = {minutes: 20, mode: 'focus', theme: 'any'}, detailC = null;
+const show = id => { $$('.scr').forEach(s => s.classList.toggle('on', s.id === id)); K.status('screen: <b>' + id + '</b>'); };
+const pips = l => `<span class="pips">${[1,2,3,4,5].map(i => `<i class="${i <= l ? 'f' : ''}"></i>`).join('')}</span>`;
+const blocks = (codes, n) => codes.map((c, i) => `<span class="${M.STRIKES[c].side || ''} ${n != null && i >= n ? 'off' : ''}">${M.glyph(c)}${M.STRIKES[c].short}</span>`).join('');
+const rot = i => ((i * 37) % 7 - 3) * .6 + 'deg';
+
+/* ── wall ─────────────────────────────────────────── */
+function renderWall(){
+  $('#w-count').textContent = M.COMBOS.length + ' posters';
+  $('#w-grid').innerHTML = `<button class="post add press" id="w-add"><span><b>+</b>New<br>poster</span></button>` + M.COMBOS.map((c, i) => `
+    <button class="post press ${M.days(c.learned, M.TODAY) <= 7 ? 'new' : ''}" data-id="${c.id}" style="--bgc:${LVLC[c.level]};--r:${rot(i)};--dots:${c.level >= 4 ? .6 : .35}">
+      <div class="gl">${c.codes.map(k => M.glyph(k)).join('')}</div>
+      <div><h3>${K.esc(c.name)}</h3><div class="ft" style="margin-top:6px"><span>${M.LEVELS[c.level]}<br>${M.dueText(c.due)}</span>${pips(c.level)}</div></div></button>`).join('');
+  $('#w-add').onclick = openEntry;
+  $$('#w-grid [data-id]').forEach(b => b.onclick = () => openDetail(M.byId(b.dataset.id)));
+}
+$('#w-draw').onclick = () => openDraw();
+
+/* ── draw settings ───────────────────────────────── */
+const FORMATS = [['focus', 'One per round', 'Focus · one combo all round'], ['callout', 'Callouts', 'New combo every 20 s'], ['ladder', 'Ladder', 'Build it strike by strike'], ['freeflow', 'Freeflow', 'Your work + surprise calls']];
+function openDraw(){ show('draw'); mq.idle(); renderDraw(); }
+function renderDraw(){
+  const n = Math.max(1, Math.floor((st.minutes * 60 + 60) / 240));
+  $('#dr-min').textContent = st.minutes + ' MIN'; $('#dr-rds').textContent = n + ' ROUNDS · 3:00 / 1:00';
+  $('#dr-modes').innerHTML = FORMATS.map(([k, t, s]) => `<button class="stamp press ${st.mode === k ? 'on' : ''}" data-k="${k}"><b>${t}</b><span>${s}</span></button>`).join('');
+  $$('#dr-modes .stamp').forEach(b => b.onclick = () => { st.mode = b.dataset.k; renderDraw(); });
+  $('#dr-themes').innerHTML = M.THEMES.map((t, i) => `<button class="${st.theme === t.k ? 'on' : ''}" data-t="${t.k}" style="--r:${rot(i + 2)}">${t.label}</button>`).join('');
+  $$('#dr-themes button').forEach(b => b.onclick = () => { st.theme = b.dataset.t; renderDraw(); });
+}
+$('#dr-minus').onclick = () => { st.minutes = Math.max(5, st.minutes - 5); renderDraw(); };
+$('#dr-plus').onclick = () => { st.minutes = Math.min(60, st.minutes + 5); renderDraw(); };
+$('#dr-back').onclick = () => { show('wall'); renderWall(); };
+$('#dr-deal').onclick = () => startDeal();
+
+/* ── deal: one card per round, redraw or keep ────── */
+let di = 0, pool = [];
+function startDeal(){
+  plan = M.plan({minutes: st.minutes, mode: st.mode, theme: st.theme});
+  pool = M.suggest({theme: st.theme}).map(s => s.combo).filter(c => !plan.lineup.includes(c));
+  di = 0; show('deal'); renderDeck(true);
+}
+function cardHTML(r, cls){
+  const c = r.combo, w = M.score(c, st.theme).why, ink = INKS[r.i % 3];
+  const title = r.mode === 'freeflow' ? 'Freeflow' : r.mode === 'callout' ? c.name : c.name;
+  return `<div class="dcard ${cls}" style="--bgc:${ink}" data-i="${r.i}">
+    <div class="rn"><b>RD ${r.i + 1}</b><span>ยก ${r.i + 1}</span></div>
+    <h3>${K.esc(title)}</h3><span class="tape ${w.k === 'new' ? 'p' : w.k === 'due' ? 'k' : ''} why">${w.t}${r.mode === 'callout' ? ' · leads the calls' : ''}</span>
+    <div class="mq-c"></div>
+    <div class="row">${c.codes.map(k => `<span class="${M.STRIKES[k].side || ''}">${M.glyph(k)}${M.STRIKES[k].short}</span>`).join('')}</div></div>`;
+}
+function renderDeck(enter){
+  const n = plan.rounds.length; $('#dl-k').textContent = 'ROUND ' + (di + 1) + ' OF ' + n + ' · ' + FORMATS.find(f => f[0] === plan.rounds[di].mode)[1];
+  $('#dl-prog').innerHTML = plan.rounds.map((r, i) => `<i class="${i < di ? 'k' : i === di ? 'n' : ''}"></i>`).join('');
+  const r = plan.rounds[di], nxt = plan.rounds[di + 1], nx2 = plan.rounds[di + 2];
+  $('#dl-deck').innerHTML = (nx2 ? cardHTML(nx2, 'back2') : '') + (nxt ? cardHTML(nxt, 'back') : '') + cardHTML(r, enter ? 'enter top' : 'top');
+  const top = $('#dl-deck .top'); if(enter) requestAnimationFrame(() => requestAnimationFrame(() => top.classList.remove('enter')));
+  mq.mount(top.querySelector('.mq-c')); mq.zoom(1.05, .92); mq.setView(60, 6); mq.play(r.combo.codes, r.combo.timing, {rest: 700});
+  // swipe: left = redraw, right = keep
+  let sx = null; top.onpointerdown = e => { sx = e.clientX; top.style.transition = 'none'; top.setPointerCapture(e.pointerId); };
+  top.onpointermove = e => { if(sx == null) return; const dx = e.clientX - sx; top.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; };
+  top.onpointerup = e => { if(sx == null) return; const dx = e.clientX - sx; sx = null; top.style.transition = ''; top.style.transform = '';
+    if(dx > 90) keep(); else if(dx < -90) redraw(); };
+}
+function redraw(){
+  const top = $('#dl-deck .top'); top.classList.add('gone-l');
+  setTimeout(() => { const r = plan.rounds[di]; const next = pool.shift(); if(next){ pool.push(r.combo); M.setRoundCombo(plan, di, next); } renderDeck(true); }, 260);
+}
+function keep(){
+  const top = $('#dl-deck .top'); top.classList.add('gone-r');
+  setTimeout(() => { if(di < plan.rounds.length - 1){ di++; renderDeck(false); } else openBill(); }, 260);
+}
+$('#dl-redraw').onclick = redraw; $('#dl-keep').onclick = keep;
+$('#dl-back').onclick = () => openDraw();
+function openBill(){
+  show('bill'); mq.idle(); M.replan(plan);
+  $('#bl-list').innerHTML = plan.rounds.map(r => `<div class="bl"><b>${r.i + 1}</b><div><h4>${r.mode === 'freeflow' ? 'Freeflow' : K.esc(r.combo.name)}</h4><small>${FORMATS.find(f => f[0] === r.mode)[2]}${r.mode === 'callout' ? ' · ' + plan.lineup.length + ' in the hat' : ''}</small></div><span class="tape ${['p', '', 'b'][r.i % 3]}">${M.fmt(plan.roundS)}</span></div>`).join('');
+}
+$('#bl-back').onclick = () => { di = 0; renderDeck(true); show('deal'); };
+$('#bl-go').onclick = () => startLive();
+
+/* ── live ─────────────────────────────────────────── */
+function startLive(){
+  if(!plan) plan = M.plan({minutes: st.minutes, mode: st.mode, theme: st.theme});
+  if(sess) sess.stop(); show('live'); mq.mount($('#lv-mq')); mq.zoom(1.15, .9); mq.setView(60, 6);
+  sess = new M.Session(plan).on('phase', onPhase).on('tick', onTick).on('call', onCall).on('pause', p => $('#lv-pause').textContent = p ? 'Go' : 'Pause');
+  sess.start();
+}
+const ROUND_BG = [['var(--pink)', 'var(--yel)'], ['var(--yel)', 'var(--pink)'], ['var(--blue)', 'var(--yel)']];
+function onPhase(ph, r){
+  if(ph === 'done') return openRate();
+  const i = sess.ri, L = $('#live'), [bg, sun] = ph === 'rest' ? ['var(--paper)', 'var(--paper2)'] : ROUND_BG[i % 3];
+  L.style.setProperty('--bgc', bg); $('.lv-stage .sun').style.setProperty('--sun', sun);
+  L.style.color = bg === 'var(--blue)' ? '#fff' : 'var(--ink)';
+  $('#lv-yok').textContent = ph === 'rest' ? 'พัก · rest' : ph === 'ready' ? 'เตรียม · get ready' : 'ยก ' + (i + 1);
+  $('#lv-rd').textContent = ph === 'rest' ? 'NEXT: RD ' + (i + 2) : 'ROUND ' + (i + 1) + '/' + plan.rounds.length;
+  const R = ph === 'rest' ? sess.next : r;
+  if(ph === 'rest'){
+    $('#lv-call').innerHTML = `<span class="stub">Next up · ${FORMATS.find(f => f[0] === R.mode)[1]}</span><h3>${R.mode === 'freeflow' ? 'Freeflow' : K.esc(R.combo.name)}</h3>${R.mode === 'freeflow' ? '' : '<div class="blocks">' + blocks(R.combo.codes) + '</div>'}`;
+    R.mode === 'freeflow' ? mq.idle() : play(R.combo);
+  } else if(ph === 'ready'){
+    $('#lv-call').innerHTML = `<span class="tape k">${FORMATS.find(f => f[0] === R.mode)[2]}</span><h3 class="slam">${R.mode === 'freeflow' ? 'Freeflow' : K.esc(R.combo.name)}</h3>${R.mode === 'freeflow' ? '' : '<div class="blocks">' + blocks(R.combo.codes) + '</div>'}`;
+    R.mode === 'freeflow' ? mq.idle() : play(R.combo);
+  } else if(R.mode === 'freeflow') freeflow();
+}
+function freeflow(){ $('#lv-call').innerHTML = `<span class="tape">Your own work</span><h3>Free<br>flow</h3>`; mq.idle(); }
+function play(c, n){
+  mq.play(n ? c.codes.slice(0, n) : c.codes, n ? c.timing.slice(0, n) : c.timing, {rest: 650, onStrike: i => { const b = $$('#lv-call .blocks span')[i]; if(b){ b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 200); } }});
+}
+function onCall(call, s){
+  const r = s.round, c = call.combo, n = call.prefix;
+  if(call.surprise){
+    const b = $('#lv-burst'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    $('#lv-call').innerHTML = `<span class="tape p">Called!</span><h3 class="slam">${K.esc(c.name)}</h3><div class="blocks">${blocks(c.codes)}</div>`; play(c);
+    clearTimeout(onCall.t); onCall.t = setTimeout(() => { if(s.phase === 'round' && s.call === call) freeflow(); }, 9000 / M.speed + 1500); return;
+  }
+  const lad = r.mode === 'ladder';
+  $('#lv-call').innerHTML = `<span class="tape ${lad ? 'b' : r.mode === 'callout' ? 'p' : 'k'}">${lad ? 'Ladder · step ' + n + '/' + c.codes.length : r.mode === 'callout' ? 'Call no. ' + s.ci : 'Focus · all round'}</span>
+    <h3 class="${r.mode === 'callout' || (lad && n === 1) ? 'slam' : ''}">${K.esc(lad ? M.nameOf(c.codes.slice(0, n)) : c.name)}</h3><div class="blocks">${blocks(c.codes, lad ? n : null)}</div>`;
+  if(lad && call.build && n > 1) $$('#lv-call .blocks span')[n - 1].classList.add('added');
+  play(c, lad ? n : null);
+}
+function onTick(s){
+  $('#lv-clock').textContent = s.phase === 'ready' ? Math.ceil(s.left) : M.fmt(s.left);
+  $('#lv-clock').classList.toggle('warn', s.phase === 'round' && s.left <= 10);
+  K.status(`phase <b>${s.phase}</b> · round <b>${s.ri + 1}/${plan.rounds.length}</b> · ${M.MODES[s.round.mode].label} · left <b>${M.fmt(s.left)}</b>`);
+}
+$('#lv-pause').onclick = () => sess && sess.pause(); $('#lv-skip').onclick = () => sess && sess.skip();
+$('#lv-end').onclick = () => { sess && sess.stop(); openRate(); };
+
+/* ── rate ─────────────────────────────────────────── */
+function openRate(){
+  if(sess) sess.stop(); if(!plan) plan = M.plan({minutes: st.minutes, mode: st.mode, theme: st.theme});
+  show('rate'); mq.idle(); const drilled = M.drilledIn(plan), got = {};
+  $('#r-k').textContent = plan.rounds.length + ' rounds · ' + Math.round(plan.rounds.length * plan.roundS / 60) + ' min';
+  $('#r-list').innerHTML = drilled.map((c, i) => `<div class="rcard" data-id="${c.id}" style="--r:${rot(i)}"><div class="inked"></div><h4>${K.esc(c.name)}</h4><div class="s">${M.LEVELS[c.level]} · ${M.dueText(c.due)}</div>
+    <div class="rbtns"><button class="press" data-r="sloppy">Sloppy</button><button class="press" data-r="ok">OK</button><button class="press" data-r="crisp">Crisp</button></div><div class="rres"></div></div>`).join('');
+  const go = $('#r-go'); go.disabled = true; go.textContent = 'Stamp them all · 0/' + drilled.length;
+  $$('#r-list .rcard').forEach(card => card.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    const c = M.byId(card.dataset.id), r = b.dataset.r; got[c.id] = r;
+    const ink = card.querySelector('.inked'); ink.className = 'inked ' + r; ink.textContent = r; void ink.offsetWidth; ink.classList.add('on');
+    const pv = M.preview(c, r); card.querySelector('.rres').innerHTML = `<span>${M.LEVELS[pv.before]} → <b>${M.LEVELS[pv.after]}</b></span><span>back ${M.dueText(pv.dueAfter).replace('due ', '')}</span>`;
+    const k = Object.keys(got).length; go.disabled = k < drilled.length; go.textContent = k < drilled.length ? 'Stamp them all · ' + k + '/' + drilled.length : 'Pin them to the wall ▸';
+  }));
+  go.onclick = () => { drilled.forEach(c => { M.rate(c, got[c.id]); c.rounds += plan.rounds.filter(r => r.combo === c).length; }); show('wall'); renderWall(); };
+}
+
+/* ── entry ────────────────────────────────────────── */
+let draft = [], src = 'Tue night class', tags = new Set();
+function openEntry(){ draft = []; tags = new Set(); $('#en-sh').value = ''; show('entry'); mq.mount($('#en-mq')); mq.zoom(1.1, .92); mq.setView(64, 6); renderEntry(); renderMeta(); }
+function renderEntry(){
+  $('#en-chain').innerHTML = draft.length ? draft.map((c, i) => `<button class="${M.STRIKES[c].side || ''}" data-i="${i}">${M.glyph(c)}${M.STRIKES[c].short} ✕</button>`).join('') : '<span class="ph">Hit the keys or type the shorthand.</span>';
+  $$('#en-chain button').forEach(b => b.onclick = () => { draft.splice(+b.dataset.i, 1); $('#en-sh').value = M.toShorthand(draft); renderEntry(); });
+  $('#en-title').textContent = draft.length ? M.nameOf(draft) : 'Your combo'; $('#en-save').disabled = !draft.length;
+  draft.length ? mq.play(draft, M.defaultTiming(draft), {rest: 700}) : mq.idle();
+}
+$('#en-sh').oninput = e => { const r = M.parse(e.target.value); draft = r.codes; $('#en-shs').textContent = r.bad.length ? '?? ' + r.bad.join(' ') : draft.length + ' HITS'; $('#en-shs').className = r.bad.length ? 'bad' : ''; renderEntry(); };
+$('#en-keys').innerHTML = M.PAD.flat().map(c => `<button class="${M.STRIKES[c].side === 'rear' ? 'rear' : M.STRIKES[c].limb === 'defence' ? 'def' : ''}" data-c="${c}">${M.glyph(c)}${M.STRIKES[c].short}</button>`).join('') + '<button class="def" data-c="del" style="grid-column:span 2">⌫ Undo</button>';
+$$('#en-keys button').forEach(b => b.onclick = () => { b.dataset.c === 'del' ? draft.pop() : draft.push(b.dataset.c); $('#en-sh').value = M.toShorthand(draft); renderEntry(); });
+function renderMeta(){
+  $('#en-src').innerHTML = ['Tue night class', 'Thu fundamentals', 'Sat sparring class', 'Pad session'].map((s, i) => `<button class="${s === src ? 'on' : ''}" style="--r:${rot(i)}" data-s="${s}">${s}</button>`).join('');
+  $$('#en-src button').forEach(b => b.onclick = () => { src = b.dataset.s; renderMeta(); });
+  $('#en-tags').innerHTML = ['boxing', 'kicks', 'counter', 'clinch', 'elbows', 'knees'].map((t, i) => `<button class="${tags.has(t) ? 'on' : ''}" style="--r:${rot(i + 3)}" data-t="${t}">${t}</button>`).join('');
+  $$('#en-tags button').forEach(b => b.onclick = () => { tags.has(b.dataset.t) ? tags.delete(b.dataset.t) : tags.add(b.dataset.t); renderMeta(); });
+}
+$('#en-x').onclick = () => { show('wall'); renderWall(); };
+$('#en-save').onclick = () => { M.COMBOS.unshift({id: 100 + M.COMBOS.length, codes: draft.slice(), name: M.nameOf(draft), learned: M.TODAY, source: src, note: '', tags: [...tags], stance: 'orthodox',
+  timing: M.defaultTiming(draft), timingSrc: $('#en-vid').value ? 'video:1' : 'default', level: 0, due: M.TODAY, interval: 0, rounds: 0, history: []}); show('wall'); renderWall(); };
+
+/* ── detail ───────────────────────────────────────── */
+function openDetail(c){
+  detailC = c; show('detail'); $('#detail').style.setProperty('--bgc', LVLC[c.level] === 'var(--paper2)' ? 'var(--yel)' : LVLC[c.level]);
+  mq.mount($('#d-mq')); mq.zoom(1.2, .86); mq.setView(58, 8);
+  $('#d-tape').textContent = M.LEVELS[c.level] + ' · ' + M.dueText(c.due);
+  $('#d-name').textContent = c.name;
+  let acc = 0; const imp = c.codes.map((k, i) => acc += c.timing[i]), tot = acc || 1;
+  $('#d-beats').innerHTML = `<div class="cap">Beat · <b>${c.timingSrc.startsWith('video') ? 'from ' + c.timingSrc.split(':')[1] + ' pro clips' : 'default rhythm'}</b></div><div class="ln"></div>` +
+    c.codes.map((k, i) => `<div class="bt ${M.STRIKES[k].side || ''}" style="left:${12 + imp[i] / tot * 76}%">${i + 1}</div>` + (i ? `<div class="ms" style="left:${12 + (imp[i] + imp[i - 1]) / 2 / tot * 76}%">${c.timing[i]}</div>` : '')).join('');
+  $('#d-note').textContent = c.note || ''; $('#d-meta').innerHTML = `<span>${K.esc(c.source)} · learned ${M.ago(c.learned)}</span><span><b>${c.rounds}</b> rounds</span>`;
+  playD(1);
+}
+function playD(x){ $$('#d-sp button').forEach(b => b.classList.toggle('on', +b.dataset.x === x));
+  mq.play(detailC.codes, detailC.timing, {speed: x, onStrike: i => { const b = $$('#d-beats .bt')[i]; if(b){ b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 200 / x); } }}); }
+$$('#d-sp button').forEach(b => b.onclick = () => playD(+b.dataset.x));
+$('#d-x').onclick = () => { show('wall'); renderWall(); };
+$('#d-drill').onclick = () => { plan = M.plan({minutes: 11, mode: 'ladder', lineup: [detailC]}); plan.rounds.forEach(r => r.combo = detailC); M.setRoundMode(plan, 1, 'focus'); M.setRoundMode(plan, 2, 'focus'); M.replan(plan); startLive(); };
+
+/* ── panel ────────────────────────────────────────── */
+const ensure = () => { if(!plan) plan = M.plan({minutes: st.minutes, mode: st.mode, theme: st.theme}); };
+K.stage({kind: 'Concept 02 · Thai fight poster', title: 'The Draw',
+  blurb: 'Building a workout is a card draw. The app deals one poster per round, best suggestion first. You keep it or redraw, like shuffling a deck. Printed like a risograph fight poster: halftone, misregistered ink, Thai headlines.',
+  flow: ['<b>Poster wall</b>: each combo is a poster. Its ink deepens with mastery, from paper to white, yellow, then pink.', '<b>The draw</b>: adjust the minutes on the ticket, stamp a format, tape a theme.', '<b>Deal</b>: swipe right to keep, left to redraw (the next-best suggestion). Every card says why it was dealt.', '<b>Tonight\'s bill</b>, then <b>Fight!</b> Each round is a full-bleed poster. Rest is a ticket stub with the next card.', '<b>Stamp the cards</b>: SLOPPY / OK / CRISP rubber stamps, with the mastery change shown before you commit.'],
+  notes: ['Pink blocks = <b>rear</b>, blue blocks = <b>lead</b>.', 'Strike blocks jump as the mannequin lands each one.', 'Ladder: each new strike drops in from above. Freeflow: a starburst NOW! appears on a call.', 'Detail: the beat line shows the impact-to-impact rhythm from pro clips.'],
+  jumps: [
+    {label: 'Poster wall', fn: () => { sess && sess.stop(); show('wall'); renderWall(); }},
+    {label: 'New poster', fn: () => { sess && sess.stop(); openEntry(); }},
+    {label: 'Poster detail', fn: () => { sess && sess.stop(); openDetail(M.byId(63)); }},
+    {label: 'The draw', fn: () => { sess && sess.stop(); openDraw(); }},
+    {label: 'Deal', fn: () => { sess && sess.stop(); startDeal(); }},
+    {label: 'Tonight\'s bill', fn: () => { sess && sess.stop(); if(!plan) startDeal(); openBill(); }},
+    {label: 'Fight!', fn: () => { ensure(); startLive(); }},
+    {label: 'Ladder round', fn: () => { ensure(); M.setRoundMode(plan, 1, 'ladder'); startLive(); sess.jump('round', 1); }},
+    {label: 'Callout round', fn: () => { ensure(); M.setRoundMode(plan, 2, 'callout'); startLive(); sess.jump('round', 2); }},
+    {label: 'Freeflow call', fn: () => { ensure(); M.setRoundMode(plan, 0, 'freeflow'); startLive(); sess.jump('round', 0); }},
+    {label: 'Rest', fn: () => { ensure(); startLive(); sess.jump('rest', 0); }},
+    {label: 'Stamp cards', fn: () => { ensure(); openRate(); }}
+  ], onSpace: () => sess && sess.pause(), onSkip: () => sess && sess.skip()});
+renderWall(); show('wall');
+})();
+</script>
+</body>
+</html>

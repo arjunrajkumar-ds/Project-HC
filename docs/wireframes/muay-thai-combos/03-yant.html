@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Sak Yant — Practice</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root {
+    --gx-page: #16140f; --gx-screen-bg: #ebe4d4; --gx-status-ink: #1d1b18;
+    --paper: #ebe4d4; --paper2: #e2d9c5; --ink: #1d1b18; --ink2: rgba(29,27,24,.55); --ink3: rgba(29,27,24,.22); --verm: #c4361c;
+    --ease: cubic-bezier(.23,1,.32,1); --spring: cubic-bezier(.34,1.56,.64,1);
+    --serif: "Cormorant Garamond", "Iowan Old Style", Georgia, serif; --thai: "Noto Serif Thai", serif;
+  }
+  .gx-screen { background: var(--paper); color: var(--ink); font-family: var(--serif); }
+  .gx-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 80; opacity: .5; mix-blend-mode: multiply;
+    background: radial-gradient(120% 80% at 50% 40%, transparent 55%, rgba(120,90,40,.18)),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .42  0 0 0 0 .3  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity 600ms var(--ease); }
+  .scr.on { opacity: 1; pointer-events: auto; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .press { transition: transform 160ms var(--ease), opacity 160ms; } .press:active { transform: scale(.97); opacity: .7; }
+  .sc { font-variant: small-caps; letter-spacing: .12em; text-transform: lowercase; }
+  .eb { font: 500 15px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; text-transform: lowercase; color: var(--ink2); }
+  .th { font-family: var(--thai); }
+  h1, h2 { font-weight: 500; margin: 0; }
+  .top { padding: 60px 24px 0; text-align: center; }
+  .top h2 { font: italic 500 38px/1 var(--serif); margin-top: 6px; }
+  .rule { height: 1px; background: var(--ink3); margin: 14px 24px; position: relative; }
+  .rule::after { content: "◆"; position: absolute; left: 50%; top: -8px; transform: translateX(-50%); background: var(--paper); padding: 0 8px; font-size: 10px; color: var(--ink2); }
+  .scroll { flex: 1; overflow-y: auto; padding: 0 22px 110px; scrollbar-width: none; } .scroll::-webkit-scrollbar { display: none; }
+  .seal { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); width: 92px; height: 92px; border-radius: 50%; background: var(--ink); color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: italic 500 22px/1 var(--serif); z-index: 6; box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px var(--ink3); }
+  .seal small { font: 400 11px/1 var(--thai); opacity: .7; }
+  .seal[disabled] { opacity: .3; }
+  .link { font: italic 500 16px/1 var(--serif); color: var(--ink2); border-bottom: 1px solid var(--ink3); padding-bottom: 2px; }
+  svg.mt-g { width: 20px; height: 20px; }
+
+  /* ── practice (home) ─────────────────────────────── */
+  .yant { position: relative; width: 250px; height: 250px; margin: 6px auto 0; }
+  .yant svg { width: 100%; height: 100%; overflow: visible; }
+  .yant .ray { transition: stroke-width 900ms var(--ease), stroke 600ms; }
+  .lines { margin-top: 6px; }
+  .ln { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 10px; align-items: baseline; padding: 11px 0 10px; border-bottom: 1px solid var(--ink3); width: 100%; text-align: left; }
+  .ln .n { font: 400 20px/1 var(--thai); color: var(--ink2); }
+  .ln h4 { margin: 0; font: 500 21px/1.05 var(--serif); }
+  .ln .md { font: italic 500 15px/1 var(--serif); color: var(--ink2); text-align: right; }
+  .ln .md.ladder { color: var(--verm); }
+  .ln .why { grid-column: 2 / -1; font: 400 13.5px/1.3 var(--serif); color: var(--ink2); display: flex; gap: 8px; align-items: center; }
+  .ln .gl { display: flex; gap: 1px; color: var(--ink); }
+  .ln .gl svg { width: 17px; height: 17px; }
+  .minrow { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 2px; }
+  .minrow button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--ink3); font: 400 22px/1 var(--serif); }
+  .minrow b { font: italic 500 40px/1 var(--serif); min-width: 120px; text-align: center; } .minrow b small { font-size: 18px; }
+  .modes { display: flex; justify-content: center; gap: 4px 14px; flex-wrap: wrap; margin: 6px 0 0; }
+  .modes button { font: 500 16px/1.6 var(--serif); color: var(--ink2); font-variant: small-caps; letter-spacing: .08em; text-transform: lowercase; border-bottom: 1px solid transparent; }
+  .modes button.on { color: var(--ink); border-bottom-color: var(--verm); }
+  .hint { text-align: center; font: italic 400 14px/1.4 var(--serif); color: var(--ink2); margin-top: 6px; }
+
+  /* ── live ─────────────────────────────────────────── */
+  .ring { position: relative; width: 150px; height: 150px; margin: 54px auto 0; flex: none; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .num b { font: 400 52px/1 var(--thai); }
+  .ring .num span { font: italic 500 22px/1 var(--serif); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .ring .num em { font: 500 12px/1 var(--serif); font-style: normal; font-variant: small-caps; letter-spacing: .16em; color: var(--ink2); margin-top: 4px; }
+  .lv-stage { position: relative; flex: 1; min-height: 0; margin-top: -10px; }
+  .lv-stage .mqhost { position: absolute; inset: 0; }
+  .lv-stage .breath { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; border: 1px solid var(--ink3); opacity: 0; transition: opacity 600ms; }
+  .rest .lv-stage .breath { opacity: 1; animation: breath 8s ease-in-out infinite; }
+  @keyframes breath { 0%, 100% { transform: scale(.55); } 50% { transform: scale(1); } }
+  .lv-word { text-align: center; padding: 0 22px; min-height: 170px; position: relative; z-index: 2; }
+  .lv-word .md { font: 500 15px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; text-transform: lowercase; color: var(--ink2); }
+  .lv-word .md b { color: var(--verm); font-weight: 500; }
+  .lv-word h3 { margin: 6px 0 10px; font: italic 500 46px/.98 var(--serif); text-wrap: balance; transition: opacity 400ms; }
+  .lv-word h3.ink { animation: inkin 900ms var(--ease); }
+  @keyframes inkin { 0% { opacity: 0; filter: blur(6px); letter-spacing: .08em; } 100% { opacity: 1; filter: none; } }
+  .script { display: flex; justify-content: center; gap: 10px; }
+  .script .s { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); transition: color 160ms, transform 200ms var(--spring), opacity 400ms; }
+  .script .s svg { width: 34px; height: 34px; }
+  .script .s em { font: 500 12px/1 var(--serif); font-style: normal; font-variant: small-caps; letter-spacing: .1em; text-transform: lowercase; color: var(--ink2); }
+  .script .s.hit { color: var(--verm); transform: translateY(-3px); }
+  .script .s.off { opacity: .12; }
+  .script .s.drawn svg * { stroke-dasharray: 60; animation: draw 1.1s var(--ease) both; }
+  @keyframes draw { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+  .lv-ctl { display: flex; justify-content: center; gap: 34px; padding: 4px 0 34px; position: relative; z-index: 2; }
+  .lv-ctl button { font: italic 500 19px/1 var(--serif); color: var(--ink2); padding: 10px 4px; }
+  .lv-ctl button.p { width: 70px; height: 70px; border-radius: 50%; border: 1px solid var(--ink); color: var(--ink); font-size: 18px; padding: 0; }
+  .called { position: absolute; left: 50%; top: 210px; transform: translateX(-50%); z-index: 4; font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .2em; color: var(--paper); background: var(--verm); padding: 6px 12px 7px; opacity: 0; }
+  .called.go { animation: called 1.6s var(--ease); }
+  @keyframes called { 0% { opacity: 0; transform: translate(-50%, 6px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+
+  /* ── rate ─────────────────────────────────────────── */
+  .rl { padding: 14px 0 12px; border-bottom: 1px solid var(--ink3); }
+  .rl h4 { margin: 0; font: italic 500 23px/1.05 var(--serif); }
+  .rl .s { font: 400 13.5px/1.3 var(--serif); color: var(--ink2); margin: 3px 0 10px; }
+  .marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .marks button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 6px; border-radius: 10px; transition: background 200ms; }
+  .marks button i { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink); display: block; transition: transform 300ms var(--spring); }
+  .marks button[data-r="ok"] i { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  .marks button[data-r="crisp"] i { background: var(--ink); }
+  .marks button span { font: 500 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .1em; text-transform: lowercase; color: var(--ink2); }
+  .marks button.on { background: rgba(29,27,24,.07); } .marks button.on i { transform: scale(1.15); } .marks button.on[data-r="crisp"] i { background: var(--verm); border-color: var(--verm); }
+  .marks button.on span { color: var(--ink); }
+  .rres { font: italic 400 14px/1.3 var(--serif); color: var(--ink2); margin-top: 6px; min-height: 18px; text-align: center; }
+  .rres b { color: var(--verm); font-weight: 500; font-style: normal; }
+  .chop { position: absolute; right: 28px; top: 118px; width: 74px; height: 74px; border: 2px solid var(--verm); color: var(--verm); display: grid; place-items: center; text-align: center; font: 500 13px/1.15 var(--thai); transform: rotate(-8deg) scale(2); opacity: 0; mix-blend-mode: multiply; z-index: 5; }
+  .chop.on { animation: chop 500ms var(--spring) forwards; }
+  @keyframes chop { to { transform: rotate(-8deg) scale(1); opacity: .9; } }
+
+  /* ── library (the yant) ───────────────────────────── */
+  .big-yant { width: 320px; height: 320px; margin: 0 auto; position: relative; }
+  .big-yant svg { width: 100%; height: 100%; overflow: visible; }
+  .big-yant .ray { cursor: pointer; }
+  .legend { display: flex; justify-content: center; gap: 16px; font: italic 400 13px/1 var(--serif); color: var(--ink2); margin: 6px 0 4px; }
+  .legend i { display: inline-block; width: 18px; vertical-align: middle; margin-right: 4px; border-top: 1px solid var(--ink); }
+  .idx { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 11px 0; border-bottom: 1px solid var(--ink3); text-align: left; }
+  .idx h4 { margin: 0; font: 500 19px/1.1 var(--serif); }
+  .idx .gl { display: flex; gap: 2px; } .idx .gl svg { width: 16px; height: 16px; }
+  .idx .s { font: italic 400 13.5px/1.2 var(--serif); color: var(--ink2); }
+  .idx .lv { font: 500 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .1em; text-transform: lowercase; text-align: right; }
+  .idx .lv.e { color: var(--verm); }
+  .add { position: absolute; top: 58px; right: 20px; font: italic 500 17px/1 var(--serif); border-bottom: 1px solid var(--ink); padding-bottom: 2px; z-index: 3; }
+
+  /* ── entry ────────────────────────────────────────── */
+  .en-hd { display: flex; justify-content: space-between; align-items: baseline; padding: 60px 22px 4px; }
+  .en-hd button { font: italic 500 17px/1 var(--serif); color: var(--ink2); } .en-hd .ok { color: var(--verm); } .en-hd .ok:disabled { opacity: .3; }
+  .en-fig { position: relative; height: 190px; margin: 0 22px; border-top: 1px solid var(--ink3); border-bottom: 1px solid var(--ink3); }
+  .en-fig .mqhost { position: absolute; inset: 0; }
+  .en-line { display: flex; gap: 8px; justify-content: center; align-items: flex-end; min-height: 58px; padding: 10px 0 4px; flex-wrap: wrap; }
+  .en-line button { display: flex; flex-direction: column; align-items: center; gap: 3px; } .en-line svg { width: 30px; height: 30px; }
+  .en-line em { font: 500 12px/1 var(--serif); font-style: normal; font-variant: small-caps; letter-spacing: .08em; text-transform: lowercase; color: var(--ink2); }
+  .en-line .ph { font: italic 400 15px/1 var(--serif); color: var(--ink2); }
+  .en-sh { margin: 4px 22px 0; display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--ink); }
+  .en-sh input { flex: 1; min-width: 0; border: 0; background: none; font: italic 500 26px/1.4 var(--serif); color: var(--ink); outline: none; }
+  .en-sh span { font: 500 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .12em; color: var(--ink2); } .en-sh span.bad { color: var(--verm); }
+  .glyphs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin: 12px 16px 0; }
+  .glyphs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 7px; border-radius: 8px; }
+  .glyphs button:active { background: rgba(29,27,24,.08); }
+  .glyphs svg { width: 26px; height: 26px; } .glyphs em { font: 500 11px/1 var(--serif); font-style: normal; font-variant: small-caps; letter-spacing: .04em; text-transform: lowercase; color: var(--ink2); }
+  .glyphs .rear { color: var(--ink); } .glyphs .lead { color: var(--ink); }
+  .meta { margin: 10px 22px 0; }
+  .meta .row { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ink3); flex-wrap: wrap; }
+  .meta .row > span { font: 500 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: var(--ink2); width: 70px; }
+  .meta .row button { font: italic 500 16px/1.3 var(--serif); color: var(--ink2); } .meta .row button.on { color: var(--ink); text-decoration: underline; text-decoration-color: var(--verm); text-underline-offset: 4px; }
+  .meta input { flex: 1; border: 0; background: none; font: italic 400 16px/1 var(--serif); outline: none; color: var(--ink); }
+
+  /* ── detail ───────────────────────────────────────── */
+  .d-fig { position: relative; height: 380px; flex: none; }
+  .d-fig .mqhost { position: absolute; inset: 0; }
+  .d-back { position: absolute; top: 58px; left: 20px; z-index: 3; font: italic 500 17px/1 var(--serif); }
+  .d-sp { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; z-index: 3; }
+  .d-sp button { font: italic 500 17px/1 var(--serif); color: var(--ink2); } .d-sp button.on { color: var(--verm); }
+  .brush { width: 100%; height: 70px; margin-top: 10px; overflow: visible; }
+  .d-note { font: italic 400 18px/1.4 var(--serif); text-align: center; margin: 10px 0; }
+  .d-facts { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; border-top: 1px solid var(--ink3); border-bottom: 1px solid var(--ink3); padding: 10px 0; }
+  .d-facts b { display: block; font: italic 500 22px/1.1 var(--serif); } .d-facts span { font: 500 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; text-transform: lowercase; color: var(--ink2); }
+</style>
+</head>
+<body class="gx">
+<div class="gx-device" id="device"><div class="gx-island"></div><div class="gx-status"><span id="gx-time">18:10</span><span class="gx-sig"><i></i><b></b></span></div>
+<div class="gx-screen">
+
+  <!-- PRACTICE (home) -->
+  <section class="scr" id="home">
+    <div class="top"><div class="eb">sunday · <span class="th">ฝึก</span> · today's practice</div><h2 id="h-title">Five lines to ink</h2></div>
+    <div class="yant" id="h-yant"></div>
+    <div class="minrow"><button class="press" id="h-minus">–</button><b id="h-min">20<small> min</small></b><button class="press" id="h-plus">+</button></div>
+    <div class="modes" id="h-modes"></div>
+    <div class="scroll" style="padding-top:4px"><div class="lines" id="h-lines"></div>
+      <div class="hint" id="h-hint"></div>
+      <div style="text-align:center;margin-top:14px"><button class="link" id="h-lib">the yant · all combos</button></div></div>
+    <button class="seal press" id="h-begin">Begin<small>เริ่ม</small></button>
+  </section>
+
+  <!-- LIVE -->
+  <section class="scr" id="live">
+    <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--ink3)" stroke-width=".6"/><circle id="lv-arc" cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+      <div class="num"><b id="lv-n">๑</b><span id="lv-t">3:00</span><em id="lv-ph">round</em></div></div>
+    <div class="called" id="lv-called">a call</div>
+    <div class="lv-stage"><div class="breath"></div><div class="mqhost" id="lv-mq"></div></div>
+    <div class="lv-word" id="lv-word"></div>
+    <div class="lv-ctl"><button class="press" id="lv-end">end</button><button class="p press" id="lv-pause">pause</button><button class="press" id="lv-skip">skip</button></div>
+  </section>
+
+  <!-- RATE -->
+  <section class="scr" id="rate">
+    <div class="chop" id="r-chop">ฝึก<br>๒๐<br>ธ.ค.</div>
+    <div class="top"><div class="eb" id="r-eb">the practice is done</div><h2>How sure was each line?</h2></div>
+    <div class="rule"></div>
+    <div class="scroll" id="r-list"></div>
+    <button class="seal press" id="r-seal" disabled>Seal<small>ปิด</small></button>
+  </section>
+
+  <!-- LIBRARY -->
+  <section class="scr" id="lib">
+    <button class="add press" id="l-add">inscribe +</button>
+    <div class="top" style="text-align:left;padding-left:22px"><div class="eb"><button id="l-back">‹ practice</button></div><h2>The yant</h2></div>
+    <div class="scroll">
+      <div class="big-yant" id="l-yant"></div>
+      <div class="legend"><span><i style="border-width:.6px"></i>new</span><span><i style="border-width:2.5px"></i>solid</span><span><i style="border-width:3.5px;border-color:var(--verm)"></i>owned</span></div>
+      <div id="l-idx"></div>
+    </div>
+  </section>
+
+  <!-- ENTRY -->
+  <section class="scr" id="entry">
+    <div class="en-hd"><button id="en-x">cancel</button><div class="eb">inscribe a new line</div><button class="ok" id="en-ok" disabled>keep</button></div>
+    <div class="scroll" style="padding:0 0 30px">
+      <div class="en-fig"><div class="mqhost" id="en-mq"></div></div>
+      <div class="en-line" id="en-line"></div>
+      <label class="en-sh"><input id="en-sh" placeholder="1 2 rear kick" autocomplete="off" spellcheck="false"><span id="en-shs">or type</span></label>
+      <div class="glyphs" id="en-g"></div>
+      <div class="meta">
+        <div class="row"><span>learned</span><div id="en-src" style="display:flex;gap:10px;flex-wrap:wrap"></div></div>
+        <div class="row"><span>tags</span><div id="en-tags" style="display:flex;gap:10px;flex-wrap:wrap"></div></div>
+        <div class="row"><span>pro clip</span><input id="en-vid" placeholder="a link, to learn the rhythm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="scr" id="detail">
+    <div class="d-fig"><button class="d-back press" id="d-back">‹ the yant</button><div class="mqhost" id="d-mq"></div>
+      <div class="d-sp" id="d-sp"><button data-x=".25">quarter</button><button data-x=".5">half</button><button data-x="1" class="on">full</button></div></div>
+    <div class="scroll" style="padding-top:6px;text-align:center">
+      <div class="eb" id="d-eb"></div>
+      <h2 id="d-name" style="font:italic 500 40px/1 var(--serif);margin:6px 0 8px"></h2>
+      <div class="script" id="d-script"></div>
+      <svg class="brush" id="d-brush" viewBox="0 0 340 70"></svg>
+      <div class="d-facts" id="d-facts"></div>
+      <div class="d-note" id="d-note"></div>
+    </div>
+  </section>
+</div><div class="gx-home"></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="combos.js"></script><script src="engine.js"></script><script src="mannequin.js"></script><script src="kit.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const M = MT, K = MTKit;
+const mq = MTMannequin.create({style: 'outline', interactive: true, view: [58, 6], floor: false});
+const TH = n => String(n).replace(/\d/g, d => '๐๑๒๓๔๕๖๗๘๙'[d]);
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+const ITAL = {focus: 'held', callout: 'called', ladder: 'built', freeflow: 'free'};
+let plan = null, sess = null, st = {minutes: 20, mode: 'auto'}, detailC = null;
+const show = id => { $$('.scr').forEach(s => s.classList.toggle('on', s.id === id)); K.status('screen: <b>' + id + '</b>'); };
+const weight = l => .6 + l * .62;
+const script = (codes, n, draw) => codes.map((c, i) => `<div class="s ${n != null && i >= n ? 'off' : ''} ${draw && i === n - 1 ? 'drawn' : ''}">${M.glyph(c)}<em>${M.STRIKES[c].short}</em></div>`).join('');
+
+/* the yant: rays = combos, weight = mastery, vermilion = earned; centre unalome */
+function yantSVG(list, o){
+  o = o || {}; const R = 120, r0 = 34, n = list.length;
+  let s = `<svg viewBox="-150 -150 300 300">
+    <circle r="${R + 16}" fill="none" stroke="var(--ink)" stroke-width=".8"/><circle r="${R + 11}" fill="none" stroke="var(--ink)" stroke-width=".4"/>
+    <circle r="${r0}" fill="none" stroke="var(--ink)" stroke-width=".8"/><circle r="${r0 - 5}" fill="none" stroke="var(--ink3)" stroke-width=".5"/>
+    <path d="M0 22 C -9 14, -9 2, 0 2 C 7 2, 7 10, 0 10 C -4 10, -4 5, 0 5 L 0 -6 M0 -6 C 3 -10, -3 -14, 0 -18 C 3 -22, -3 -26, 0 -30" fill="none" stroke="var(--ink)" stroke-width="1.1" stroke-linecap="round"/>
+    <circle cy="-30" r="1.6" fill="var(--verm)"/>`;
+  for(let i = 0; i < 24; i++){ const a = i / 24 * Math.PI * 2; s += `<line x1="${Math.cos(a) * (R + 11)}" y1="${Math.sin(a) * (R + 11)}" x2="${Math.cos(a) * (R + 16)}" y2="${Math.sin(a) * (R + 16)}" stroke="var(--ink)" stroke-width=".4"/>`; }
+  list.forEach((c, i) => {
+    const a = -Math.PI / 2 + i / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), lv = o.levels ? o.levels[i] : c.level, earned = lv >= 4;
+    const x1 = ca * (r0 + 4), y1 = sa * (r0 + 4), x2 = ca * (R + 4), y2 = sa * (R + 4);
+    s += `<line class="ray" data-id="${c.id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${earned ? 'var(--verm)' : 'var(--ink)'}" stroke-width="${weight(lv)}" stroke-linecap="round"/>`;
+    // the strikes as small ticks along the ray
+    c.codes.forEach((k, j) => { const t = r0 + 18 + j * ((R - r0 - 18) / Math.max(1, c.codes.length)); const px = ca * t, py = sa * t, w = M.STRIKES[k].limb === 'hand' ? 5 : 9;
+      s += `<line x1="${px - sa * w}" y1="${py + ca * w}" x2="${px + sa * w}" y2="${py - ca * w}" stroke="var(--ink)" stroke-width="${M.STRIKES[k].side === 'rear' ? 1.3 : .7}"/>`; });
+    if(o.labels) s += `<text x="${ca * (R + 28)}" y="${sa * (R + 28) + 4}" text-anchor="middle" font-family="var(--thai)" font-size="10" fill="var(--ink2)">${TH(i + 1)}</text>`;
+    if(M.days(c.due, M.TODAY) >= 0 && !o.noDue) s += `<circle cx="${ca * (R + 4)}" cy="${sa * (R + 4)}" r="2.6" fill="var(--verm)"/>`;
+  });
+  return s + '</svg>';
+}
+
+/* ── practice ────────────────────────────────────── */
+const MODE_OPTS = [['auto', 'guided'], ['focus', 'held'], ['callout', 'called'], ['ladder', 'built'], ['freeflow', 'free']];
+function openHome(){ show('home'); mq.idle(); build(); }
+function build(){ plan = M.plan({minutes: st.minutes, mode: st.mode, theme: 'any'}); renderHome(); }
+function renderHome(){
+  const lineup = plan.rounds.map(r => r.combo);
+  $('#h-title').textContent = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'][plan.rounds.length - 1] + (plan.rounds.length === 1 ? ' line' : ' lines') + ' to ink';
+  $('#h-yant').innerHTML = yantSVG(lineup, {noDue: true, labels: true});
+  $('#h-min').innerHTML = st.minutes + '<small> min</small>';
+  $('#h-modes').innerHTML = MODE_OPTS.map(([k, l]) => `<button class="${st.mode === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+  $$('#h-modes button').forEach(b => b.onclick = () => { st.mode = b.dataset.k; build(); });
+  $('#h-lines').innerHTML = plan.rounds.map(r => { const w = M.score(r.combo, 'any').why;
+    return `<div class="ln"><span class="n">${TH(r.i + 1)}</span><h4>${r.mode === 'freeflow' ? 'Free movement' : K.esc(r.combo.name)}</h4><span class="md ${r.mode}">${ITAL[r.mode]}</span>
+      <div class="why"><span class="gl">${r.combo.codes.map(k => M.glyph(k)).join('')}</span><span>${w.t.toLowerCase()}</span></div></div>`; }).join('');
+  $('#h-hint').textContent = st.mode === 'auto' ? 'Guided: new lines are built strike by strike, shaky ones held all round, sure ones called at random.' : 'Every round ' + MODE_OPTS.find(m => m[0] === st.mode)[1] + '.';
+}
+$('#h-minus').onclick = () => { st.minutes = Math.max(5, st.minutes - 5); build(); };
+$('#h-plus').onclick = () => { st.minutes = Math.min(60, st.minutes + 5); build(); };
+$('#h-begin').onclick = () => startLive();
+$('#h-lib').onclick = () => openLib();
+
+/* ── live ─────────────────────────────────────────── */
+function startLive(){
+  if(!plan) build(); if(sess) sess.stop();
+  show('live'); mq.mount($('#lv-mq')); mq.zoom(1.2, .9); mq.setView(60, 4);
+  sess = new M.Session(plan).on('phase', onPhase).on('tick', onTick).on('call', onCall).on('pause', p => $('#lv-pause').textContent = p ? 'resume' : 'pause');
+  sess.start();
+}
+function onPhase(ph, r){
+  if(ph === 'done') return openRate();
+  $('#live').classList.toggle('rest', ph === 'rest');
+  const R = ph === 'rest' ? sess.next : r;
+  $('#lv-n').textContent = TH(ph === 'rest' ? sess.ri + 2 : sess.ri + 1);
+  $('#lv-ph').textContent = ph === 'rest' ? 'breathe' : ph === 'ready' ? 'prepare' : 'round of ' + TH(plan.rounds.length);
+  if(ph === 'round' && R.mode === 'freeflow') return free();
+  if(ph !== 'round'){
+    $('#lv-word').innerHTML = `<div class="md">${ph === 'rest' ? 'next · ' : ''}<b>${ITAL[R.mode]}</b>${R.mode === 'ladder' ? ' · strike by strike' : R.mode === 'callout' ? ' · listen' : ''}</div>
+      <h3 class="ink">${R.mode === 'freeflow' ? 'Free movement' : K.esc(R.combo.name)}</h3>${R.mode === 'freeflow' ? '' : '<div class="script">' + script(R.combo.codes) + '</div>'}`;
+    R.mode === 'freeflow' ? mq.idle() : play(R.combo);
+  }
+}
+function free(){ $('#lv-word').innerHTML = `<div class="md"><b>free</b> · your own work</div><h3 class="ink">Move freely</h3><div class="md" style="margin-top:4px">a call will come</div>`; mq.idle(); }
+function play(c, n){ mq.play(n ? c.codes.slice(0, n) : c.codes, n ? c.timing.slice(0, n) : c.timing, {rest: 800, onStrike: i => { const s = $$('#lv-word .s')[i]; if(s){ s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 260); } }}); }
+function onCall(call, s){
+  const r = s.round, c = call.combo, n = call.prefix, lad = r.mode === 'ladder';
+  if(call.surprise || r.mode === 'callout'){ const t = $('#lv-called'); t.textContent = call.surprise ? 'a call' : 'call ' + TH(s.ci); t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); }
+  $('#lv-word').innerHTML = `<div class="md"><b>${ITAL[r.mode]}</b>${lad ? ' · ' + TH(n) + ' of ' + TH(c.codes.length) : ''}</div>
+    <h3 class="${r.mode !== 'focus' || n === 1 ? 'ink' : ''}">${K.esc(lad ? M.nameOf(c.codes.slice(0, n)) : c.name)}</h3><div class="script">${script(c.codes, lad ? n : null, lad && call.build)}</div>`;
+  play(c, lad ? n : null);
+  if(call.surprise){ clearTimeout(onCall.t); onCall.t = setTimeout(() => { if(s.phase === 'round' && s.call === call) free(); }, 9000 / M.speed + 1500); }
+}
+function onTick(s){
+  $('#lv-t').textContent = M.fmt(s.left);
+  $('#lv-arc').style.strokeDashoffset = (s.t / s.len) * 100;
+  $('#lv-arc').style.stroke = s.phase === 'round' && s.left <= 10 ? 'var(--verm)' : 'var(--ink)';
+  K.status(`phase <b>${s.phase}</b> · round <b>${s.ri + 1}/${plan.rounds.length}</b> · ${M.MODES[s.round.mode].label} · left <b>${M.fmt(s.left)}</b>`);
+}
+$('#lv-pause').onclick = () => sess && sess.pause(); $('#lv-skip').onclick = () => sess && sess.skip();
+$('#lv-end').onclick = () => { sess && sess.stop(); openRate(); };
+
+/* ── rate ─────────────────────────────────────────── */
+function openRate(){
+  if(sess) sess.stop(); if(!plan) build(); show('rate'); mq.idle(); $('#r-chop').classList.remove('on');
+  const drilled = M.drilledIn(plan), got = {};
+  $('#r-eb').textContent = 'the practice is done · ' + TH(plan.rounds.length) + ' rounds';
+  $('#r-list').innerHTML = drilled.map(c => `<div class="rl" data-id="${c.id}"><h4>${K.esc(c.name)}</h4><div class="s">${M.LEVELS[c.level].toLowerCase()} · ${c.codes.map(k => M.STRIKES[k].short.toLowerCase()).join(' · ')}</div>
+    <div class="marks"><button data-r="sloppy"><i></i><span>unsteady</span></button><button data-r="ok"><i></i><span>steady</span></button><button data-r="crisp"><i></i><span>sure</span></button></div><div class="rres"></div></div>`).join('') +
+    '<div class="yant" id="r-yant" style="margin-top:18px;width:220px;height:220px"></div>';
+  const redraw = () => { $('#r-yant').innerHTML = yantSVG(drilled, {noDue: true, levels: drilled.map(c => got[c.id] ? M.preview(c, got[c.id]).after : c.level)}); };
+  redraw();
+  $$('#r-list .rl').forEach(row => row.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    const c = M.byId(row.dataset.id); got[c.id] = b.dataset.r; row.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b));
+    const pv = M.preview(c, b.dataset.r); row.querySelector('.rres').innerHTML = pv.after > pv.before && b.dataset.r !== 'sloppy' ? `the line deepens · <b>${M.LEVELS[pv.after].toLowerCase()}</b> · returns ${M.dueText(pv.dueAfter).replace('due ', '')}` : pv.after < pv.before ? `the line fades · ${M.LEVELS[pv.after].toLowerCase()} · returns tomorrow` : `held · ${M.LEVELS[pv.after].toLowerCase()} · returns ${M.dueText(pv.dueAfter).replace('due ', '')}`;
+    redraw(); $('#r-seal').disabled = Object.keys(got).length < drilled.length;
+  }));
+  $('#r-seal').disabled = true;
+  $('#r-seal').onclick = () => { drilled.forEach(c => { M.rate(c, got[c.id]); c.rounds += plan.rounds.filter(r => r.combo === c).length; }); $('#r-chop').classList.add('on'); setTimeout(() => openLib(), 1300); };
+}
+
+/* ── library ──────────────────────────────────────── */
+function openLib(){
+  show('lib'); mq.idle(); const list = M.COMBOS.slice().sort((a, b) => a.learned.localeCompare(b.learned));
+  $('#l-yant').innerHTML = yantSVG(list, {labels: true});
+  $$('#l-yant .ray').forEach(l => l.onclick = () => openDetail(M.byId(l.dataset.id)));
+  $('#l-idx').innerHTML = list.map((c, i) => `<button class="idx press" data-id="${c.id}"><div><h4><span class="th" style="color:var(--ink2);font-size:14px;margin-right:6px">${TH(i + 1)}</span>${K.esc(c.name)}</h4><div class="s">${M.dueText(c.due)} · ${K.esc(c.source.toLowerCase())}</div></div>
+    <div><div class="lv ${c.level >= 4 ? 'e' : ''}">${M.LEVELS[c.level].toLowerCase()}</div><div class="gl" style="margin-top:6px;justify-content:flex-end">${c.codes.map(k => M.glyph(k)).join('')}</div></div></button>`).join('');
+  $$('#l-idx .idx').forEach(b => b.onclick = () => openDetail(M.byId(b.dataset.id)));
+}
+$('#l-back').onclick = () => openHome(); $('#l-add').onclick = () => openEntry();
+
+/* ── entry ────────────────────────────────────────── */
+let draft = [], src = 'Tue night class', tags = new Set();
+function openEntry(){ draft = []; tags = new Set(); $('#en-sh').value = ''; show('entry'); mq.mount($('#en-mq')); mq.zoom(1.05, .92); mq.setView(62, 4); renderE(); renderMeta(); }
+function renderE(){
+  $('#en-line').innerHTML = draft.length ? draft.map((c, i) => `<button data-i="${i}">${M.glyph(c)}<em>${M.STRIKES[c].short}</em></button>`).join('') : '<span class="ph">touch the strikes below, in order</span>';
+  $$('#en-line button').forEach(b => b.onclick = () => { draft.splice(+b.dataset.i, 1); $('#en-sh').value = M.toShorthand(draft); renderE(); });
+  $('#en-ok').disabled = !draft.length; draft.length ? mq.play(draft, M.defaultTiming(draft), {rest: 800}) : mq.idle();
+}
+$('#en-sh').oninput = e => { const r = M.parse(e.target.value); draft = r.codes; $('#en-shs').textContent = r.bad.length ? 'unclear: ' + r.bad.join(' ') : draft.length ? TH(draft.length) + ' strikes' : 'or type'; $('#en-shs').className = r.bad.length ? 'bad' : ''; renderE(); };
+$('#en-g').innerHTML = M.PAD.flat().map(c => `<button class="${M.STRIKES[c].side || ''}" data-c="${c}">${M.glyph(c)}<em>${M.STRIKES[c].short}</em></button>`).join('') + '<button data-c="del" style="grid-column:span 2"><span style="font:italic 500 16px/26px var(--serif)">undo</span><em>last strike</em></button>';
+$$('#en-g button').forEach(b => b.onclick = () => { b.dataset.c === 'del' ? draft.pop() : draft.push(b.dataset.c); $('#en-sh').value = M.toShorthand(draft); renderE(); });
+function renderMeta(){
+  $('#en-src').innerHTML = ['Tue night class', 'Thu fundamentals', 'Sat sparring class', 'Pad session'].map(s => `<button class="${s === src ? 'on' : ''}" data-s="${s}">${s.toLowerCase()}</button>`).join('');
+  $$('#en-src button').forEach(b => b.onclick = () => { src = b.dataset.s; renderMeta(); });
+  $('#en-tags').innerHTML = ['boxing', 'kicks', 'counter', 'clinch', 'elbows', 'knees'].map(t => `<button class="${tags.has(t) ? 'on' : ''}" data-t="${t}">${t}</button>`).join('');
+  $$('#en-tags button').forEach(b => b.onclick = () => { tags.has(b.dataset.t) ? tags.delete(b.dataset.t) : tags.add(b.dataset.t); renderMeta(); });
+}
+$('#en-x').onclick = () => openLib();
+$('#en-ok').onclick = () => { M.COMBOS.push({id: 100 + M.COMBOS.length, codes: draft.slice(), name: M.nameOf(draft), learned: M.TODAY, source: src, note: '', tags: [...tags], stance: 'orthodox',
+  timing: M.defaultTiming(draft), timingSrc: $('#en-vid').value ? 'video:1' : 'default', level: 0, due: M.TODAY, interval: 0, rounds: 0, history: []}); openLib(); };
+
+/* ── detail ───────────────────────────────────────── */
+function openDetail(c){
+  detailC = c; show('detail'); mq.mount($('#d-mq')); mq.zoom(1.15, .86); mq.setView(56, 6);
+  $('#d-eb').textContent = 'learned ' + M.ago(c.learned) + ' · ' + c.source.toLowerCase();
+  $('#d-name').textContent = c.name; $('#d-script').innerHTML = script(c.codes);
+  // rhythm as a brush stroke: thick at each impact, thin in the gaps
+  let acc = 0; const imp = c.codes.map((k, i) => acc += c.timing[i]), tot = acc || 1, X = i => 30 + imp[i] / tot * 280;
+  let d = `M 10 40 `; c.codes.forEach((k, i) => { d += `Q ${(i ? X(i - 1) : 10) + (X(i) - (i ? X(i - 1) : 10)) / 2} ${i % 2 ? 30 : 48} ${X(i)} 40 `; }); d += `L 330 40`;
+  $('#d-brush').innerHTML = `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round"/>` +
+    c.codes.map((k, i) => `<ellipse cx="${X(i)}" cy="40" rx="${M.STRIKES[k].limb === 'hand' ? 6 : 10}" ry="${M.STRIKES[k].limb === 'hand' ? 3.5 : 5}" fill="${M.STRIKES[k].side === 'rear' ? 'var(--ink)' : 'var(--paper)'}" stroke="var(--ink)" stroke-width="1.2" class="bk" data-i="${i}"/>` +
+      (i ? `<text x="${(X(i) + X(i - 1)) / 2}" y="66" text-anchor="middle" font-family="Cormorant Garamond" font-style="italic" font-size="13" fill="var(--ink2)">${c.timing[i]} ms</text>` : '')).join('') +
+    `<text x="10" y="14" font-family="Cormorant Garamond" font-size="13" fill="var(--ink2)" letter-spacing="1.5">RHYTHM · ${c.timingSrc.startsWith('video') ? 'from ' + c.timingSrc.split(':')[1] + ' pro clips' : 'default'}</text>`;
+  $('#d-facts').innerHTML = `<div><b style="color:${c.level >= 4 ? 'var(--verm)' : 'inherit'}">${M.LEVELS[c.level].toLowerCase()}</b><span>mastery</span></div><div><b>${M.dueText(c.due).replace('due ', '')}</b><span>returns</span></div><div><b>${c.rounds}</b><span>rounds</span></div>`;
+  $('#d-note').textContent = c.note ? '“' + c.note + '”' : '';
+  playD(1);
+}
+function playD(x){ $$('#d-sp button').forEach(b => b.classList.toggle('on', +b.dataset.x === x));
+  mq.play(detailC.codes, detailC.timing, {speed: x, onStrike: i => { const s = $$('#d-script .s')[i], e = $$('#d-brush .bk')[i];
+    if(s){ s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 260 / x); } if(e){ e.setAttribute('stroke', 'var(--verm)'); setTimeout(() => e.setAttribute('stroke', 'var(--ink)'), 260 / x); } }}); }
+$$('#d-sp button').forEach(b => b.onclick = () => playD(+b.dataset.x));
+$('#d-back').onclick = () => openLib();
+
+/* ── panel ────────────────────────────────────────── */
+const ensure = () => { if(!plan) build(); };
+K.stage({kind: 'Concept 03 · Sak Yant ink', title: 'Practice',
+  blurb: 'One tap. Spaced repetition writes today\'s practice and, in Guided mode, picks how each line is drilled: new combos are built strike by strike, shaky ones held, sure ones called at random. Your library is a yant that inks darker as you master it.',
+  flow: ['<b>Today\'s practice</b>: the lines are already written. Change the minutes, or switch Guided to a single mode for every round.', '<b>Begin</b>: a quiet ink ring counts the round down in Thai numerals. In a built (ladder) round, each new strike is drawn in.', '<b>Breathe</b>: the rest is a slow breathing circle, with the next line shown.', '<b>How sure was each line?</b> unsteady / steady / sure. The yant re-inks as you answer. Seal it with a vermilion chop.', '<b>The yant</b> holds every combo you know. Each line\'s weight is its mastery and the dots show what\'s due. Tap a line to study it.'],
+  notes: ['Vermilion is the only colour, and it appears only when something is earned or landing: strikes on impact, Owned lines, the seal.', 'Filled glyphs are <b>rear</b>, open ones <b>lead</b>.', 'Detail: the rhythm is drawn as a brush stroke, and each impact blob flares as the line-drawn figure strikes.'],
+  jumps: [
+    {label: 'Today\'s practice', fn: () => { sess && sess.stop(); openHome(); }},
+    {label: 'Begin', fn: () => { ensure(); startLive(); }},
+    {label: 'Built (ladder)', fn: () => { ensure(); let i = plan.rounds.findIndex(r => r.mode === 'ladder'); if(i < 0){ i = 0; M.setRoundMode(plan, 0, 'ladder'); } startLive(); sess.jump('round', i); }},
+    {label: 'Called round', fn: () => { ensure(); let i = plan.rounds.findIndex(r => r.mode === 'callout'); if(i < 0){ i = plan.rounds.length - 1; M.setRoundMode(plan, i, 'callout'); } startLive(); sess.jump('round', i); }},
+    {label: 'Free + a call', fn: () => { ensure(); M.setRoundMode(plan, 1, 'freeflow'); startLive(); sess.jump('round', 1); }},
+    {label: 'Breathe (rest)', fn: () => { ensure(); startLive(); sess.jump('rest', 0); }},
+    {label: 'How sure?', fn: () => { ensure(); openRate(); }},
+    {label: 'The yant', fn: () => { sess && sess.stop(); openLib(); }},
+    {label: 'Inscribe', fn: () => { sess && sess.stop(); openEntry(); }},
+    {label: 'Study a line', fn: () => { sess && sess.stop(); openDetail(M.byId(73)); }}
+  ], onSpace: () => sess && sess.pause(), onSkip: () => sess && sess.skip()});
+openHome();
+})();
+</script>
+</body>
+</html>
