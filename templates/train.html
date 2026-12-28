@@ -576,6 +576,18 @@ body.sheet-lock { overflow:hidden; }
 .mt-door .mdc { font-family:var(--font-mono); font-size:15px; color:#d1495b; flex:none; }
 
 #mt-panel { min-height:70vh; }
+/* STRETCH-MODULE door (Cardio → Stretch, S7) — chalk, matches .mt-door geometry */
+.st-door { display:flex; align-items:center; gap:12px; width:100%; text-align:left; cursor:pointer; text-decoration:none;
+           background:rgba(205,214,224,.05); border:1px solid rgba(205,214,224,.22); border-radius:var(--radius-md);
+           padding:14px 14px; margin:0 0 6px; min-height:60px; -webkit-tap-highlight-color:transparent; color:inherit; }
+.st-door:active { background:rgba(205,214,224,.10); }
+.st-door .mdn { font-size:15px; font-weight:600; color:var(--text-strong); display:block; }
+.st-door .mds { font-family:var(--font-mono); font-size:7.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--dimmer); display:block; margin-top:3px; }
+.st-door .mdm { margin-left:auto; font-family:var(--font-mono); font-size:9px; color:var(--dimmer); flex:none; }
+.st-door .mdm.live { color:#cdd6e0; }
+.st-door .mdc { font-family:var(--font-mono); font-size:15px; color:#cdd6e0; flex:none; }
+.st-door svg { width:22px; height:22px; color:#cdd6e0; flex:none; }
+
 .mt-today { font-family:var(--font-mono); font-size:9px; color:var(--dim); margin:-4px 0 4px; }
 .mt-today em { font-style:normal; color:var(--text-strong); }
 .mt-sect { display:flex; align-items:baseline; gap:8px; font-family:var(--font-mono); font-size:8px;
@@ -734,6 +746,7 @@ body.sheet-lock { overflow:hidden; }
 </div>
 <div class="mt-timer" id="mt-timer"><div class="mtw" id="mt-timer-body"></div></div>
 
+{% include 'stretch/_icon.html' %}
 <div class="toast" id="toast"></div>
 
 <!-- 48-hour-cycle UI (Twin Pillars, start/plan, rung track, receipt). Loaded first;
@@ -1148,7 +1161,7 @@ function pickResults(){
         // screen (mtDoor), instead of listing every drill and combo flat.
         const mtHere = PICK_SCOPE==='cardio' && g.key==='cardio';
         return (PICK_SCOPE==='cardio' ? '' : '<button type="button" class="back-btn" onclick="setBrowse(null)">&lsaquo; All groups</button>')
-            + (mtHere ? mtDoor() : '')
+            + (mtHere ? mtDoor() + stDoor() : '')
             + g.functions.filter(fn => !(mtHere && isMtFn(fn.key))).map(fn => '<div class="sect">'+esc(fn.label)+'</div>'
                 + fn.exercises.map(x=>{ const e=EX_BY_ID[x.id], d=exDays(e);
                     return pickRow(e, dayLabel(d), d===0?' live':((d===null||d>=7)?' stale':'')); }).join('')).join('');
@@ -1920,6 +1933,17 @@ function mtToday(){
 }
 
 // ── The door, in the Cardio sheet ─────────────────────────────────────────
+// STRETCH-MODULE: Cardio → Stretch door (S7). Server says if the profile has it.
+const ST_DOOR = {{ {'on': has_stretch, 'today': (stretch_door_meta or '')} | tojson }};
+function stDoor(){
+    if(!ST_DOOR.on) return '';
+    return '<a class="st-door" href="/stretch/">'
+        + '<svg viewBox="0 0 24 24"><use href="#ico-stretch"/></svg>'
+        + '<span class="pcol"><span class="mdn">Stretch</span>'
+        + '<span class="mds">Warm-up · Cooldown · Recovery</span></span>'
+        + '<span class="mdm' + (ST_DOOR.today ? ' live' : '') + '">' + esc(ST_DOOR.today || '3 routines') + '</span>'
+        + '<span class="mdc">&rsaquo;</span></a>';
+}
 function mtDoor(){
     const all = mtList(MT_COND).concat(mtList(MT_BAG));
     if(!all.length) return '';

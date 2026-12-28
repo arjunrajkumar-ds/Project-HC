@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% block title %}Admin{% endblock %}
+{% block body_class %}pandora{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">
+<style>
+.ad-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:6px 0 14px; }
+.ad-tabs a { padding:10px 12px; font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim);
+             text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.ad-tabs a.on { color:var(--text-strong); border-color:var(--stretch-ink); }
+.ad-prof { display:flex; gap:6px; margin-bottom:12px; }
+.ad-row { display:grid; grid-template-columns:1fr auto 24px; gap:10px; align-items:center; padding:11px 0; border-top:1px solid var(--border); }
+.ad-row:first-child { border-top:0; }
+.ad-l { font-size:13.5px; color:var(--text-strong); }
+.ad-l small { display:block; font-family:var(--font-mono); font-size:9px; color:var(--dimmer); letter-spacing:.03em; margin-top:2px; }
+.ad-src { display:inline-block; font-family:var(--font-mono); font-size:8px; letter-spacing:.1em; text-transform:uppercase; padding:1px 5px; border-radius:3px;
+          border:1px solid var(--border-bright); color:var(--dim); margin-left:6px; vertical-align:1px; }
+.ad-src.profile { border-color:var(--stretch-ink); color:var(--stretch-ink); }
+.ad-src.global { border-color:var(--accent-dim); color:var(--accent); }
+.ad-warn { color:var(--waiting); font-size:11px; margin-left:4px; }
+.ad-in { width:96px; background:var(--panel-soft); border:1px solid var(--border); border-radius:8px; color:var(--text-strong);
+         padding:8px 10px; font:13px var(--font-mono); text-align:right; }
+select.ad-in { text-align:left; width:120px; }
+.ad-in.ok { border-color:var(--green); transition:border-color 1.2s; }
+.ad-in.bad { border-color:var(--red); }
+.ad-reset { border:0; background:transparent; color:var(--dimmer); font-size:15px; cursor:pointer; padding:0; }
+.ad-reset[disabled] { visibility:hidden; }
+.sw { position:relative; width:42px; height:24px; border-radius:999px; background:var(--dimmer); border:0; cursor:pointer; transition:background .2s; }
+.sw::after { content:''; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:var(--text); transition:transform .2s cubic-bezier(.34,1.5,.5,1); }
+.sw.on { background:var(--stretch-ink); }
+.sw.on::after { transform:translateX(18px); background:#0a0b0d; }
+.sw[disabled] { opacity:.45; cursor:not-allowed; }
+.ad-grid { width:100%; border-collapse:collapse; }
+.ad-grid th { font-family:var(--font-mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); font-weight:400; padding:6px 4px; text-align:center; }
+.ad-grid th:first-child, .ad-grid td:first-child { text-align:left; }
+.ad-grid td { border-top:1px solid var(--border); padding:10px 4px; text-align:center; }
+.ad-log { font-family:var(--font-mono); font-size:10px; color:var(--dim); line-height:1.7; }
+.ad-log b { color:var(--text); font-weight:500; }
+.ad-adv summary { cursor:pointer; list-style:none; }
+.ad-adv summary::after { content:' ▾'; color:var(--dimmer); }
+.ad-stat { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+.ad-stat span { background:var(--panel-soft); border:1px solid var(--border); border-radius:10px; padding:10px; font-family:var(--font-mono); font-size:9px;
+                letter-spacing:.08em; color:var(--dim); text-transform:uppercase; display:flex; flex-direction:column; gap:3px; }
+.ad-stat b { font-size:16px; color:var(--text-strong); letter-spacing:0; }
+</style>
+{% endblock %}
+{% macro control(row, scope) %}
+  {%- set v = row.value if scope != 'global' else row.global_value -%}
+  {%- if row.type == 'bool' -%}<button type="button" class="sw{{ ' on' if v }}" data-key="{{ row.key }}" data-scope="{{ scope }}" data-type="bool" data-warn="{{ 1 if row.warn }}" aria-pressed="{{ 'true' if v else 'false' }}"></button>
+  {%- elif row.type == 'enum' -%}<select class="ad-in" data-key="{{ row.key }}" data-scope="{{ scope }}" data-warn="{{ 1 if row.warn }}">{% for o in row.options %}<option{{ ' selected' if o == v }}>{{ o }}</option>{% endfor %}</select>
+  {%- else -%}<input class="ad-in" type="number" inputmode="decimal" data-key="{{ row.key }}" data-scope="{{ scope }}" data-warn="{{ 1 if row.warn }}" value="{{ v }}"
+       min="{{ row.min }}" max="{{ row.max }}" step="{{ row.step if row.step is defined else 1 }}">{%- endif -%}
+{% endmacro %}
+{% block content %}
+<div class="st-wrap">
+  <a class="st-back" href="/">‹ today</a>
+  <div class="st-h"><h1>Admin</h1><span class="st-eyebrow">Settings · features · data</span></div>
+  <nav class="ad-tabs">
+    {% for k, l in [('profile','Profiles'),('global','Global'),('caps','Features'),('data','Data')] %}<a href="?tab={{ k }}&p={{ pv }}" class="{{ 'on' if tab == k }}">{{ l }}</a>{% endfor %}
+  </nav>
+
+  {% if tab == 'profile' %}
+  <div class="ad-prof">{% for p in profiles %}<a class="st-chip{{ ' on' if p.id == pv }}" href="?tab=profile&p={{ p.id }}" style="text-decoration:none">{{ p.name }}</a>{% endfor %}</div>
+  <div class="st-sect">Food goals<span class="r">MACRO_GOALS</span></div>
+  <div class="st-card" style="padding:2px 14px">
+    {% for f, l, u, lo, hi, stp in MACRO_FIELDS %}<div class="ad-row"><span class="ad-l">{{ l }}<small>{{ u }}</small></span>
+      <input class="ad-in" type="number" inputmode="decimal" data-macro="{{ f }}" value="{{ macros[f] | round(0) | int if f == 'calories' else macros[f] }}" min="{{ lo }}" max="{{ hi }}" step="{{ stp }}"><span></span></div>{% endfor %}
+  </div>
+  {% for g, rows in groups.items() %}{% set prow = rows | selectattr('profile_ok') | list %}
+  {% if prow %}<div class="st-sect">{{ g }}</div>
+  <div class="st-card" style="padding:2px 14px">{% for row in prow %}
+    <div class="ad-row"><span class="ad-l">{{ row.label }}{% if row.warn %}<span class="ad-warn">⚠</span>{% endif %}<span class="ad-src {{ row.source }}">{{ row.source }}</span><small>{{ row.key }}</small></span>
+      {{ control(row, 'profile:' ~ pv) }}<button class="ad-reset" type="button" data-reset="{{ row.key }}" data-scope="profile:{{ pv }}" {{ 'disabled' if row.source != 'profile' }} title="Reset to inherited">↺</button></div>{% endfor %}
+  </div>{% endif %}{% endfor %}
+  <div class="st-actions"><button class="st-btn ghost sm" type="button" data-resetall="profile:{{ pv }}">Reset {{ (profiles | selectattr('id', 'equalto', pv) | first).name }} to inherited</button></div>
+
+  {% elif tab == 'global' %}
+  {% set adv = ['Day', 'Cycle', 'Ladder', 'Fatigue'] %}
+  {% for g, rows in groups.items() %}{% set grow = rows | selectattr('global_ok') | list %}
+  {% if grow %}
+  <details class="ad-adv" {{ 'open' if g not in adv }}><summary class="st-sect">{{ g }}{% if g in adv %}<span class="r" style="color:var(--waiting)">⚠ CHANGES TRAINING LOGIC</span>{% endif %}</summary>
+  <div class="st-card" style="padding:2px 14px">{% for row in grow %}
+    <div class="ad-row"><span class="ad-l">{{ row.label }}{% if row.warn %}<span class="ad-warn">⚠</span>{% endif %}<span class="ad-src {{ row.global_source }}">{{ row.global_source }}</span><small>{{ row.key }} · default {{ row.default }}</small></span>
+      {{ control(row, 'global') }}<button class="ad-reset" type="button" data-reset="{{ row.key }}" data-scope="global" {{ 'disabled' if row.global_source != 'global' }} title="Reset to default">↺</button></div>{% endfor %}
+  </div></details>
+  {% endif %}{% endfor %}
+  <div class="st-actions"><button class="st-btn ghost sm" type="button" data-resetall="global">Reset all global to defaults</button></div>
+
+  {% elif tab == 'caps' %}
+  <div class="st-card">
+    <table class="ad-grid"><thead><tr><th>Feature</th>{% for p in profiles %}<th>{{ p.name }}</th>{% endfor %}</tr></thead><tbody>
+    {% for k, l, d in CAPS %}<tr><td><span class="ad-l">{{ l }}<small>{{ d }}</small></span></td>
+      {% for p in profiles %}{% set locked = k == 'admin' and p.id == 1 %}<td><button type="button" class="sw{{ ' on' if k in caps[p.id] }}" data-cap="{{ k }}" data-pid="{{ p.id }}" {{ 'disabled title="Can\'t remove your own admin"' | safe if locked }}></button></td>{% endfor %}</tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="st-sect">Workout engine</div>
+  <div class="st-card" style="padding:2px 14px">{% for p in profiles %}<div class="ad-row"><span class="ad-l">{{ p.name }}</span><span class="ad-src">{{ p.workout_engine }}</span><span></span></div>{% endfor %}</div>
+
+  {% else %}
+  <div class="st-sect">Collected</div>
+  {% if ml.error %}<div class="st-card" style="color:var(--red);font-size:13px">{{ ml.error }}</div>{% else %}
+  <div class="ad-stat">
+    {% for k, l in [('stretch_sessions','Sessions'),('stretch_session_steps','Steps'),('stretch_step_events','Events'),('stretch_area_ratings','Ratings'),('ml_feature_snapshots','Feature rows')] %}
+    <span><b>{{ ml[k] }}</b>{{ l }}</span>{% endfor %}
+    <span><b style="font-size:11px">{{ (ml.last_snapshot or '—')[:16] }}</b>Last snapshot</span>
+  </div>
+  <div class="st-sect">Consent</div>
+  <div class="st-card"><table class="ad-grid"><thead><tr><th>Profile</th><th>Collect</th><th>Export</th></tr></thead><tbody>
+    {% for p in profiles %}{% set c = ml.consent.get(p.id, {'collect': 1, 'export': 0}) %}<tr><td><span class="ad-l">{{ p.name }}</span></td>
+      <td><button type="button" class="sw{{ ' on' if c.collect }}" data-ml="collect" data-pid="{{ p.id }}"></button></td>
+      <td><button type="button" class="sw{{ ' on' if c.export }}" data-ml="export" data-pid="{{ p.id }}"></button></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="st-actions"><button class="st-btn ghost sm" type="button" id="ml-backfill">Rebuild features</button><a class="st-btn ghost sm" href="/admin/api/ml/export">Export CSV</a></div>
+  <p class="st-eyebrow" style="margin-top:10px">stretch_session_v1 · export includes only profiles with export on</p>
+  {% endif %}
+  {% endif %}
+
+  <div class="st-sect">Recent changes</div>
+  <div class="st-card ad-log">{% for l in log %}<div><b>{{ l.key }}</b> @{{ l.scope }} · {{ l.old_json or '∅' }} → {{ l.new_json or 'reset' }} · {{ l.at[5:16] | replace('T', ' ') }}</div>{% else %}<div>No changes yet.</div>{% endfor %}</div>
+</div>
+<div class="st-toast" id="toast"></div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function(){
+  const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove('on'), 2400); };
+  const call = (method, url, body) => fetch(url, {method, headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF}, body: body ? JSON.stringify(body) : undefined}).then(r => r.json()).catch(() => ({ok:false, error:'Network error'}));
+  const WARN = 'This changes how training is scored. Continue?';
+  function mark(el, ok, msg){ el.classList.remove('ok','bad'); void el.offsetWidth; el.classList.add(ok ? 'ok' : 'bad'); if (!ok) toast(msg); else setTimeout(()=>el.classList.remove('ok'), 1400); }
+
+  async function setVal(el, value){
+    if (el.dataset.warn === '1' && !confirm(WARN)) { location.reload(); return; }
+    const j = await call('PATCH', '/admin/api/setting', {key: el.dataset.key, scope: el.dataset.scope, value});
+    mark(el, j.ok, j.error);
+    if (j.ok) { const src = el.closest('.ad-row').querySelector('.ad-src'); if (src){ src.className = 'ad-src ' + j.source; src.textContent = j.source; }
+                const rs = el.closest('.ad-row').querySelector('.ad-reset'); if (rs) rs.disabled = false; }
+    return j;
+  }
+  document.querySelectorAll('input.ad-in[data-key], select.ad-in[data-key]').forEach(el => el.addEventListener('change', () => setVal(el, el.value)));
+  document.querySelectorAll('.sw[data-key]').forEach(el => el.onclick = async () => {
+    const on = !el.classList.contains('on'); const j = await setVal(el, on); if (j && j.ok) { el.classList.toggle('on', !!j.value); el.setAttribute('aria-pressed', String(!!j.value)); } });
+  document.querySelectorAll('[data-reset]').forEach(el => el.onclick = async () => { const j = await call('DELETE', '/admin/api/setting', {key: el.dataset.reset, scope: el.dataset.scope}); if (j.ok) location.reload(); else toast(j.error); });
+  document.querySelectorAll('[data-resetall]').forEach(el => el.onclick = async () => { if (!confirm('Reset every setting in this scope?')) return; await call('POST', '/admin/api/settings/reset', {scope: el.dataset.resetall}); location.reload(); });
+  document.querySelectorAll('[data-macro]').forEach(el => el.addEventListener('change', async () => {
+    const j = await call('PATCH', '/admin/api/macro', {profile_id: {{ pv }}, field: el.dataset.macro, value: el.value}); mark(el, j.ok, j.error); }));
+  document.querySelectorAll('.sw[data-cap]').forEach(el => el.onclick = async () => {
+    const on = !el.classList.contains('on'); const j = await call('PATCH', '/admin/api/capability', {profile_id: +el.dataset.pid, key: el.dataset.cap, on});
+    if (j.ok) el.classList.toggle('on', on); else toast(j.error); });
+  document.querySelectorAll('.sw[data-ml]').forEach(el => el.onclick = async () => {
+    const on = !el.classList.contains('on'); const j = await call('PATCH', '/admin/api/ml/consent', {profile_id: +el.dataset.pid, [el.dataset.ml]: on});
+    if (j.ok) el.classList.toggle('on', on); else toast(j.error); });
+  const bf = document.getElementById('ml-backfill');
+  if (bf) bf.onclick = async () => { bf.disabled = true; const j = await call('POST', '/admin/api/ml/backfill'); toast(j.ok ? 'Rebuilt ' + j.n + ' rows' : j.error); setTimeout(()=>location.reload(), 900); };
+})();
+</script>
+{% endblock %}

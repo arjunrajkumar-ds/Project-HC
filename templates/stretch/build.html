@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit routine' if r else 'New routine' }} · Stretch{% endblock %}
+{% block body_class %}pandora{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">
+<style>
+.bd-in { width:100%; background:var(--panel-soft); border:1px solid var(--border); border-radius:10px; color:var(--text-strong);
+         padding:12px; font:600 17px var(--font-sans, Inter); }
+.bd-row { display:grid; grid-template-columns:20px 1fr auto auto 28px; gap:8px; align-items:center; padding:10px 0; border-top:1px solid var(--border);
+          background:var(--panel); touch-action:pan-y; }
+.bd-row:first-child { border-top:0; }
+.bd-row.drag { opacity:.6; box-shadow:var(--elev-3); }
+.bd-h { cursor:grab; color:var(--dimmer); font-size:14px; text-align:center; touch-action:none; user-select:none; }
+.bd-n { font-size:13.5px; color:var(--text-strong); line-height:1.25; }
+.bd-n small { display:block; font-family:var(--font-mono); font-size:9px; color:var(--dim); letter-spacing:.04em; }
+.bd-step { display:flex; align-items:center; border:1px solid var(--border); border-radius:999px; overflow:hidden; }
+.bd-step button { width:28px; height:30px; border:0; background:transparent; color:var(--muted); font-size:15px; cursor:pointer; }
+.bd-step span { min-width:38px; text-align:center; font-family:var(--font-mono); font-size:12px; color:var(--stretch-ink); font-variant-numeric:tabular-nums; }
+.bd-step.rest span { color:var(--dim); min-width:30px; }
+.bd-x { border:0; background:transparent; color:var(--dimmer); font-size:16px; cursor:pointer; }
+.bd-foot { position:sticky; bottom:calc(var(--nav-h,58px) + var(--sab,0px)); background:linear-gradient(transparent, var(--bg) 30%);
+           padding:20px 0 10px; display:flex; align-items:center; gap:10px; }
+.bd-foot .tot { font-family:var(--font-mono); font-size:15px; color:var(--stretch-ink); }
+.bd-foot .warn { font-family:var(--font-mono); font-size:9px; color:var(--waiting); letter-spacing:.06em; }
+.bd-foot .st-btn { margin-left:auto; }
+.lib { position:fixed; inset:0; z-index:500; background:var(--scrim); display:none; align-items:flex-end; justify-content:center; }
+.lib.on { display:flex; }
+.lib .in { width:100%; max-width:560px; background:var(--panel); border-radius:18px 18px 0 0; padding:16px 16px calc(var(--sab,0px) + 16px);
+           height:82vh; display:flex; flex-direction:column; }
+.lib-list { overflow:auto; flex:1; margin-top:10px; }
+.lib-it { display:flex; align-items:center; gap:10px; padding:11px 2px; border-top:1px solid var(--border); cursor:pointer; }
+.lib-it:active { background:var(--panel-soft); }
+.lib-it .t { margin-left:auto; font-family:var(--font-mono); font-size:11px; color:var(--dim); }
+.lib-q { width:100%; background:var(--panel-soft); border:1px solid var(--border); border-radius:999px; color:var(--text); padding:10px 14px; font:14px var(--font-sans, Inter); }
+.lib-form label { display:block; font-family:var(--font-mono); font-size:9px; letter-spacing:.12em; color:var(--dim); text-transform:uppercase; margin:12px 0 6px; }
+.lib-form input, .lib-form select, .lib-form textarea { width:100%; background:var(--panel-soft); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:10px; font:14px var(--font-sans, Inter); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="st-wrap">
+  <a class="st-back" href="{{ url_for('stretch.preview', slug=r.slug) if r else url_for('stretch.hub') }}">‹ {{ 'routine' if r else 'stretch' }}</a>
+  <input class="bd-in" id="bd-name" placeholder="Routine name" value="{{ r.name if r else '' }}" maxlength="60">
+  <div class="st-sect">Type</div>
+  <div class="st-seg" id="bd-type">{% for k in ['warmup', 'cooldown', 'recovery', 'custom'] %}<button type="button" data-v="{{ k }}" class="{{ 'on' if (r.type if r else 'custom') == k }}">{{ TYPE_LABEL[k] }}</button>{% endfor %}</div>
+  <div class="st-sect">Steps<span class="r" id="bd-n"></span></div>
+  <div class="st-card" style="padding:0 12px" id="bd-list"></div>
+  <div class="st-actions"><button class="st-btn ghost wide" id="bd-add" type="button">+ Add stretch</button></div>
+  {% if r %}<div class="st-actions" style="margin-top:6px"><button class="st-btn ghost sm" id="bd-del" type="button" style="color:var(--red);border-color:rgba(201,112,100,.35)">Archive routine</button></div>{% endif %}
+  <div class="bd-foot"><span class="tot" id="bd-tot">0:00</span><span class="warn" id="bd-warn"></span><button class="st-btn" id="bd-save" type="button">Save</button></div>
+</div>
+
+<div class="lib" id="lib"><div class="in">
+  <div style="display:flex;gap:8px;align-items:center"><input class="lib-q" id="lib-q" placeholder="Search stretches"><button class="st-btn ghost sm" id="lib-new" type="button">+ New</button></div>
+  <div class="st-chips" id="lib-area" style="margin-top:10px"><button class="st-chip on" data-v="">All</button>{% for a in areas %}<button class="st-chip" data-v="{{ a.slug }}">{{ a.label }}</button>{% endfor %}</div>
+  <div class="lib-list" id="lib-list"></div>
+  <form class="lib-form" id="lib-form" hidden>
+    <label>Name</label><input name="name" required maxlength="60">
+    <label>Position</label><select name="position">{% for p in ['standing','kneeling','seated','supine','prone','quadruped'] %}<option>{{ p }}</option>{% endfor %}</select>
+    <label>Kind</label><select name="kind"><option>static</option><option>dynamic</option></select>
+    <label>Primary area</label><select name="a1">{% for a in areas %}<option value="{{ a.slug }}">{{ a.label }}</option>{% endfor %}</select>
+    <label>Secondary area</label><select name="a2"><option value="">—</option>{% for a in areas %}<option value="{{ a.slug }}">{{ a.label }}</option>{% endfor %}</select>
+    <label>Default hold (s)</label><input name="default_s" type="number" min="5" max="300" value="30" inputmode="numeric">
+    <label><input type="checkbox" name="sided" style="width:auto;vertical-align:-2px"> One side at a time (adds L and R)</label>
+    <label>Cue</label><textarea name="cue" rows="2" maxlength="200"></textarea>
+    <div class="st-actions"><button class="st-btn ghost" type="button" id="lib-cancel">Cancel</button><button class="st-btn" type="submit">Add</button></div>
+  </form>
+</div></div>
+<div class="st-toast" id="toast"></div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function(){
+  const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const RID = {{ r.id if r else 'null' }};
+  let MOVES = {{ moves | tojson }};
+  const AREAS = Object.fromEntries({{ areas | tojson }}.map(a => [a.slug, a.label]));
+  const byId = () => Object.fromEntries(MOVES.map(m => [m.id, m]));
+  let steps = ({{ (r.steps if r else []) | tojson }}).map(s => ({move_id: s.move_id, side: s.side, duration_s: s.duration_s, rest_s: s.rest_s, link: s.side !== 'both'}));
+  const $ = id => document.getElementById(id);
+  const mmss = s => Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'), 2200); };
+  let dirty = false; addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  function render(){
+    const M = byId();
+    $('bd-list').innerHTML = steps.map((s, i) => { const m = M[s.move_id] || {name:'?'};
+      return `<div class="bd-row" data-i="${i}"><span class="bd-h" data-h>⋮⋮</span>
+        <div class="bd-n">${m.name}${s.side!=='both'?` <span class="st-side">${s.side}</span>`:''}<small>${(m.areas||[]).filter(a=>a.weight>=1).map(a=>AREAS[a.area]).join(' · ').toUpperCase()} · ${(m.position||'').toUpperCase()}</small></div>
+        <div class="bd-step"><button data-d="-5">−</button><span>${mmss(s.duration_s)}</span><button data-d="5">+</button></div>
+        <div class="bd-step rest"><button data-r="-5">−</button><span>${s.rest_s}s</span><button data-r="5">+</button></div>
+        <button class="bd-x" data-x aria-label="Remove">×</button></div>`; }).join('') || '<p class="st-sub" style="padding:14px 0;margin:0;text-align:center">No steps yet</p>';
+    let tot = 0, chg = 0, prev = null;
+    steps.forEach(s => { tot += s.duration_s + s.rest_s; const p = (M[s.move_id]||{}).position; if (prev && p !== prev && (p==='standing' || prev==='standing')) chg++; prev = p; });
+    $('bd-tot').textContent = mmss(tot); $('bd-n').textContent = steps.length;
+    $('bd-warn').textContent = chg >= 3 ? 'LOTS OF UP-AND-DOWN · REORDER?' : '';
+  }
+  function bump(i, key, d){
+    const s = steps[i], lim = key==='duration_s' ? [5,300] : [0,60];
+    const v = Math.max(lim[0], Math.min(lim[1], s[key] + d));
+    s[key] = v;
+    // linked L/R pair shares a duration
+    if (key==='duration_s' && s.link){ const j = s.side==='L' ? i+1 : i-1; const o = steps[j]; if (o && o.move_id===s.move_id && o.link) o.duration_s = v; }
+    dirty = true; render();
+  }
+  $('bd-list').addEventListener('click', e => {
+    const row = e.target.closest('.bd-row'); if (!row) return; const i = +row.dataset.i;
+    const b = e.target.closest('button'); if (!b) return;
+    const big = e.detail === 0 ? 1 : 1;
+    if (b.dataset.d) bump(i, 'duration_s', +b.dataset.d * big);
+    else if (b.dataset.r) bump(i, 'rest_s', +b.dataset.r);
+    else if (b.hasAttribute('data-x')) { steps.splice(i, 1); dirty = true; render(); }
+  });
+  // long-press ± = 15 s steps
+  let lpT = 0; $('bd-list').addEventListener('pointerdown', e => { const b = e.target.closest('[data-d]'); if (!b) return;
+    lpT = setInterval(() => { const i = +b.closest('.bd-row').dataset.i; bump(i, 'duration_s', Math.sign(+b.dataset.d) * 15); }, 380); });
+  ['pointerup','pointerleave','pointercancel'].forEach(t => $('bd-list').addEventListener(t, () => clearInterval(lpT)));
+
+  // drag to reorder (handle)
+  let drag = null;
+  $('bd-list').addEventListener('pointerdown', e => { if (!e.target.closest('[data-h]')) return; const row = e.target.closest('.bd-row');
+    drag = {i: +row.dataset.i, row, y0: e.clientY}; row.classList.add('drag'); row.setPointerCapture(e.pointerId); });
+  $('bd-list').addEventListener('pointermove', e => { if (!drag) return;
+    const rows = [...$('bd-list').querySelectorAll('.bd-row')];
+    const tgt = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY > b.top && e.clientY < b.bottom; });
+    if (tgt && +tgt.dataset.i !== drag.i){ const j = +tgt.dataset.i; const [m] = steps.splice(drag.i, 1); steps.splice(j, 0, m); drag.i = j; dirty = true; render();
+      drag.row = $('bd-list').querySelector(`.bd-row[data-i="${j}"]`); drag.row.classList.add('drag'); } });
+  addEventListener('pointerup', () => { if (drag){ drag.row && drag.row.classList.remove('drag'); drag = null; } });
+
+  document.querySelectorAll('#bd-type button').forEach(b => b.onclick = () => { document.querySelectorAll('#bd-type button').forEach(x => x.classList.toggle('on', x===b)); dirty = true; });
+
+  // library sheet
+  let area = '';
+  function renderLib(){
+    const q = $('lib-q').value.trim().toLowerCase();
+    $('lib-list').innerHTML = MOVES.filter(m => (!area || (m.areas||[]).some(a=>a.area===area)) && (!q || m.name.toLowerCase().includes(q)))
+      .map(m => `<div class="lib-it" data-id="${m.id}"><div><div class="bd-n">${m.name}${m.sided?' <span class="st-side">L/R</span>':''}<small>${(m.areas||[]).filter(a=>a.weight>=1).map(a=>AREAS[a.area]).join(' · ').toUpperCase()} · ${m.position.toUpperCase()} · ${m.kind.toUpperCase()}</small></div></div><span class="t">${mmss(m.default_s)}</span></div>`).join('');
+  }
+  function addMove(m){
+    if (m.sided) { steps.push({move_id:m.id, side:'L', duration_s:m.default_s, rest_s:5, link:true}, {move_id:m.id, side:'R', duration_s:m.default_s, rest_s:5, link:true}); }
+    else steps.push({move_id:m.id, side:'both', duration_s:m.default_s, rest_s:5});
+    dirty = true; render(); $('lib').classList.remove('on'); toast('Added ' + m.name);
+  }
+  $('bd-add').onclick = () => { $('lib-form').hidden = true; $('lib-list').hidden = false; renderLib(); $('lib').classList.add('on'); setTimeout(()=>$('lib-q').focus(), 50); };
+  $('lib').onclick = e => { if (e.target.id === 'lib') $('lib').classList.remove('on'); };
+  $('lib-q').oninput = renderLib;
+  document.querySelectorAll('#lib-area .st-chip').forEach(b => b.onclick = () => { document.querySelectorAll('#lib-area .st-chip').forEach(x=>x.classList.toggle('on', x===b)); area = b.dataset.v; renderLib(); });
+  $('lib-list').onclick = e => { const it = e.target.closest('.lib-it'); if (it) addMove(byId()[+it.dataset.id]); };
+  $('lib-new').onclick = () => { $('lib-list').hidden = true; $('lib-form').hidden = false; $('lib-form').name.value = $('lib-q').value; };
+  $('lib-cancel').onclick = () => { $('lib-form').hidden = true; $('lib-list').hidden = false; };
+  $('lib-form').onsubmit = async e => { e.preventDefault(); const f = e.target;
+    const body = {name:f.name.value, position:f.position.value, kind:f.kind.value, default_s:+f.default_s.value, sided:f.sided.checked, cue:f.cue.value, areas:[f.a1.value, f.a2.value].filter(Boolean)};
+    const j = await fetch('/stretch/api/move', {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF}, body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>null);
+    if (j && j.ok){ MOVES.push(j.move); addMove(j.move); f.reset(); } else toast((j && j.error) || 'Could not save'); };
+
+  $('bd-save').onclick = async () => {
+    const body = {name:$('bd-name').value, type:document.querySelector('#bd-type .on')?.dataset.v || 'custom',
+                  steps: steps.map(s => ({move_id:s.move_id, side:s.side, duration_s:s.duration_s, rest_s:s.rest_s}))};
+    const j = await fetch('/stretch/api/routine' + (RID ? '/' + RID : ''), {method: RID ? 'PUT' : 'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF}, body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>null);
+    if (j && j.ok){ dirty = false; location.href = j.url; } else toast((j && j.error) || 'Could not save');
+  };
+  if ($('bd-del')) $('bd-del').onclick = async () => { if (!confirm('Archive this routine?')) return;
+    const j = await fetch('/stretch/api/routine/' + RID, {method:'DELETE', headers:{'X-CSRF-Token':CSRF}}).then(r=>r.json()); if (j.ok){ dirty = false; location.href = j.url; } };
+  render();
+})();
+</script>
+{% endblock %}

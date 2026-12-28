@@ -27,7 +27,10 @@
         <div class="week-day{% if day.active %} active{% endif %}{% if day.is_today %} today{% endif %}">
             <span class="week-day-name">{{ day.day_short }}</span>
             <span class="week-day-num">{{ day.day_num }}</span>
-            <span class="week-dot"{% if not day.active %} style="visibility:hidden"{% endif %}></span>
+            <span style="display:flex;gap:3px;align-items:center;height:9px">{# STRETCH-MODULE strip #}
+              <span class="week-dot"{% if not day.active %} style="{{ 'display:none' if day.stretch else 'visibility:hidden' }}"{% endif %}></span>
+              {% if day.stretch %}<svg width="9" height="9" style="color:#cdd6e0" aria-label="Stretch {{ day.stretch.minutes }} min"><use href="#ico-stretch"/></svg>{% endif %}
+            </span>
         </div>
         {% endfor %}
     </div>

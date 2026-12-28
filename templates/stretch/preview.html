@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}{{ r.name }} · Stretch{% endblock %}
+{% block body_class %}pandora{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">{% endblock %}
+{% macro mmss(s) %}{{ '%d:%02d' | format(s // 60, s % 60) }}{% endmacro %}
+{% block content %}
+<div class="st-wrap">
+  <a class="st-back" href="{{ url_for('stretch.hub') }}">‹ stretch</a>
+  <div class="st-h"><h1>{{ r.name }}</h1></div>
+  <p class="st-sub"><span id="pv-total" style="font-family:var(--font-mono);color:var(--stretch-ink)">{{ mmss(r.total_s) }}</span>
+    · {{ r.n_moves }} stretches · {{ TYPE_LABEL[r.type] }}</p>
+
+  <div class="st-sect">Hold length</div>
+  <div class="st-seg" id="pv-seg">
+    {% for lbl, v in [('Short', 0.75), ('Standard', 1.0), ('Long', 1.25), ('Longer', 1.5)] %}
+    <button type="button" data-m="{{ v }}" class="{{ 'on' if (cfg.hold_multiplier - v)|abs < 0.01 }}">{{ lbl }}</button>{% endfor %}
+  </div>
+  {% if not cfg.scale_dynamic %}<p class="st-eyebrow" style="margin:8px 2px 0">Dynamic drills keep their time</p>{% endif %}
+
+  {% if cfg.ask_tightness %}
+  <div class="st-sect">How tight right now?</div>
+  <div class="st-card" id="pre-rate">
+    {% for a in r.target_areas %}<div class="st-rate" data-area="{{ a }}"><span class="l">{{ areas[a] }}</span>
+      <div class="st-dots">{% for i in range(1,6) %}<button type="button" data-v="{{ i }}">{{ i }}</button>{% endfor %}</div></div>{% endfor %}
+    <div class="st-scale"><span>Tight</span><span>Loose</span></div>
+  </div>
+  {% endif %}
+
+  <div class="st-actions">
+    <button class="st-btn wide" id="pv-start" type="button">Start</button>
+  </div>
+  <div class="st-actions" style="margin-top:8px">
+    {% if r.is_preset %}<button class="st-btn ghost sm" id="pv-dup" type="button">Duplicate &amp; edit</button>
+    {% else %}<a class="st-btn ghost sm" href="{{ url_for('stretch.build', rid=r.id) }}">Edit</a>{% endif %}
+  </div>
+
+  <div class="st-sect">Steps<span class="r">{{ r.steps|length }}</span></div>
+  <div class="st-card" style="padding:2px 14px">
+    {% for s in r.steps %}
+      {% if s.position_change %}<div class="st-floor">{{ '↓ to the mat' if s.to_floor else ('↑ stand up' if s.position == 'standing' else '→ ' ~ s.position) }}</div>{% endif %}
+      <div class="st-step">
+        <span class="o">{{ loop.index }}</span>
+        <div><div class="n">{{ s.name }}{% if s.side != 'both' %}<span class="st-side">{{ s.side }}</span>{% endif %}</div>
+          <div class="a">{{ (s.areas | map(attribute='area') | map('replace','_',' ') | join(' · ')) | upper }}{% if s.kind == 'dynamic' %} · DYNAMIC{% endif %}</div></div>
+        <span class="d" data-base="{{ base.steps[loop.index0].duration_s }}" data-kind="{{ s.kind }}" data-rest="{{ s.rest_s }}">{{ mmss(s.hold_s) }}</span>
+      </div>
+    {% endfor %}
+  </div>
+
+  <details class="st-card" style="margin-top:14px"><summary class="st-eyebrow" style="cursor:pointer">Safety</summary>
+    <p style="font-size:13px;color:var(--muted);line-height:1.5;margin:10px 0 0">Stretch to mild tension, never pain. Breathe out to sink deeper.
+      Skip anything sharp, numb or tingling. Warm-up is dynamic on purpose — long static holds right before sparring cost a little power.
+      Neck work stays slow and unloaded; skip it after any head knock.</p></details>
+</div>
+<div class="st-toast" id="toast"></div>
+<script>
+(function(){
+  const RID = {{ r.id }}, SCALE_DYN = {{ 'true' if cfg.scale_dynamic else 'false' }};
+  const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  let mult = {{ cfg.hold_multiplier }};
+  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'), 2200); };
+  const mmss = s => Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+  const hold = (d, kind) => (kind==='dynamic' && !SCALE_DYN) ? d : Math.max(10, Math.min(300, Math.round(d*mult/5)*5));
+  function recompute(){
+    let tot = 0;
+    document.querySelectorAll('.st-step .d').forEach(el => {
+      const h = hold(+el.dataset.base, el.dataset.kind); el.textContent = mmss(h); tot += h + (+el.dataset.rest);
+    });
+    document.getElementById('pv-total').textContent = mmss(tot);
+  }
+  document.querySelectorAll('#pv-seg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#pv-seg button').forEach(x => x.classList.toggle('on', x===b));
+    mult = +b.dataset.m; recompute();
+  });
+  document.querySelectorAll('.st-dots').forEach(row => row.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const on = !b.classList.contains('on'); row.querySelectorAll('button').forEach(x=>x.classList.remove('on')); if(on) b.classList.add('on');
+  }));
+  const post = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF}, body:JSON.stringify(body||{})}).then(r=>r.json());
+  document.getElementById('pv-start').onclick = async e => {
+    e.target.disabled = true;
+    const pre = {}; document.querySelectorAll('#pre-rate .st-rate').forEach(r => { const on = r.querySelector('.on'); if(on) pre[r.dataset.area] = +on.dataset.v; });
+    const j = await post('/stretch/api/session', {routine_id:RID, multiplier:mult, pre, client_id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}).catch(()=>null);
+    if(j && j.ok) location.href = j.url; else { e.target.disabled = false; toast((j && j.error) || 'Could not start'); }
+  };
+  const dup = document.getElementById('pv-dup');
+  if(dup) dup.onclick = async () => { const j = await post('/stretch/api/routine/'+RID+'/duplicate'); if(j.ok) location.href = j.url; else toast(j.error); };
+})();
+</script>
+{% endblock %}

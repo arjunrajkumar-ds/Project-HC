@@ -1,0 +1,1060 @@
+{
+ "version": 1,
+ "source": "artifacts/muay-thai-stretch-research.md (26 Dec 2026)",
+ "areas": [
+  [
+   "neck",
+   "Neck"
+  ],
+  [
+   "shoulders",
+   "Shoulders"
+  ],
+  [
+   "t_spine",
+   "T-spine"
+  ],
+  [
+   "lats",
+   "Lats"
+  ],
+  [
+   "wrists",
+   "Wrists"
+  ],
+  [
+   "lower_back",
+   "Lower back"
+  ],
+  [
+   "hip_flexors",
+   "Hip flexors"
+  ],
+  [
+   "glutes",
+   "Glutes"
+  ],
+  [
+   "adductors",
+   "Adductors"
+  ],
+  [
+   "hamstrings",
+   "Hamstrings"
+  ],
+  [
+   "quads",
+   "Quads"
+  ],
+  [
+   "calves_ankles",
+   "Calves & ankles"
+  ]
+ ],
+ "moves": [
+  {
+   "slug": "jump_rope_light_skip",
+   "name": "Jump rope / light skip",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 90,
+   "cue": "Light bounces on the balls of the feet. Raise your heart rate gradually.",
+   "areas": [
+    [
+     "calves_ankles",
+     1
+    ]
+   ],
+   "area_text": "calves, ankles, whole body"
+  },
+  {
+   "slug": "ankle_rocks_knee_to_wall_motion",
+   "name": "Ankle rocks (knee-to-wall motion)",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Staggered stance. Drive the knee over the toes and keep the heel down. Rock in and out.",
+   "areas": [
+    [
+     "calves_ankles",
+     1
+    ]
+   ],
+   "area_text": "ankles, calves"
+  },
+  {
+   "slug": "arm_circles_cross_body_swings",
+   "name": "Arm circles + cross-body swings",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 30,
+   "cue": "Small circles growing bigger, then hug and open the arms.",
+   "areas": [
+    [
+     "shoulders",
+     1
+    ]
+   ],
+   "area_text": "shoulders, chest"
+  },
+  {
+   "slug": "neck_cars_slow_circles",
+   "name": "Neck CARs (slow circles)",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 30,
+   "cue": "Slow controlled half-circles, chin tucked. No force.",
+   "areas": [
+    [
+     "neck",
+     1
+    ]
+   ],
+   "area_text": "neck"
+  },
+  {
+   "slug": "wrist_circles_rocks",
+   "name": "Wrist circles + rocks",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 30,
+   "cue": "Interlace the fingers and circle, then gently rock the palms forward and back.",
+   "areas": [
+    [
+     "wrists",
+     1
+    ]
+   ],
+   "area_text": "wrists, forearms"
+  },
+  {
+   "slug": "thoracic_rotations_standing_guard_up",
+   "name": "Thoracic rotations (standing, guard up)",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 30,
+   "cue": "Hips square, rotate the ribs left and right as if slipping punches.",
+   "areas": [
+    [
+     "t_spine",
+     1
+    ]
+   ],
+   "area_text": "thoracic spine, obliques"
+  },
+  {
+   "slug": "leg_swings_front_to_back",
+   "name": "Leg swings front-to-back",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Hold a wall or post. Swing the leg like a pendulum, growing gradually. Tall torso.",
+   "areas": [
+    [
+     "hamstrings",
+     1
+    ],
+    [
+     "hip_flexors",
+     0.5
+    ]
+   ],
+   "area_text": "hamstrings, hip flexors"
+  },
+  {
+   "slug": "leg_swings_side_to_side",
+   "name": "Leg swings side-to-side",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Face the wall and swing across the body and out, toes forward.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ]
+   ],
+   "area_text": "adductors, abductors"
+  },
+  {
+   "slug": "walking_lunge_with_rotation",
+   "name": "Walking lunge with rotation",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 45,
+   "cue": "Lunge, then rotate the torso over the front leg. Alternate sides.",
+   "areas": [
+    [
+     "hip_flexors",
+     1
+    ],
+    [
+     "glutes",
+     0.5
+    ],
+    [
+     "t_spine",
+     0.5
+    ]
+   ],
+   "area_text": "hip flexors, glutes, T-spine"
+  },
+  {
+   "slug": "hip_openers_gate_swings_knee_circles",
+   "name": "Hip openers / gate swings (knee circles)",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Lift the knee, then open it out and around, then reverse. Rehearses the kick chamber.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ],
+    [
+     "glutes",
+     0.5
+    ]
+   ],
+   "area_text": "hip rotators, adductors"
+  },
+  {
+   "slug": "cossack_squat_shifts",
+   "name": "Cossack squat shifts",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 45,
+   "cue": "Wide stance. Shift side to side with the straight leg's toes up and the chest proud.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ],
+    [
+     "calves_ankles",
+     0.5
+    ]
+   ],
+   "area_text": "adductors, ankles"
+  },
+  {
+   "slug": "teep_kick_rehearsal_50_speed",
+   "name": "Teep & kick rehearsal (50% speed)",
+   "position": "standing",
+   "kind": "dynamic",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Slow teeps and roundhouses, pivoting on the ball of the foot. Build to 70%.",
+   "areas": [
+    [
+     "hip_flexors",
+     1.0
+    ],
+    [
+     "adductors",
+     0.5
+    ],
+    [
+     "hamstrings",
+     0.5
+    ]
+   ],
+   "area_text": "full kick chain"
+  },
+  {
+   "slug": "standing_quad_stretch",
+   "name": "Standing quad stretch",
+   "position": "standing",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Heel to glute, knees together, tuck the pelvis.",
+   "areas": [
+    [
+     "quads",
+     1
+    ],
+    [
+     "hip_flexors",
+     0.5
+    ]
+   ],
+   "area_text": "quads, hip flexors"
+  },
+  {
+   "slug": "standing_calf_stretch_wall",
+   "name": "Standing calf stretch (wall)",
+   "position": "standing",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Back leg straight, heel down, lean in.",
+   "areas": [
+    [
+     "calves_ankles",
+     1
+    ]
+   ],
+   "area_text": "calves, Achilles"
+  },
+  {
+   "slug": "doorway_wall_chest_shoulder_stretch",
+   "name": "Doorway/wall chest & shoulder stretch",
+   "position": "standing",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Forearm on the wall at shoulder height, then turn the body away.",
+   "areas": [
+    [
+     "shoulders",
+     1
+    ]
+   ],
+   "area_text": "pecs, front delts"
+  },
+  {
+   "slug": "upper_trap_neck_side_stretch",
+   "name": "Upper trap / neck side stretch",
+   "position": "standing",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 30,
+   "cue": "Ear toward the shoulder, opposite shoulder down. The hand only rests on the head.",
+   "areas": [
+    [
+     "neck",
+     1
+    ]
+   ],
+   "area_text": "neck, upper traps"
+  },
+  {
+   "slug": "wrist_flexor_extensor_stretch",
+   "name": "Wrist flexor/extensor stretch",
+   "position": "standing",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 30,
+   "cue": "Arm straight. Gently draw the fingers back, then curl them down. 15 s each way.",
+   "areas": [
+    [
+     "wrists",
+     1
+    ]
+   ],
+   "area_text": "forearms (wrapped hands, clinch grips)"
+  },
+  {
+   "slug": "half_kneeling_hip_flexor_stretch",
+   "name": "Half-kneeling hip flexor stretch",
+   "position": "kneeling",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 45,
+   "cue": "Squeeze the back glute, tuck the pelvis, shift forward slightly. Arm overhead optional.",
+   "areas": [
+    [
+     "hip_flexors",
+     1
+    ]
+   ],
+   "area_text": "hip flexors, psoas"
+  },
+  {
+   "slug": "half_kneeling_hamstring_stretch",
+   "name": "Half-kneeling hamstring stretch",
+   "position": "kneeling",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 45,
+   "cue": "Front leg straight, toes up. Hinge at the hips with a flat back.",
+   "areas": [
+    [
+     "hamstrings",
+     1
+    ]
+   ],
+   "area_text": "hamstrings"
+  },
+  {
+   "slug": "seated_butterfly",
+   "name": "Seated butterfly",
+   "position": "seated",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 45,
+   "cue": "Soles together, tall spine, gently hinge forward.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ]
+   ],
+   "area_text": "adductors, groin"
+  },
+  {
+   "slug": "supine_figure_4",
+   "name": "Supine figure-4",
+   "position": "supine",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 45,
+   "cue": "Ankle over the opposite knee, pull the thigh toward the chest.",
+   "areas": [
+    [
+     "glutes",
+     1
+    ]
+   ],
+   "area_text": "glutes, piriformis"
+  },
+  {
+   "slug": "supine_twist",
+   "name": "Supine twist",
+   "position": "supine",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 45,
+   "cue": "Knees to one side, shoulders flat, breathe slowly.",
+   "areas": [
+    [
+     "t_spine",
+     1
+    ],
+    [
+     "lower_back",
+     1
+    ],
+    [
+     "glutes",
+     0.5
+    ]
+   ],
+   "area_text": "T-spine, lower back, glutes"
+  },
+  {
+   "slug": "child_s_pose_with_side_reach",
+   "name": "Child's pose with side reach",
+   "position": "quadruped",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 60,
+   "cue": "Sit back, walk the hands left for 20 s, right for 20 s, then centre. Long exhales.",
+   "areas": [
+    [
+     "lats",
+     1
+    ],
+    [
+     "shoulders",
+     0.5
+    ],
+    [
+     "lower_back",
+     0.5
+    ]
+   ],
+   "area_text": "lats, shoulders, back"
+  },
+  {
+   "slug": "cat_cow",
+   "name": "Cat-cow",
+   "position": "quadruped",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 45,
+   "cue": "On all fours, arch and round slowly with the breath.",
+   "areas": [
+    [
+     "lower_back",
+     1
+    ],
+    [
+     "t_spine",
+     0.5
+    ]
+   ],
+   "area_text": "spine"
+  },
+  {
+   "slug": "thread_the_needle",
+   "name": "Thread-the-needle",
+   "position": "quadruped",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 45,
+   "cue": "From all fours, slide the arm under and rest the shoulder down, then open up.",
+   "areas": [
+    [
+     "t_spine",
+     1
+    ],
+    [
+     "shoulders",
+     0.5
+    ]
+   ],
+   "area_text": "thoracic rotation, rear shoulder"
+  },
+  {
+   "slug": "quadruped_wrist_stretch_series",
+   "name": "Quadruped wrist stretch series",
+   "position": "quadruped",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 60,
+   "cue": "Fingers forward, then sideways, then back. Rock gently.",
+   "areas": [
+    [
+     "wrists",
+     1
+    ]
+   ],
+   "area_text": "wrists, forearms"
+  },
+  {
+   "slug": "adductor_rock_backs_frog_rocks",
+   "name": "Adductor rock-backs (frog rocks)",
+   "position": "quadruped",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 60,
+   "cue": "Knees wide on all fours, rock the hips back and forth slowly.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ]
+   ],
+   "area_text": "adductors"
+  },
+  {
+   "slug": "low_lunge_hip_flexor_couch_style_option",
+   "name": "Low lunge hip flexor (couch-style option)",
+   "position": "kneeling",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 60,
+   "cue": "Back knee down, glute squeezed. Advanced: back foot up on a wall/couch.",
+   "areas": [
+    [
+     "hip_flexors",
+     1
+    ],
+    [
+     "quads",
+     1
+    ]
+   ],
+   "area_text": "hip flexors, quads"
+  },
+  {
+   "slug": "half_split_hamstring",
+   "name": "Half split (hamstring)",
+   "position": "kneeling",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 60,
+   "cue": "From the lunge, shift the hips back with the front leg straight. Hinge, don't round.",
+   "areas": [
+    [
+     "hamstrings",
+     1
+    ],
+    [
+     "calves_ankles",
+     0.5
+    ]
+   ],
+   "area_text": "hamstrings, calves"
+  },
+  {
+   "slug": "90_90_hip_switches",
+   "name": "90/90 hip switches",
+   "position": "seated",
+   "kind": "dynamic",
+   "sided": 0,
+   "default_s": 60,
+   "cue": "Both knees at 90\u00b0, rotate the knees side to side, torso tall.",
+   "areas": [
+    [
+     "glutes",
+     1
+    ],
+    [
+     "adductors",
+     0.5
+    ]
+   ],
+   "area_text": "hip internal/external rotation"
+  },
+  {
+   "slug": "90_90_hold_front_leg_lean",
+   "name": "90/90 hold \u2013 front-leg lean",
+   "position": "seated",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 60,
+   "cue": "Hinge over the front shin with a long spine.",
+   "areas": [
+    [
+     "glutes",
+     1
+    ]
+   ],
+   "area_text": "external rotators, glutes"
+  },
+  {
+   "slug": "pigeon_or_90_90_rear_leg_hold",
+   "name": "Pigeon (or 90/90 rear-leg hold)",
+   "position": "prone",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 60,
+   "cue": "Square the hips, fold forward gently.",
+   "areas": [
+    [
+     "glutes",
+     1
+    ],
+    [
+     "hip_flexors",
+     0.5
+    ]
+   ],
+   "area_text": "glutes, hip flexor of the back leg"
+  },
+  {
+   "slug": "seated_straddle_centre_split_prep",
+   "name": "Seated straddle (centre-split prep)",
+   "position": "seated",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 90,
+   "cue": "Legs wide, toes up, hinge forward from the hips. Contract-relax: press heels down 5 s, relax and deepen.",
+   "areas": [
+    [
+     "adductors",
+     1
+    ],
+    [
+     "hamstrings",
+     0.5
+    ]
+   ],
+   "area_text": "adductors, hamstrings"
+  },
+  {
+   "slug": "supine_hamstring_with_strap",
+   "name": "Supine hamstring with strap",
+   "position": "supine",
+   "kind": "static",
+   "sided": 1,
+   "default_s": 60,
+   "cue": "Lie down, strap on the foot, leg up straight, other leg long.",
+   "areas": [
+    [
+     "hamstrings",
+     1
+    ]
+   ],
+   "area_text": "hamstrings"
+  },
+  {
+   "slug": "supine_neck_release_diaphragmatic_breathing",
+   "name": "Supine neck release + diaphragmatic breathing",
+   "position": "supine",
+   "kind": "static",
+   "sided": 0,
+   "default_s": 90,
+   "cue": "Head rolls slowly side to side, then belly breathing, 4 s in / 6 s out.",
+   "areas": [
+    [
+     "neck",
+     1
+    ]
+   ],
+   "area_text": "neck, recovery"
+  }
+ ],
+ "routines": [
+  {
+   "slug": "mt_warmup",
+   "name": "Pre-Training Dynamic Warm-Up",
+   "type": "warmup",
+   "total_s": 690,
+   "steps": [
+    {
+     "move": "jump_rope_light_skip",
+     "side": "both",
+     "duration_s": 90,
+     "rest_s": 10
+    },
+    {
+     "move": "ankle_rocks_knee_to_wall_motion",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "ankle_rocks_knee_to_wall_motion",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "arm_circles_cross_body_swings",
+     "side": "both",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "neck_cars_slow_circles",
+     "side": "both",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "wrist_circles_rocks",
+     "side": "both",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "thoracic_rotations_standing_guard_up",
+     "side": "both",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "leg_swings_front_to_back",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "leg_swings_front_to_back",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "leg_swings_side_to_side",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "leg_swings_side_to_side",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "walking_lunge_with_rotation",
+     "side": "both",
+     "duration_s": 45,
+     "rest_s": 5
+    },
+    {
+     "move": "hip_openers_gate_swings_knee_circles",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "hip_openers_gate_swings_knee_circles",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "cossack_squat_shifts",
+     "side": "both",
+     "duration_s": 45,
+     "rest_s": 5
+    },
+    {
+     "move": "teep_kick_rehearsal_50_speed",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "teep_kick_rehearsal_50_speed",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    }
+   ]
+  },
+  {
+   "slug": "mt_cooldown",
+   "name": "Post-Training Static Cooldown",
+   "type": "cooldown",
+   "total_s": 870,
+   "steps": [
+    {
+     "move": "standing_quad_stretch",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "standing_quad_stretch",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "standing_calf_stretch_wall",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "standing_calf_stretch_wall",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "doorway_wall_chest_shoulder_stretch",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "doorway_wall_chest_shoulder_stretch",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "upper_trap_neck_side_stretch",
+     "side": "L",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "upper_trap_neck_side_stretch",
+     "side": "R",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "wrist_flexor_extensor_stretch",
+     "side": "both",
+     "duration_s": 30,
+     "rest_s": 5
+    },
+    {
+     "move": "half_kneeling_hip_flexor_stretch",
+     "side": "L",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "half_kneeling_hip_flexor_stretch",
+     "side": "R",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "half_kneeling_hamstring_stretch",
+     "side": "L",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "half_kneeling_hamstring_stretch",
+     "side": "R",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "seated_butterfly",
+     "side": "both",
+     "duration_s": 45,
+     "rest_s": 5
+    },
+    {
+     "move": "supine_figure_4",
+     "side": "L",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_figure_4",
+     "side": "R",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_twist",
+     "side": "L",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_twist",
+     "side": "R",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "child_s_pose_with_side_reach",
+     "side": "both",
+     "duration_s": 60,
+     "rest_s": 5
+    }
+   ]
+  },
+  {
+   "slug": "mt_recovery",
+   "name": "Flexibility & Recovery Session",
+   "type": "recovery",
+   "total_s": 1455,
+   "steps": [
+    {
+     "move": "cat_cow",
+     "side": "both",
+     "duration_s": 45,
+     "rest_s": 5
+    },
+    {
+     "move": "thread_the_needle",
+     "side": "L",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "thread_the_needle",
+     "side": "R",
+     "duration_s": 45,
+     "rest_s": 10
+    },
+    {
+     "move": "quadruped_wrist_stretch_series",
+     "side": "both",
+     "duration_s": 60,
+     "rest_s": 5
+    },
+    {
+     "move": "adductor_rock_backs_frog_rocks",
+     "side": "both",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "low_lunge_hip_flexor_couch_style_option",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "low_lunge_hip_flexor_couch_style_option",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "half_split_hamstring",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "half_split_hamstring",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "90_90_hip_switches",
+     "side": "both",
+     "duration_s": 60,
+     "rest_s": 5
+    },
+    {
+     "move": "90_90_hold_front_leg_lean",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "90_90_hold_front_leg_lean",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "pigeon_or_90_90_rear_leg_hold",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "pigeon_or_90_90_rear_leg_hold",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "seated_straddle_centre_split_prep",
+     "side": "both",
+     "duration_s": 90,
+     "rest_s": 10
+    },
+    {
+     "move": "seated_butterfly",
+     "side": "both",
+     "duration_s": 60,
+     "rest_s": 5
+    },
+    {
+     "move": "supine_hamstring_with_strap",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_hamstring_with_strap",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_twist",
+     "side": "L",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_twist",
+     "side": "R",
+     "duration_s": 60,
+     "rest_s": 10
+    },
+    {
+     "move": "supine_neck_release_diaphragmatic_breathing",
+     "side": "both",
+     "duration_s": 90,
+     "rest_s": 0
+    }
+   ]
+  }
+ ]
+}

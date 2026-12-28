@@ -1330,6 +1330,13 @@ def init_db():
 
     conn.commit()
     _init_swim_v2(conn)
+    # STRETCH-MODULE: settings registry + stretch tables/presets/capabilities
+    try:
+        from . import settings as _settings, stretch_db as _stretch_db
+        _settings.ensure_schema(conn)
+        _stretch_db.init_stretch(conn)
+    except Exception as _e:  # never block app start on the new module
+        print('stretch init skipped:', _e)
     conn.close()
 
 

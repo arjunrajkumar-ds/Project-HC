@@ -67,6 +67,53 @@ app.jinja_env.filters['fmt_date'] = _fmt_date
 app.register_blueprint(swim_bp)
 app.register_blueprint(pilates_bp)
 app.register_blueprint(mt_bp)
+# STRETCH-MODULE: stretch + admin blueprints (docs/PLAN-stretch-module.md)
+@app.before_request
+def _apply_live_settings():
+    # STRETCH-B2: Admin global settings → module globals (one query)
+    try:
+        from . import settings as _st_live
+        _st_live.apply_live()
+    except Exception as _e:
+        app.logger.warning('apply_live failed: %s', _e)
+from .stretch_routes import bp as stretch_bp
+from .admin_routes import bp as admin_bp
+app.register_blueprint(stretch_bp)
+app.register_blueprint(admin_bp)
+
+
+def _stretch_door_meta():
+    # STRETCH-MODULE: label for the Cardio → Stretch door
+    try:
+        from . import stretch_db as _sdb
+        from .gym_bank import training_today as _tt
+        _pid_ = session.get('profile_id', 1)
+        if get_workout_engine(_pid_) != 'scheme':
+            return ''
+        _d = _tt()
+        _x = _sdb.stretch_days(_pid_, _d, _d).get(_d)
+        return ('%s done · %d min' % (_x[-1]['name'].split(' ')[-1], _x[-1]['minutes'])) if _x else ''
+    except Exception:
+        return ''
+
+
+@app.context_processor
+def _inject_stretch_admin():
+    # STRETCH-MODULE: capability flags + window.CFG for every template
+    try:
+        from . import settings as _st
+        _pid_ = session.get('profile_id')
+        if not _pid_:
+            return {'has_stretch': False, 'has_admin': False, 'client_settings': {}}
+        _caps = get_profile_capabilities(_pid_)
+        _scheme = get_workout_engine(_pid_) == 'scheme'
+        return {'has_stretch': 'stretch' in _caps and _scheme,  # S11: Train door only for scheme
+                'has_stretch_any': 'stretch' in _caps, 'has_admin': 'admin' in _caps,
+                'stretch_door_meta': _stretch_door_meta() if ('stretch' in _caps and _scheme
+                                                              and request.path.startswith('/train')) else '',
+                'client_settings': _st.client_settings(_pid_)}
+    except Exception:
+        return {'has_stretch': False, 'has_admin': False, 'client_settings': {}}
 
 def _csrf_token():
     if 'csrf_token' not in session:
@@ -513,12 +560,13 @@ STREAK_MAX_GAP = 3
 PACE_WEEKS = 4
 
 
-def cycle_streak(days_desc, today, max_gap=STREAK_MAX_GAP):
+def cycle_streak(days_desc, today, max_gap=None):  # STRETCH-B2
     """{sessions, alive, last, keep_by} from training days (ISO, newest first).
 
     sessions: training days in the current run (each within max_gap days of the
     next). alive: the run can still continue (today is within max_gap of the
     last session). keep_by: the last day a session keeps it alive."""
+    max_gap = STREAK_MAX_GAP if max_gap is None else max_gap
     ds = sorted({date_type.fromisoformat(d) for d in days_desc if d and date_type.fromisoformat(d) <= today},
                 reverse=True)
     if not ds or (today - ds[0]).days > max_gap:
@@ -532,9 +580,10 @@ def cycle_streak(days_desc, today, max_gap=STREAK_MAX_GAP):
             'keep_by': (ds[0] + timedelta(days=max_gap)).isoformat()}
 
 
-def gym_pace(days_desc, monday, weeks=PACE_WEEKS):
+def gym_pace(days_desc, monday, weeks=None):  # STRETCH-B2
     """Average training days per week over the `weeks` full weeks before
     `monday`, or None when none of them has a session (no history to go on)."""
+    weeks = PACE_WEEKS if weeks is None else weeks
     start = monday - timedelta(days=7 * weeks)
     n = sum(1 for d in set(days_desc) if d and start <= date_type.fromisoformat(d) < monday)
     return round(n / weeks, 2) if n else None
@@ -644,15 +693,32 @@ def _home_week_metrics(profile_id, today, monday, goals, week_days, gym_days=Non
                  'cal_days': cal_hits, 'prot_days': prot_hits, 'days_elapsed': days_elapsed}
 
     if gym_days is not None:
-        streak = cycle_streak(gym_days, today)
+        # STRETCH-MODULE (S19): a qualifying stretch day keeps the gym streak alive.
+        _sdays = []
+        try:
+            from . import stretch_db as _sdb
+            if has_capability(profile_id, 'stretch'):
+                _sdays = list(_sdb.stretch_days(profile_id, (today - timedelta(days=400)).isoformat(),
+                                                today.isoformat(), streak_only=True).keys())
+        except Exception:
+            _sdays = []
+        _all_days = list(gym_days) + _sdays
+        streak = cycle_streak(_all_days, today)
         streak['days'] = streak['sessions']
-        streak['today'] = today.isoformat() in set(gym_days)
+        streak['today'] = today.isoformat() in set(_all_days)
     else:
         # Legacy (ladder) profiles: consecutive days with a gym session, back from today.
         gym_rows = db.execute(
             "SELECT DISTINCT date FROM sessions WHERE profile_id=? AND type='gym' ORDER BY date DESC LIMIT 400",
             (profile_id,)).fetchall()
         gym_dates = {r['date'] for r in gym_rows}
+        try:  # STRETCH-MODULE (S19, ladder)
+            from . import stretch_db as _sdb
+            if has_capability(profile_id, 'stretch'):
+                gym_dates |= set(_sdb.stretch_days(profile_id, (today - timedelta(days=400)).isoformat(),
+                                                   today.isoformat(), streak_only=True).keys())
+        except Exception:
+            pass
         streak_days = 0
         cur = today
         while cur.isoformat() in gym_dates:
@@ -1006,6 +1072,7 @@ def _home_v2_week(pid, today, monday, goals, week_days, weekly_goals, streak, gy
             ts = 'up' if d == today else 'rest'
         cell = {'date': wd['date'], 'day_short': wd['day_short'], 'day_num': wd['day_num'],
                 'is_today': d == today, 'cal': cs, 'prot': ps, 'acts': acts}
+        cell['stretch'] = wd.get('stretch')  # STRETCH-MODULE grid
         if gym:
             cell['train'] = ts
         grid.append(cell)
@@ -1100,6 +1167,18 @@ def _build_week_days(pid, monday, today):
             'day_short': day.strftime('%a'), 'day_num': day.day,
             'is_today': day == today, 'is_past': day < today,
             'activities': acts, 'active': 'gym' in acts, 'cycle': cyc})
+    # STRETCH-MODULE (§ 14): additive per-day stretch info; never sets 'active'.
+    try:
+        from . import stretch_db as _sdb
+        if has_capability(pid, 'stretch'):
+            _sd = _sdb.stretch_days(pid, monday.isoformat(), sunday.isoformat())
+            for _w in week_days:
+                _x = _sd.get(_w['date'])
+                _w['stretch'] = ({'type': _x[-1]['type'], 'name': _x[-1]['name'], 'n': len(_x),
+                                  'minutes': sum(i['minutes'] for i in _x), 'session_id': _x[-1]['session_id']}
+                                 if _x else None)
+    except Exception:
+        pass
     return week_days, week_cycle
 
 
@@ -1394,6 +1473,16 @@ def dashboard():
     builder = descriptor.get('build_home_context') or build_scheme_home_context
     ctx.update(builder(pid, today, actual_today, ctx))
     ctx['current_engine'] = descriptor
+    # STRETCH-MODULE home chip (S11): every profile with 'stretch'.
+    ctx['stretch_today'] = None
+    try:
+        if has_capability(pid, 'stretch'):
+            from . import stretch_db as _sdb
+            _d = today.isoformat()
+            ctx['stretch_today'] = {'sessions': _sdb.stretch_days(pid, _d, _d).get(_d, []),
+                                    'is_today': today == actual_today}
+    except Exception as e:
+        app.logger.warning('stretch chip failed: %s', e)
 
     return render_template('home.html', **ctx)
 

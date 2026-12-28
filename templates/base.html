@@ -363,6 +363,7 @@
     body.pandora .adj-backdrop { background: var(--scrim); }
     </style>
     {% block extra_css %}{% endblock %}
+<script>window.CFG = {{ (client_settings or {}) | tojson }};</script>{# STRETCH-B2 CFG #}
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <div class="page">

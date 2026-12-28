@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.snapshot.name }} · Stretch{% endblock %}
+{% block body_class %}pandora{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">{% endblock %}
+{% macro mmss(x) %}{{ '%d:%02d' | format(x // 60, x % 60) }}{% endmacro %}
+{% block content %}
+<div class="st-wrap">
+  <a class="st-back" href="{{ url_for('stretch.hub') }}">‹ stretch</a>
+  <div class="st-h"><h1>{{ s.snapshot.name }}</h1></div>
+  {% set done = s.steps | rejectattr('outcome', 'equalto', 'skipped') | list | length %}
+  <p class="st-sub">{{ s.date | fmt_date }} · {{ mmss(s.actual_s or 0) }} · {{ done }} / {{ s.snapshot.steps|length }} steps
+    {% if s.status != 'finished' %}· <span style="color:var(--waiting)">{{ s.status }}</span>{% endif %}</p>
+
+  {% set pre = {} %}{% set post = {} %}
+  {% for r in s.ratings %}{% if r.phase == 'pre' %}{% set _ = pre.update({r.area_slug: r.score}) %}{% else %}{% set _ = post.update({r.area_slug: r.score}) %}{% endif %}{% endfor %}
+  {% if post %}
+  <div class="st-sect">Looseness<span class="r">1 TIGHT · 5 LOOSE</span></div>
+  <div class="st-card">
+    {% for a, v in post.items() %}<div class="st-rate"><span class="l">{{ areas[a] }}</span>
+      <div class="st-dots">{% for i in range(1,6) %}<button type="button" disabled class="{{ 'on' if i == v }}" style="{{ 'border-style:dashed' if pre.get(a) == i and i != v }}">{{ i }}</button>{% endfor %}</div></div>{% endfor %}
+    {% if pre %}<p class="st-eyebrow" style="margin:8px 0 0">dashed = before</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="st-sect">Steps</div>
+  <div class="st-card" style="padding:2px 14px">
+    {% for st in s.snapshot.steps %}{% set got = by_ord.get(st.ord) %}
+    <div class="st-step" style="{{ 'opacity:.45' if not got or got.outcome == 'skipped' }}">
+      <span class="o">{{ loop.index }}</span>
+      <div><div class="n">{{ st.name }}{% if st.side != 'both' %}<span class="st-side">{{ st.side }}</span>{% endif %}</div>
+        <div class="a">{{ (got.outcome if got else 'not reached') | upper }}{% if got and got.flag %} · <span style="color:{{ 'var(--red)' if got.flag == 'pain' else 'var(--waiting)' }}">{{ got.flag | upper }}</span>{% endif %}</div></div>
+      <span class="d">{{ mmss(got.actual_s if got else 0) }}<small>/ {{ mmss(st.hold_s) }}</small></span>
+    </div>{% endfor %}
+  </div>
+  {% if s.notes %}<div class="st-card" style="margin-top:10px;font-size:13px;color:var(--muted)">{{ s.notes }}</div>{% endif %}
+  <div class="st-actions"><a class="st-btn ghost" href="{{ url_for('stretch.hub') }}">Done</a></div>
+</div>
+{% endblock %}

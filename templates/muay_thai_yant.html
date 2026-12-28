@@ -238,6 +238,7 @@
   .d-act { display: block; margin: 16px auto 0; width: 230px; height: 54px; border-radius: 27px; background: var(--ink); color: var(--paper); font: italic 500 20px/1 var(--serif); }
   .en-name { flex: 1; border: 0; background: none; font: italic 400 16px/1 var(--serif); outline: none; color: var(--ink); }
   button, [role=button], .ln, .idx { touch-action: manipulation; }
+  .rs-note { font: italic 400 14px/1.3 var(--serif); color: var(--ink2); margin-top: 2px; }
   .awake { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none; }
 </style>
 </head>
@@ -287,6 +288,7 @@
       <div class="big-yant" id="l-yant"></div>
       <div class="legend"><span><i style="border-width:.6px"></i>new</span><span><i style="border-width:2.5px"></i>solid</span><span><i style="border-width:3.5px;border-color:var(--verm)"></i>sharp · owned</span><span><i style="border:0;width:7px;height:7px;border-radius:50%;background:var(--verm);vertical-align:0"></i> due</span></div>
       <div class="stats3" id="l-stats"></div>
+      <div class="hint" id="l-skip"></div>
       <div id="l-idx"></div>
     </div>
   </section>
@@ -332,6 +334,8 @@
     <button class="done press" id="sheet-close">done</button>
   </div>
   <div class="pz" id="lv-pz"><h3>paused</h3><div class="sub" id="pz-sub"></div><button class="res press" id="pz-res">resume</button><button class="press" id="pz-skip">skip this half</button><button class="end press" id="pz-end">end &amp; rate</button></div>
+  <!-- B103: a practice interrupted by a reload (iOS drops background tabs) -->
+  <div class="pz" id="rs-pz"><h3>interrupted</h3><div class="sub" id="rs-sub"></div><button class="res press" id="rs-go">resume</button><button class="press" id="rs-rate">end &amp; rate</button><button class="end press" id="rs-drop">leave it</button><div class="rs-note">inked halves are already saved</div></div>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -367,8 +371,8 @@ const MODES = [['halves', 'halves', 'Two lines a round, 90 s each. A new line is
 const ITAL = {focus: 'held', callout: 'called', ladder: 'built', freeflow: 'free', blocks: 'halves'};
 const st = Object.assign({minutes: 20, mode: 'halves', roundS: 180, restS: 90}, LS('mt_yant_v1', {}));
 const save = () => SV('mt_yant_v1', st);
-let plan = null, sess = null, FREE_ID = null, detailC = null, blk = null, drilled = new Set(), loggedS = 0, loggedN = 0;
-window.YANT = {sess: () => sess, plan: () => plan, st, outbox: () => OB, mq: () => mq};
+let plan = null, sess = null, FREE_ID = null, detailC = null, blk = null, drilled = new Set(), loggedS = 0, loggedN = 0, SKIPPED = [];
+window.YANT = {sess: () => sess, plan: () => plan, st, outbox: () => OB, mq: () => mq, saved: () => LS('mt_yant_live', null), skipped: () => SKIPPED};
 
 function show(id){ $$('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); if(id === 'live') settle(); }
 const weight = l => .6 + l * .62;
@@ -376,12 +380,13 @@ const script = (codes, n, draw) => codes.map((c, i) => `<div class="s ${n != nul
 
 /* ── data ─────────────────────────────────────────── */
 async function load(){
-  const d = await api('/api/mt/combos'); M.TODAY = d.today; FREE_ID = d.freeflow_id; M.COMBOS.length = 0;
+  const d = await api('/api/mt/combos'); M.TODAY = d.today; FREE_ID = d.freeflow_id; M.COMBOS.length = 0; SKIPPED = [];
   for(const c of d.combos){
-    if(!c.codes || !c.codes.length){ const p = M.parse(c.name); if(p.codes.length && !p.bad.length){ c.codes = p.codes; api('/api/mt/combo/' + c.id + '/strikes', {codes: p.codes}).catch(() => {}); } else continue; }
+    if(!c.codes || !c.codes.length){ const p = M.parse(c.name); if(p.codes.length && !p.bad.length){ c.codes = p.codes; api('/api/mt/combo/' + c.id + '/strikes', {codes: p.codes}).catch(() => {}); } else { SKIPPED.push(c.name); continue; } }
     if(!c.timing || c.timing.length !== c.codes.length) c.timing = M.defaultTiming(c.codes);
     c.history = []; c.stance = 'orthodox'; M.COMBOS.push(c);
   }
+  if(SKIPPED.length) console.warn('[mt] combos with no readable strikes (hidden):', SKIPPED);
 }
 
 /* ── logging: every half/round lands in today's session via /api/gym/log-set ── */
@@ -506,17 +511,96 @@ const closeSheet = () => { $('#veil').classList.remove('on'); $('#sheet').classL
 $('#h-set').onclick = openSheet; $('#sheet-close').onclick = closeSheet; $('#veil').onclick = closeSheet;
 
 /* ── live ─────────────────────────────────────────── */
+function wire(s){
+  return s.on('phase', onPhase).on('tick', onTick).on('call', onCall).on('roundEnd', onRoundEnd)
+    .on('pause', p => { $('#lv-pz').classList.toggle('on', p); $('#lv-ring').classList.toggle('paused', p); $('#lv-pause').textContent = p ? 'resume' : 'pause'; $('#pz-sub').textContent = sess.phase === 'rest' ? 'resting' : 'round ' + TH(sess.ri + 1) + ' · ' + M.fmt(sess.left) + ' left'; const h = sess.phase === 'round' && sess.round.mode === 'blocks' ? M.halfAt(sess.round, sess.len, sess.t) : null; $('#pz-skip').textContent = h && h.j < h.k - 1 ? 'skip this half' : sess.phase === 'rest' ? 'skip the rest' : 'skip this round'; })
+    .on('catchup', dt => toast('the screen slept · caught up ' + M.fmt(dt)))
+    .on('halfSkip', (h, t) => closeBlock(t))
+    // after the handlers above, so a half that just closed is logged (outbox) before its state is saved
+    .on('phase', () => persist()).on('call', () => persist()).on('pause', () => persist())
+    .on('tick', () => { if(Date.now() - lastPersist > 2000) persist(); });
+}
 function startLive(){
   if(!plan) return; if(sess) sess.stop();
   blk = null; drilled = new Set(); loggedS = 0; loggedN = 0;
   show('live'); $('#lv-pz').classList.remove('on'); $('#live').classList.remove('rest'); renderLogged(); wakeOn();
   mq.mount($('#lv-mq')); mq.zoom(1.2, .9); mq.setView(60, 4);
-  sess = new M.Session(plan).on('phase', onPhase).on('tick', onTick).on('call', onCall).on('roundEnd', onRoundEnd)
-    .on('pause', p => { $('#lv-pz').classList.toggle('on', p); $('#lv-ring').classList.toggle('paused', p); $('#lv-pause').textContent = p ? 'resume' : 'pause'; $('#pz-sub').textContent = sess.phase === 'rest' ? 'resting' : 'round ' + TH(sess.ri + 1) + ' · ' + M.fmt(sess.left) + ' left'; const h = sess.phase === 'round' && sess.round.mode === 'blocks' ? M.halfAt(sess.round, sess.len, sess.t) : null; $('#pz-skip').textContent = h && h.j < h.k - 1 ? 'skip this half' : sess.phase === 'rest' ? 'skip the rest' : 'skip this round'; })
-    .on('catchup', dt => toast('the screen slept · caught up ' + M.fmt(dt)))
-    .on('halfSkip', (h, t) => closeBlock(t));
+  sess = wire(new M.Session(plan));
   sess.start();
   $('#lv-rds').innerHTML = plan.rounds.map(() => '<i></i>').join('');
+}
+/* ── resume after a reload (B103) ──────────────────
+   iOS reloads a backgrounded tab (music, a timer app) and the practice was gone: plan, round, the
+   lines to rate. The live state is saved on every phase change, call and pause, and every ~2 s.
+   On load it offers to resume, paused at the saved point: time while the page was dead is not
+   logged (it can't be known you kept training). Halves already inked stay in the outbox. */
+const LIVE_KEY = 'mt_yant_live', LIVE_TTL = 12 * 3600e3;
+let lastPersist = 0;
+function persist(stage){
+  if(!plan) return;
+  stage = stage || 'live';
+  if(stage === 'live' && (!sess || ['idle', 'done'].includes(sess.phase))) return;
+  const o = {v: 1, stage, savedAt: Date.now(), loggedS, loggedN, drilled: [...drilled].map(c => c.id),
+    plan: {minutes: plan.minutes, mode: plan.mode, theme: plan.theme, roundS: plan.roundS, restS: plan.restS, blockS: plan.blockS, guide: plan.guide,
+      lineup: plan.lineup.map(c => c.id), rounds: plan.rounds.map(r => ({mode: r.mode, combo: r.combo.id, combos: r.combos ? r.combos.map(c => c.id) : null}))}};
+  if(stage === 'live') Object.assign(o, {phase: sess.phase, ri: sess.ri, t: sess.t, worked: sess.worked, blk: blk ? {id: blk.combo.id, start: blk.start, j: blk.j} : null});
+  lastPersist = Date.now(); SV(LIVE_KEY, o);
+}
+const unpersist = () => { try { localStorage.removeItem(LIVE_KEY); } catch(e){} };
+window.addEventListener('pagehide', () => persist());
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') persist(); });
+function savedLive(){
+  const o = LS(LIVE_KEY, null);
+  if(!o || o.v !== 1 || !o.plan || !Array.isArray(o.plan.rounds) || Date.now() - (o.savedAt || 0) > LIVE_TTL){ if(o) unpersist(); return null; }
+  return o;
+}
+function rebuildPlan(sp){   // ids → the loaded combos; null if any of them has gone (archived, renamed away)
+  const get = id => M.byId(id), lineup = sp.lineup.map(get);
+  const rounds = sp.rounds.map((r, i) => { const x = {i, mode: r.mode, combo: get(r.combo), blockS: sp.blockS, guide: sp.guide}; if(r.combos) x.combos = r.combos.map(get); return x; });
+  if(lineup.some(c => !c) || rounds.some(r => !r.combo || (r.combos && r.combos.some(c => !c)))) return null;
+  const p = Object.assign({}, sp, {lineup, rounds}); M.replan(p);
+  p.totalS = rounds.length * p.roundS + (rounds.length - 1) * p.restS; return p;
+}
+function offerResume(){
+  const o = savedLive(); if(!o) return;
+  const unit = o.plan.mode === 'blocks' ? ' halves' : ' rounds', inked = o.loggedN ? TH(o.loggedN) + unit + ' inked · ' + M.fmt(o.loggedS) : 'nothing inked yet';
+  const of = ' of ' + TH(o.plan.rounds.length);
+  $('#rs-sub').textContent = (o.stage === 'rate' ? 'waiting to be rated'
+    : o.phase === 'rest' ? 'resting before round ' + TH(o.ri + 2) + of
+    : o.phase === 'ready' ? 'about to begin round ' + TH(o.ri + 1) + of
+    : 'round ' + TH(o.ri + 1) + of + ' · ' + M.fmt(o.t) + ' in') + ' · ' + inked;
+  $('#rs-go').textContent = o.stage === 'rate' ? 'rate the lines' : 'resume';
+  $('#rs-rate').style.display = o.stage === 'rate' ? 'none' : '';
+  $('#rs-pz').classList.add('on');
+  const close = () => $('#rs-pz').classList.remove('on');
+  $('#rs-go').onclick = tap(() => { close(); M.unlock(); restoreLive(o, false); });
+  $('#rs-rate').onclick = tap(() => { close(); restoreLive(o, true); });
+  $('#rs-drop').onclick = tap(() => { close(); unpersist(); });
+}
+function restoreLive(o, thenEnd){
+  const p = rebuildPlan(o.plan);
+  if(!p){ unpersist(); toast('a line in that practice is gone · couldn\'t resume'); return openHome(); }
+  plan = p; drilled = new Set((o.drilled || []).map(id => M.byId(id)).filter(Boolean)); loggedS = o.loggedS || 0; loggedN = o.loggedN || 0;
+  if(o.stage === 'rate') return openRate();
+  if(!plan.rounds[o.ri] || !['ready', 'round', 'rest'].includes(o.phase)){ unpersist(); return openHome(); }
+  blk = o.blk && M.byId(o.blk.id) ? {combo: M.byId(o.blk.id), start: o.blk.start, j: o.blk.j} : null;
+  if(sess) sess.stop();
+  sess = wire(new M.Session(plan));
+  sess.phase = o.phase; sess.ri = o.ri; sess.paused = true; sess.worked = o.worked || 0;
+  sess.t = Math.max(0, Math.min(+o.t || 0, sess.len - .5));
+  const calls = sess.phase === 'round' ? sess.round.calls : [];
+  sess.ci = calls.filter(c => c.t <= sess.t).length; sess.call = sess.ci ? calls[sess.ci - 1] : null;
+  sess.warned = sess.phase === 'round' && sess.left <= 10;
+  if(thenEnd) return endEarly();   // logs the open half up to the saved second, then rates
+  show('live'); $('#lv-pz').classList.remove('on'); renderLogged(); wakeOn();
+  mq.mount($('#lv-mq')); mq.zoom(1.2, .9); mq.setView(60, 4);
+  $('#lv-rds').innerHTML = plan.rounds.map(() => '<i></i>').join('');
+  sess.loop();   // paused: the loop keeps its clock but adds no time until resume
+  onPhase(sess.phase, sess.round);
+  if(sess.call) onCall(sess.call, sess);
+  onTick(sess);
+  sess.paused = false; sess.pause();   // opens the pause sheet: resume / skip / end from here
+  $('#pz-sub').textContent = 'the page reloaded · ' + $('#pz-sub').textContent;
 }
 // block ticks on the ring (halves)
 function ticks(){
@@ -591,7 +675,8 @@ function endEarly(){
 function openRate(){
   if(sess && sess.phase !== 'idle') sess.stop();
   mq.idle(); const list = [...drilled], got = {};
-  if(!list.length){ toast('nothing drilled to rate'); return openHome(); }
+  if(!list.length){ unpersist(); toast('nothing drilled to rate'); return openHome(); }
+  persist('rate');
   const rateKey = 'rk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   show('rate'); $('#r-chop').classList.remove('on');
   const d = new Date(); $('#r-chop').innerHTML = 'ฝึก<br>' + TH(d.getDate()) + '<br>' + THMON[d.getMonth()];
@@ -616,7 +701,7 @@ function openRate(){
     $('#r-seal').disabled = true;
     try { if(Object.keys(ratings).length) await api('/api/mt/rate', {ratings, key: rateKey}); }
     catch(e){ $('#r-seal').disabled = false; return toast('not sealed: ' + e.message); }
-    $('#r-chop').classList.add('on'); flush();
+    unpersist(); $('#r-chop').classList.add('on'); flush();
     try { await load(); } catch(e){}
     setTimeout(() => openLib(true), 1300);
   });
@@ -630,6 +715,8 @@ function openLib(draw){
   $$('#l-yant .ray, #l-yant .hitray').forEach(l => l.addEventListener('click', () => openDetail(M.byId(l.dataset.id))));
   const due = list.filter(c => M.days(c.due, M.TODAY) >= 0).length, sharp = list.filter(c => c.level >= 4).length;
   $('#l-stats').innerHTML = `<div><b>${TH(list.length)}</b><span>lines</span></div><div><b class="v">${TH(due)}</b><span>due</span></div><div><b>${TH(sharp)}</b><span>sharp</span></div>`;
+  $('#l-skip').textContent = SKIPPED.length ? (SKIPPED.length === 1 ? 'One line is' : SKIPPED.length + ' lines are') + ' hidden because the strikes can\'t be read from the name: '
+    + SKIPPED.join(', ') + '. Rename in the databank with strike names (jab, cross, rear kick…).' : '';
   $('#l-idx').innerHTML = list.map((c, i) => `<button class="idx press" data-id="${c.id}"><div><h4><span class="th" style="color:var(--ink2);font-size:14px;margin-right:6px">${TH(i + 1)}</span>${esc(c.name)}</h4><div class="s">${M.dueText(c.due)}${c.source ? ' · ' + esc(c.source.toLowerCase()) : ''} · ${c.rounds} inked</div></div>
     <div><div class="lv ${c.level >= 4 ? 'e' : ''}">${M.LEVELS[c.level].toLowerCase()}</div><div class="gl" style="margin-top:6px;justify-content:flex-end">${c.codes.map(k => M.glyph(k)).join('')}</div></div></button>`).join('') || '<div class="empty">The yant is empty. Inscribe your first line.</div>';
   $$('#l-idx .idx').forEach(b => b.onclick = () => openDetail(M.byId(b.dataset.id)));
@@ -691,7 +778,7 @@ $('#d-practise').onclick = tap(() => {   // one round on this line alone: built 
 
 /* ── boot ─────────────────────────────────────────── */
 flush();
-load().then(() => { flush(); openHome(); renderHome(true); })
+load().then(() => { flush(); openHome(); renderHome(true); offerResume(); })
   .catch(e => { show('home'); $('#h-lines').innerHTML = '<div class="empty">Couldn\'t load your lines: ' + esc(e.message) + '</div>'; });
 })();
 </script>

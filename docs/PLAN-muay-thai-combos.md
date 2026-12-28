@@ -150,3 +150,4 @@ The round length and rest still come from the existing per-device settings (`tra
 - The clock runs on wall-clock time. After the screen sleeps it catches up through every phase it missed, logging silently, then speaks the current call (B85). A muted looping video keeps an iPhone awake over plain http, since the wake lock needs https.
 - The combo bank is topped up to 15 by `migrations/migrate_mt_combos.py`, which is idempotent and backs up the DB first.
 - Bugs B84–B97 are pinned in `tests/test_mt_regressions.py`, `tests/js/mt_engine.test.js` (run by `tests/test_mt_engine.py`) and `tests/browser/test_muay_thai.py`.
+- **22 Dec 2026:** a reload mid-practice offers resume / end & rate / leave it, paused at the saved second (B103, D75). Combo names written with `·` or the app's short labels now parse (B102).

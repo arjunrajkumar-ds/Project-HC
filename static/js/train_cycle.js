@@ -39,7 +39,7 @@ const SCHEMES = {1: {sets: [3,4,5], reps: [3,4,5,6,7,8]},
 // exercise's own ladder (sc, D70) decides for itself.
 function shortBar(tier, sc){ const t = rungs(tier, 'weight_reps', sc).filter(p => p[0] === 2).map(p => p[1]); return t.length ? Math.min(...t) : null; }
 const timed = tt => tt === 'time' || tt === 'weight_time';
-const MIN_RUNGS = 3;
+const MIN_RUNGS = (window.CFG && window.CFG['ladder.min_rungs']) || 3;  // STRETCH-B2
 function cellOk(tt, s, v){ return timed(tt) ? (s >= 3 && s <= 6 && [30,45,60].includes(v)) : (GRID[s] || []).includes(v); }
 // sc: the exercise's own [[sets, target], ...] (EX_BY_ID[id].schemes or a
 // track's rung_pairs), else the tier's slice. Mirrors accumulation.rungs.
@@ -469,7 +469,7 @@ function goalTriangle(p, now, pv, silent){
   s += '<text x="'+(w/2)+'" y="'+(h+12)+'" text-anchor="middle" class="cy-svgm" font-size="6" letter-spacing="1" fill="'+(unlocked || ready ? '#e6b877' : '#6b7480')+'">'+lab+'</text>';
   return s + '</svg>';
 }
-const SUPPORT_SETS = 3;     // D60, mirrors cycle.SUPPORT_SETS
+const SUPPORT_SETS = (window.CFG && window.CFG['cycle.support_sets']) || 3;     // D60, mirrors cycle.SUPPORT_SETS · STRETCH-B2
 // D64, mirrors cycle.enough: SUPPORT_SETS sets of it, or two that bank a rung.
 function enoughFor(id, ss){
   if(ss.length >= SUPPORT_SETS) return true;

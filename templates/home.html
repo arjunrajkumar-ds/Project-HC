@@ -476,7 +476,7 @@
 {% set _p = (today | fmt_date).lower().split() %}
 <div class="dash-header hu-hd">
     <div class="hu-row">
-        <div class="eyebrow"><span class="hu-led{% if not is_today %} past{% endif %}"></span>{{ _p[0] }} · {{ _p[2] }} {{ _p[1] }}{% if current_profile %} · {{ current_profile.name | lower }}<a href="/profiles" class="switch-user" title="Switch user (dev)">switch</a>{% endif %}</div>
+        <div class="eyebrow"><span class="hu-led{% if not is_today %} past{% endif %}"></span>{{ _p[0] }} · {{ _p[2] }} {{ _p[1] }}{% if current_profile %} · {{ current_profile.name | lower }}{% if has_admin %}<a href="/admin/settings" class="sw" title="Admin" aria-label="Admin" style="margin-left:6px">{# STRETCH-MODULE admin cog #}<span class="msym" style="font-size:15px;vertical-align:-3px">settings</span></a>{% endif %}<a href="/profiles" class="switch-user" title="Switch user (dev)">switch</a>{% endif %}</div>
         <a href="/info" class="btn-info" title="How it works" aria-label="How it works"><span class="msym">help</span></a>
     </div>
     <div class="hu-row">
@@ -506,6 +506,9 @@
 
 
 <div class="hv-grid">
+{# STRETCH-MODULE: icon sprite + Stretch chip (S11) #}
+{% include 'stretch/_icon.html' %}
+{% if has_stretch_any and stretch_today %}{% include 'stretch/_home_chip.html' %}{% endif %}
 {# ── Today radials: calories + protein (shared) ───────────────────────── #}
 {% include '_today_radials.html' %}
 

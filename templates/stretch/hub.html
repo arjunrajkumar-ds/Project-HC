@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Stretch{% endblock %}
+{% block body_class %}pandora{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">{% endblock %}
+{% macro mmss(s) %}{{ '%d:%02d' | format(s // 60, s % 60) }}{% endmacro %}
+{% macro strip(r) %}<div class="st-strip">{% for s in r.steps %}<i class="{{ 'floor' if s.position != 'standing' else ('dyn' if s.kind == 'dynamic' else '') }}"></i>{% endfor %}</div>{% endmacro %}
+{% block content %}
+{% include 'stretch/_icon.html' %}
+<div class="st-wrap">
+  <a class="st-back" href="{{ '/train' if current_profile and current_profile.workout_engine == 'scheme' else '/' }}">‹ back</a>
+  <div class="st-h"><h1>Stretch</h1><span class="st-eyebrow">Muay Thai mobility</span></div>
+  <p class="st-sub">{% if recent %}Last: {{ recent[0].name }} · {{ recent[0].date | fmt_date }}{% else %}Guided, timed, hands-free.{% endif %}</p>
+
+  {% if open_sid %}
+  <a class="st-card st-hero" href="{{ url_for('stretch.play', sid=open_sid) }}">
+    <span class="st-eyebrow">In progress</span>
+    <div class="t">Resume session</div><div class="m">Pick up on the step you left</div>
+  </a>
+  {% elif suggest %}
+  <a class="st-card st-hero" href="{{ url_for('stretch.preview', slug=suggest.slug) }}">
+    <span class="st-eyebrow">{{ {'post-training':'You just trained','pre-training':'Before you train','rest day':'Rest day'}.get(context, 'Suggested') }}</span>
+    <div class="t">{{ suggest.name }}</div>
+    <div class="m">{{ mmss(suggest.total_s) }} · {{ suggest.n_moves }} stretches{% if cfg.hold_multiplier != 1 %} · holds ×{{ cfg.hold_multiplier }}{% endif %}</div>
+    {{ strip(suggest) }}
+  </a>
+  {% endif %}
+
+  <div class="st-sect">Presets</div>
+  {% for r in routines if r.is_preset %}
+  <a class="st-card" href="{{ url_for('stretch.preview', slug=r.slug) }}">
+    <div class="st-row">
+      <span class="st-glyph"><svg><use href="#ico-stretch"/></svg></span>
+      <div><div class="n">{{ TYPE_LABEL[r.type] }}</div>
+        <div class="s">{{ r.n_moves }} STRETCHES · {{ r.position_changes }} TRANSITIONS{% if r.last_date %} · {{ r.last_date | fmt_date | upper }}{% endif %}</div></div>
+      <span class="t">{{ mmss(r.total_s) }}</span>
+    </div>
+    {{ strip(r) }}
+  </a>
+  {% endfor %}
+
+  <div class="st-sect">Mine<span class="r"><a href="{{ url_for('stretch.build') }}" style="color:var(--stretch-ink);text-decoration:none">+ NEW</a></span></div>
+  {% set mine = routines | rejectattr('is_preset') | list %}
+  {% for r in mine %}
+  <a class="st-card" href="{{ url_for('stretch.preview', slug=r.slug) }}">
+    <div class="st-row"><div><div class="n">{{ r.name }}</div><div class="s">{{ r.n_moves }} STRETCHES{% if r.last_date %} · {{ r.last_date | fmt_date | upper }}{% endif %}</div></div>
+      <span class="t">{{ mmss(r.total_s) }}</span></div>
+    {{ strip(r) }}
+  </a>
+  {% else %}
+  <a class="st-card" href="{{ url_for('stretch.build') }}" style="border-style:dashed;text-align:center;color:var(--dim);font-size:13px">Build your own routine</a>
+  {% endfor %}
+
+  <div class="st-sect">This week</div>
+  <div class="st-week">
+    {% for d in week %}<div class="st-wd{% if d.today %} today{% endif %}"><b>{{ d.short }}</b><span>{{ d.num }}</span>
+      {% if d.done %}<svg><use href="#ico-stretch"/></svg>{% else %}<i class="ph"></i>{% endif %}</div>{% endfor %}
+  </div>
+
+  {% if recent %}
+  <div class="st-sect">Recent</div>
+  <div class="st-card" style="padding:4px 14px">
+    {% for s in recent %}<a class="st-step" href="{{ url_for('stretch.session_detail', sid=s.id) }}" style="text-decoration:none">
+      <span class="o">{{ loop.index }}</span><div><div class="n">{{ s.name }}</div><div class="a">{{ s.date | fmt_date | upper }}</div></div>
+      <span class="d">{{ mmss(s.actual_s or 0) }}</span></a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

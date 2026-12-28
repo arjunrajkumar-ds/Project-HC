@@ -1,0 +1,32 @@
+{# Home "Stretch" chip (S11 / § 14). Every profile with 'stretch'; the only entry for ladder profiles.
+   Expects: stretch_today = None | {sessions:[{session_id,name,minutes,type}], is_today}. #}
+<style>
+.sx-chip { display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; background:var(--panel); border:1px solid var(--border);
+           border-radius:var(--radius-lg,14px); padding:12px 14px; box-shadow:var(--elev-1); -webkit-tap-highlight-color:transparent; transition:transform .12s; }
+.sx-chip:active { transform:scale(.985); }
+.sx-ic { width:34px; height:34px; border-radius:10px; background:var(--panel-soft); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:#cdd6e0; flex:none; }
+.sx-ic svg { width:20px; height:20px; }
+.sx-chip.done .sx-ic { border-color:rgba(205,214,224,.35); background:rgba(205,214,224,.08); }
+.sx-t { font-size:14px; font-weight:600; color:var(--text-strong); }
+.sx-s { font-family:var(--font-mono); font-size:9.5px; color:var(--dim); letter-spacing:.05em; margin-top:2px; }
+.sx-plus { margin-left:auto; width:32px; height:32px; border-radius:50%; border:1px solid var(--border-bright); display:flex; align-items:center; justify-content:center;
+           color:var(--muted); text-decoration:none; font-size:18px; flex:none; }
+.sx-go { margin-left:auto; color:var(--dimmer); font-size:18px; }
+</style>
+{% set _st = stretch_today.sessions if stretch_today else [] %}
+<div class="hv-cell hv-c12">
+{% if _st %}{% set last = _st[-1] %}
+  <a class="sx-chip done" href="/stretch/session/{{ last.session_id }}">
+    <span class="sx-ic"><svg><use href="#ico-stretch"/></svg></span>
+    <span><span class="sx-t">Stretched ✓ {{ last.name.split(' ')[-1] if last.type != 'custom' else last.name }}</span>
+      <span class="sx-s" style="display:block">{{ last.minutes }} MIN{% if _st|length > 1 %} · {{ _st|length }} SESSIONS{% endif %}</span></span>
+    {% if stretch_today.is_today %}<span class="sx-plus" onclick="event.preventDefault();location.href='/stretch/'" role="link" aria-label="Start another">+</span>{% endif %}
+  </a>
+{% elif stretch_today and stretch_today.is_today %}
+  <a class="sx-chip" href="/stretch/">
+    <span class="sx-ic"><svg><use href="#ico-stretch"/></svg></span>
+    <span><span class="sx-t">Stretch</span><span class="sx-s" style="display:block">WARM-UP · COOLDOWN · RECOVERY</span></span>
+    <span class="sx-go">›</span>
+  </a>
+{% endif %}
+</div>

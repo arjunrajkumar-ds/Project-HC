@@ -248,7 +248,9 @@ const mq = MTMannequin.create({style: 'outline', interactive: true, floor: false
 let plan = null, sess = null, detailC = null, FREE_ID = null, blk = null, loggedS = 0, loggedN = 0;
 const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } };
 const SV = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
-const st = Object.assign({minutes: 20, mode: 'blocks', theme: 'any', roundS: 180, restS: 90}, LS('mt_qd_settings_v2', {}));
+const _C = window.CFG || {};  // STRETCH-B2: Admin defaults; localStorage keeps the last pick
+const st = Object.assign({minutes: _C['mt.quickdrill.minutes'] || 20, mode: _C['mt.quickdrill.mode'] || 'blocks', theme: 'any',
+                          roundS: _C['mt.quickdrill.round_s'] || 180, restS: (_C['mt.quickdrill.rest_s'] != null ? _C['mt.quickdrill.rest_s'] : 90)}, LS('mt_qd_settings_v2', {}));
 const save = () => SV('mt_qd_settings_v2', st);
 const show = id => { $$('.scr').forEach(s => s.classList.toggle('on', s.id === id)); };
 const icons = (codes, n) => codes.map((k, i) => `<div class="${M.STRIKES[k].side || ''} ${n != null && i >= n ? 'off' : ''}">${M.glyph(k)}<em>${M.STRIKES[k].short}</em></div>`).join('');

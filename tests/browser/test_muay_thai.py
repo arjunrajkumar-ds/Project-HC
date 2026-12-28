@@ -25,6 +25,9 @@ From the build review (20 Dec 2026):
   B92 "end" was a one-tap, irreversible button next to skip
   B94 a double tap on Begin landed on Pause; a double tap on skip skipped twice
   B96 the mannequin kept the detail screen's ¼ speed into the live session
+From the QoL pass (22 Dec 2026):
+  B102 a combo added in the databank with a '·' name ("Jab · rear kick") was silently left off the page
+  B103 a reload mid-practice (iOS drops background tabs) lost the plan, the round and the lines to rate
 Plus the flow: home defaults (halves · 20 min · 3:00 · rest 1:30), minutes ±,
 modes, settings sheet, swap, the halves clock, pause, rest timer, rating + seal
 persisted, library, detail, inscribe (incl. a duplicate name), a full 2-round
@@ -735,17 +738,154 @@ def outbox(h, X):
     p.close()
 
 
-# ── reload mid-session ───────────────────────────────────────────────────────
+# ── reload mid-session (B103) ────────────────────────────────────────────────
+def reload_to_prompt(p):
+    p.reload(); p.wait_for_timeout(2500)
+    wait_on(p, '#rs-pz', 8000)
+
+
 @section
 def reload(h, X):
-    print("\n[reload mid-session]")
+    print("\n[B103 reload mid-session: resume]")
     p = fresh(h)
+    pid = max_prog_id()
     begin_to_round(p, 0, 1)
-    p.reload(); p.wait_for_timeout(2500)
-    screens = p.eval_on_selector_all('section.scr.on', 'els => els.map(e => e.id)')
-    check("reload: the page comes back on a screen", bool(screens), screens)
+    run_to(p, 40)
+    t0 = sess(p, 's.t')
+    reload_to_prompt(p)
+    check("B103 reload: the resume prompt is offered", is_on(p, '#rs-pz'))
+    sub = text(p, '#rs-sub')
+    check("B103 reload: the prompt names the round and how far in", 'round ๑ of' in sub and '0:4' in sub, sub)
+    tap(p, '#rs-go')
+    wait_on(p, '#live', 5000)
+    st = sess_state(p)
+    check("B103 resume: back in round 1, paused at the saved second",
+          st and st['phase'] == 'round' and st['ri'] == 0 and st['paused'] and abs(st['t'] - t0) < 3, (st, t0))
+    check("B103 resume: the pause sheet says the page reloaded", is_on(p, '#lv-pz') and 'reloaded' in text(p, '#pz-sub'), text(p, '#pz-sub'))
+    check("B103 resume: the current line is on screen", len(text(p, '#lv-word h3')) > 0, text(p, '#lv-word h3'))
+    p.wait_for_timeout(1500)
+    st2 = sess_state(p)
+    check("B103 resume: no time passes while paused", abs(st2['t'] - st['t']) < .01, (st['t'], st2['t']))
+    tap(p, '#pz-res')
+    run_to(p, 110, fast=20)
+    end_session(p)
+    wait_on(p, '#rate', 5000)
+    rows = bag_rows_since(pid)
+    d = [r['duration_s'] for r in rows]
+    check("B103 resume: the resumed half logs 90 s once, then the partial second half", len(d) == 2 and d[0] == 90 and 17 <= d[1] <= 23, rows)
+    # the lines to rate survive a reload too
+    saved = p.evaluate('() => YANT.saved()')
+    check("B103 rate: the lines to rate are saved", bool(saved) and saved.get('stage') == 'rate' and len(saved.get('drilled') or []) == 2, saved)
+    reload_to_prompt(p)
+    check("B103 rate: the prompt offers to rate", text(p, '#rs-go') == 'rate the lines' and 'waiting to be rated' in text(p, '#rs-sub'),
+          (text(p, '#rs-go'), text(p, '#rs-sub')))
+    tap(p, '#rs-go')
+    wait_on(p, '#rate', 5000)
+    n = p.locator('#r-list .rl').count()
+    check("B103 rate: both drilled lines come back to rate", n == 2, n)
+    for i in range(n):
+        p.locator('#r-list .rl').nth(i).locator('[data-r="ok"]').click()
+    tap(p, '#r-seal')
+    p.wait_for_timeout(1500)
+    check("B103 rate: sealing clears the saved practice", p.evaluate('() => YANT.saved()') is None)
+    check("B103 rate: nothing new was logged by the reloads", len(bag_rows_since(pid)) == 2, bag_rows_since(pid))
     harvest(h, 'reload')
     p.close()
+
+
+@section
+def reload_end(h, X):
+    print("\n[B103 reload mid-session: end & rate / leave it]")
+    p = fresh(h)
+    pid = max_prog_id()
+    begin_to_round(p, 0, 1)
+    run_to(p, 50)
+    reload_to_prompt(p)
+    tap(p, '#rs-rate')
+    wait_on(p, '#rate', 5000)
+    d = [r['duration_s'] for r in bag_rows_since(pid)]
+    check("B103 end & rate: the open half is logged up to the saved second", len(d) == 1 and 47 <= d[0] <= 51, d)
+    check("B103 end & rate: the drilled line is up for rating", p.locator('#r-list .rl').count() == 1)
+    harvest(h, 'reload_end')
+    p.close()
+
+    p = fresh(h)
+    pid = max_prog_id()
+    begin_to_round(p, 0, 1)
+    run_to(p, 30)
+    reload_to_prompt(p)
+    tap(p, '#rs-drop')
+    p.wait_for_timeout(500)
+    check("B103 leave it: back on practice, the prompt is gone", is_on(p, '#home') and not is_on(p, '#rs-pz'))
+    check("B103 leave it: the saved practice is cleared", p.evaluate('() => YANT.saved()') is None)
+    check("B103 leave it: nothing is logged for the open half", bag_rows_since(pid) == [], bag_rows_since(pid))
+    p.reload(); p.wait_for_timeout(2500)
+    check("B103 leave it: a later reload doesn't ask again", not is_on(p, '#rs-pz'))
+    harvest(h, 'reload_end')
+    p.close()
+
+
+@section
+def reload_edges(h, X):
+    print("\n[B103 reload just after a half switch / during rest]")
+    p = fresh(h)
+    pid = max_prog_id()
+    begin_to_round(p, 0, 1)
+    run_to(p, 95)                       # half 1 closed and logged at 90
+    reload_to_prompt(p)
+    tap(p, '#rs-go'); wait_on(p, '#live', 5000)
+    tap(p, '#pz-res')
+    run_to(p, 115)
+    end_session(p); wait_on(p, '#rate', 5000)
+    d = [r['duration_s'] for r in bag_rows_since(pid)]
+    check("B103 a reload after the half switch doesn't log half 1 twice", len(d) == 2 and d[0] == 90 and 22 <= d[1] <= 27, d)
+    harvest(h, 'reload_edges')
+    p.close()
+
+    p = fresh(h)
+    begin_to_round(p, 0, 1)
+    speed(p, 60); wait_phase(p, 'rest', 0, 15000); speed(p, 1)
+    p.wait_for_timeout(500)
+    reload_to_prompt(p)
+    check("B103 rest: the prompt says resting before round 2", 'resting before round ๒' in text(p, '#rs-sub'), text(p, '#rs-sub'))
+    tap(p, '#rs-go'); wait_on(p, '#live', 5000)
+    st = sess_state(p)
+    check("B103 rest: resumes in the rest, paused", st['phase'] == 'rest' and st['ri'] == 0 and st['paused'], st)
+    check("B103 rest: shows what's next", 'next' in text(p, '#lv-word .md'), text(p, '#lv-word .md'))
+    tap(p, '#pz-res')
+    speed(p, 60); wait_phase(p, 'round', 1, 15000); speed(p, 1)
+    check("B103 rest: round 2 starts after the resumed rest", sess(p, 's.phase') == 'round' and sess(p, 's.ri') == 1)
+    harvest(h, 'reload_edges')
+    p.close()
+
+
+@section
+def unreadable_names(h, X):
+    print("\n[B102 combos named in the app's style]")
+    c = db()
+    ok_id = c.execute("INSERT INTO gym_exercises (name, tier, muscle_group, function, is_enabled, engagement, tracking_type, sort_order, is_weighted, exercise_class) "
+                      "VALUES ('Lead roundhouse · cross', 3, 'cardio', 'muay_thai_bag', 1, '{}', 'time', 90, 0, 'strength')").lastrowid
+    bad_id = c.execute("INSERT INTO gym_exercises (name, tier, muscle_group, function, is_enabled, engagement, tracking_type, sort_order, is_weighted, exercise_class) "
+                       "VALUES ('Jab · spinning backfist', 3, 'cardio', 'muay_thai_bag', 1, '{}', 'time', 91, 0, 'strength')").lastrowid
+    c.commit(); c.close()
+    try:
+        p = fresh(h)
+        codes = p.evaluate('id => { const c = MT.byId(id); return c ? c.codes : null; }', ok_id)
+        check("B102 a databank combo named 'Lead roundhouse · cross' is on the page", codes == ['LK', '2'], codes)
+        p.wait_for_timeout(800)
+        c = db(); r = c.execute('SELECT strikes FROM mt_combos WHERE exercise_id = ?', (ok_id,)).fetchone(); c.close()
+        check("B102 its strikes are saved back to the server", bool(r) and json.loads(r['strikes']) == ['LK', '2'], r and r['strikes'])
+        check("B102 an unreadable name is listed, not silently dropped", p.evaluate('() => YANT.skipped()') == ['Jab · spinning backfist'])
+        tap(p, '#h-lib'); wait_on(p, '#lib', 5000)
+        hint = text(p, '#l-skip')
+        check("B102 the yant says which line is hidden and why", 'Jab · spinning backfist' in hint and 'databank' in hint, hint)
+        harvest(h, 'unreadable_names')
+        p.close()
+    finally:
+        c = db()
+        c.execute('DELETE FROM mt_combos WHERE exercise_id IN (?, ?)', (ok_id, bad_id))
+        c.execute('DELETE FROM gym_exercises WHERE id IN (?, ?)', (ok_id, bad_id))
+        c.commit(); c.close()
 
 
 def main():

@@ -338,5 +338,127 @@
     };
     return api;
   }
-  window.MTMannequin = {create, GUARD, POSES: P};
+
+  // ── Stretch mode (PLAN-stretch-module § 15.1, S12) ───────────────────────
+  // Additive: combos keep create(); stretches use createStretch(host) — same solid
+  // materials + stage lights, kit "stretch" (hands, no gloves), driven by StretchPose FK:
+  // full-body grounding, root pitch/roll, 2-segment spine, neck tilt, target tint,
+  // breathing holds, eased pose transitions, per-pose camera, 30 fps when static.
+  const D = Math.PI / 180; let SP = null;
+  const C = { body: STYLE_DEFAULTS.solid.body, skin: STYLE_DEFAULTS.solid.skin, shorts: '#23262d', hl: '#cdd6e0' };
+  function webgl() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+
+  function createStretch(host) {
+    SP = window.StretchPose; if (!SP) return null;
+    const T = window.THREE;  // same renderer/lighting recipe as create({style:'solid'})
+    if (!T || !webgl()) return null;
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.outputEncoding = T.sRGBEncoding;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
+    host.appendChild(renderer.domElement);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 50);
+    // stage lighting (matches MT 'solid'), rims desaturated toward the chalk palette
+    scene.add(new T.HemisphereLight('#9aa4c0', '#101014', .55));
+    const key = new T.SpotLight('#fff4e0', 2.2, 12, .6, .5, 1); key.position.set(.6, 5.5, 2.2); key.target.position.set(0, .4, 0);
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0004; scene.add(key, key.target);
+    const rimA = new T.DirectionalLight('#8fa0b8', .9); rimA.position.set(-3, 1.6, -1.5); scene.add(rimA);
+    const rimB = new T.DirectionalLight('#cdd6e0', .7); rimB.position.set(3, 1.4, -1.8); scene.add(rimB);
+    const floor = new T.Mesh(new T.CircleGeometry(2.2, 48), new T.ShadowMaterial({ opacity: .45 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const ring = new T.Mesh(new T.RingGeometry(1.05, 1.06, 96), new T.MeshBasicMaterial({ color: '#2a313a', transparent: true, opacity: .7 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = .001; scene.add(ring);
+
+    const mat = c => new T.MeshStandardMaterial({ color: c, roughness: .62, metalness: .08 });
+    const mats = { body: mat(C.body), skin: mat(C.skin), shorts: mat(C.shorts) };
+    const hlMat = new T.MeshStandardMaterial({ color: C.hl, roughness: .45, metalness: .05, emissive: C.hl, emissiveIntensity: .16 });
+    const fig = new T.Group(); scene.add(fig);
+    const unitCyl = new T.CylinderGeometry(1, 1, 1, 18, 1, true), unitSph = new T.SphereGeometry(1, 20, 14);
+    const parts = {};
+    SP.SEGMENTS.forEach(([a, b, r0, r1, reg]) => {
+      const g = new T.Group();
+      const m = reg === 'hips' || reg === 'core' ? mats.shorts : (/Hand|Fore|neck/.test(reg) ? mats.skin : mats.body);
+      const cyl = new T.Mesh(new T.CylinderGeometry(r1, r0, 1, 18, 1, true), m);
+      const c0 = new T.Mesh(unitSph, m), c1 = new T.Mesh(unitSph, m);
+      c0.scale.setScalar(r0); c1.scale.setScalar(r1);
+      [cyl, c0, c1].forEach(x => { x.castShadow = true; g.add(x); });
+      fig.add(g);
+      parts[reg + ':' + a] = { g, cyl, c0, c1, a, b, reg, base: m };
+    });
+    const head = new T.Mesh(unitSph, mats.skin); head.scale.set(SP.LEN.head * .82, SP.LEN.head * .95, SP.LEN.head * .88);
+    head.castShadow = true; fig.add(head);
+
+    const up = new T.Vector3(0, 1, 0), va = new T.Vector3(), vb = new T.Vector3(), q = new T.Quaternion();
+    function place(J) {
+      Object.values(parts).forEach(p => {
+        va.fromArray(J[p.a]); vb.fromArray(J[p.b]);
+        const L = va.distanceTo(vb) || 1e-4;
+        p.cyl.scale.set(1, L, 1);
+        p.cyl.position.copy(va).add(vb).multiplyScalar(.5);
+        q.setFromUnitVectors(up, vb.clone().sub(va).normalize()); p.cyl.quaternion.copy(q);
+        p.c0.position.copy(va); p.c1.position.copy(vb);
+      });
+      head.position.fromArray(J.head);
+      const n = new T.Vector3().fromArray(J.head).sub(new T.Vector3().fromArray(J.neckTop)).normalize();
+      head.quaternion.setFromUnitVectors(up, n);
+    }
+    function tint(pose) {
+      const hl = SP.highlightRegions(pose);
+      Object.values(parts).forEach(p => { const m = hl.has(p.reg) ? hlMat : p.base; p.cyl.material = p.c0.material = p.c1.material = m; });
+      head.material = hl.has('neck') ? hlMat : mats.skin;
+    }
+
+    let cur = null, from = null, to = null, t0 = 0, dur = 1, breathing = false, raf = 0, last = 0, visible = true;
+    const camT = { az: 35, el: 8, dist: 4.2 }, camC = { az: 35, el: 8, dist: 4.2 };
+    function resize() {
+      const w = host.clientWidth || 300, h = host.clientHeight || 300;
+      renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    }
+    function frameCam(J) {
+      let x0 = 1e9, x1 = -1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+      Object.values(J).forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); });
+      const span = Math.max(x1 - x0, y1, z1 - z0, .9);
+      camT.dist = 1.25 + span * 2.15; camT.cy = y1 * .45; camT.cx = (x0 + x1) / 2; camT.cz = (z0 + z1) / 2;
+    }
+    function applyCam() {
+      ['az', 'el', 'dist', 'cy', 'cx', 'cz'].forEach(k => { if (camT[k] != null) camC[k] = camC[k] == null ? camT[k] : camC[k] + (camT[k] - camC[k]) * .08; });
+      const az = camC.az * D, el = camC.el * D, d = camC.dist;
+      cam.position.set((camC.cx || 0) + d * Math.cos(el) * Math.sin(az), (camC.cy || .5) + d * Math.sin(el) + .15, (camC.cz || 0) + d * Math.cos(el) * Math.cos(az));
+      cam.lookAt(camC.cx || 0, camC.cy || .5, camC.cz || 0);
+    }
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    function tick(now) {
+      raf = requestAnimationFrame(tick);
+      if (!visible || !to) return;
+      const moving = now - t0 < dur;
+      if (!moving && !breathing && now - last < 33) return;   // 30 fps when static
+      last = now;
+      let p = moving ? SP.lerp(from, to, ease(Math.min(1, (now - t0) / dur))) : to;
+      if (breathing && !moving) p = SP.breathe(p, ((now / 1000) % 10) / 10);
+      cur = p;
+      const J = SP.fk(p);
+      place(J); frameCam(J);
+      camT.az = p.view[0]; camT.el = p.view[1];
+      applyCam();
+      renderer.render(scene, cam);
+    }
+    const onVis = () => { visible = document.visibilityState !== 'hidden'; };
+    document.addEventListener('visibilitychange', onVis);
+    const ro = window.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(host); else window.addEventListener('resize', resize);
+    resize();
+    raf = requestAnimationFrame(tick);
+
+    return {
+      setPose(pose, ms) {
+        const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        from = cur || pose; to = pose; t0 = performance.now(); dur = reduced ? 1 : (ms == null ? 900 : ms);
+        tint(pose);
+      },
+      breathe(on) { breathing = !!on && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); },
+      dispose() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); if (ro) ro.disconnect(); renderer.dispose(); host.removeChild(renderer.domElement); },
+    };
+  }
+
+  window.MTMannequin = {create, createStretch, GUARD, POSES: P};
 })();

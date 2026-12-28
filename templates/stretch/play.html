@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.snapshot.name }}{% endblock %}
+{% block body_class %}pandora st-play{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stretch/stretch.css') }}">
+<style>
+/* Full-screen player (§ 5.3). Hides the app nav; sits above everything. */
+body.st-play .bottom-nav { display:none !important; }
+body.st-play { overflow:hidden; }
+.pl { position:fixed; inset:0; z-index:300; background:var(--bg); display:flex; flex-direction:column;
+      padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(var(--sab,0px) + 12px); max-width:560px; margin:0 auto; }
+.pl-top { display:flex; align-items:center; gap:10px; }
+.pl-x { width:40px; height:40px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--muted);
+        font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.pl-title { font-size:13px; font-weight:600; color:var(--text-strong); }
+.pl-count { margin-left:auto; font-family:var(--font-mono); font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.pl-prog { display:flex; gap:2px; margin:10px 0 8px; height:3px; }
+.pl-prog i { flex:1; border-radius:2px; background:var(--dimmer); transition:background .3s; }
+.pl-prog i.d { background:var(--stretch-line); }
+.pl-prog i.c { background:var(--stretch-ink); }
+
+.pl-stage { position:relative; flex:1 1 auto; min-height:200px; display:grid; grid-template-columns:3fr 2fr; gap:8px; }
+.pl-3d { position:relative; border-radius:var(--radius-lg,14px); overflow:hidden;
+         background:radial-gradient(120% 90% at 50% 100%, #15181d 0%, #0b0c0f 70%); border:1px solid var(--border); }
+.pl-svgc { position:relative; border-radius:var(--radius-lg,14px); border:1px solid var(--border); background:var(--panel);
+           display:flex; flex-direction:column; padding:8px; }
+.pl-svgc svg { flex:1; width:100%; min-height:0; }
+.pl-svgc .cap { font-family:var(--font-mono); font-size:8px; letter-spacing:.14em; color:var(--dimmer); text-transform:uppercase; }
+body.st-no3d .pl-stage { grid-template-columns:1fr; }
+body.st-no3d .pl-3d { display:none; }
+@media (max-width:359px){ .pl-stage { grid-template-columns:1fr; } .pl-svgc { position:absolute; right:8px; top:8px; width:34%; height:40%; z-index:2; } }
+
+.pl-ringwrap { position:absolute; left:calc(30% - 62px); bottom:10px; width:124px; height:124px; }
+body.st-no3d .pl-ringwrap { left:calc(50% - 62px); }
+.pl-ringbtn { position:absolute; inset:0; border:0; background:rgba(10,11,13,.66); border-radius:50%; cursor:pointer; padding:0;
+              -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); -webkit-tap-highlight-color:transparent; }
+.pl-ringbtn svg { position:absolute; inset:0; transform:rotate(-90deg); }
+#st-ring-bg { stroke:var(--dimmer); }
+#st-ring-fg { stroke:var(--stretch-ink); stroke-linecap:round; transition:stroke-dashoffset .1s linear, stroke .3s, opacity .3s; }
+body[data-phase="prep"] #st-ring-fg, body[data-phase="rest"] #st-ring-fg { opacity:.42; }
+.pl-time { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono);
+           font-size:34px; font-weight:600; color:var(--text-strong); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.pl-time.paused { animation:stBlink 1.2s ease-in-out infinite; }
+@keyframes stBlink { 50% { opacity:.35; } }
+
+.pl-info { padding:14px 2px 4px; min-height:120px; }
+.pl-eb { font-family:var(--font-mono); font-size:9px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); }
+body[data-phase="hold"] .pl-eb { color:var(--stretch-ink); }
+.pl-name { font-size:22px; font-weight:600; color:var(--text-strong); margin:6px 0 2px; letter-spacing:-.01em; line-height:1.15; }
+.pl-sp { display:inline-block; font-family:var(--font-mono); font-size:9px; letter-spacing:.12em; padding:2px 7px; border-radius:4px;
+         border:1px solid var(--stretch-ink); color:var(--stretch-ink); vertical-align:4px; margin-left:8px; }
+.pl-area { font-family:var(--font-mono); font-size:10px; color:var(--dim); letter-spacing:.04em; }
+.pl-cue { font-size:14.5px; color:var(--muted); line-height:1.45; margin:8px 0 0; max-height:3em; overflow:hidden; }
+
+.pl-flags { display:flex; gap:6px; margin:10px 0 4px; }
+.pl-flags .st-chip.on#st-flag-pain { border-color:var(--red); color:var(--red); background:rgba(201,112,100,.1); }
+.pl-flags .st-chip.on#st-flag-tight { border-color:var(--waiting); color:var(--waiting); background:rgba(240,180,95,.08); }
+
+.pl-ctl { display:grid; grid-template-columns:1fr 64px 1fr; align-items:center; gap:10px; margin:6px 0 10px; }
+.pl-ctl button { min-height:56px; border-radius:999px; border:1px solid var(--border-bright); background:transparent; color:var(--text-strong);
+                 font:500 13px var(--font-sans, Inter, system-ui); cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .12s; }
+.pl-ctl button:active { transform:scale(.95); }
+.pl-ctl #st-pp { width:64px; height:64px; padding:0; background:var(--stretch-ink); color:#0a0b0d; border:0; display:flex; align-items:center; justify-content:center; }
+.pl-ctl #st-pp svg { width:26px; height:26px; }
+.pl-plus { display:flex; justify-content:center; margin-top:-2px; }
+.pl-plus button { min-height:34px; padding:0 16px; border-radius:999px; border:1px dashed var(--border-bright); background:transparent;
+                  color:var(--muted); font:500 12px var(--font-mono); cursor:pointer; }
+.pl-plus button[disabled] { opacity:.3; }
+.pl-next { display:flex; align-items:center; gap:8px; border-top:1px solid var(--border); padding-top:10px; margin-top:8px; }
+.pl-next b { font-family:var(--font-mono); font-size:8.5px; letter-spacing:.16em; color:var(--dimmer); font-weight:400; }
+.pl-next span { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pl-next em { margin-left:auto; font-style:normal; font-family:var(--font-mono); font-size:12px; color:var(--dim); }
+
+/* sheets */
+.pl-sheet { position:fixed; inset:0; z-index:500; background:var(--scrim); display:none; align-items:flex-end; justify-content:center; }
+.pl-sheet.on { display:flex; }
+.pl-sheet .in { width:100%; max-width:560px; background:var(--panel); border-radius:18px 18px 0 0; border-top:1px solid var(--border-bright);
+                padding:18px 16px calc(var(--sab,0px) + 18px); max-height:90vh; overflow:auto; animation:stUp .32s cubic-bezier(.2,.9,.25,1.1); }
+@keyframes stUp { from { transform:translateY(40px); opacity:.4; } }
+.pl-sheet h3 { margin:0 0 4px; font-size:18px; color:var(--text-strong); }
+.pl-sheet .stack { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+
+/* finished (L3 ≤ 1.6 s): ring closes, one gold sweep, ✓ springs in */
+body.st-finished #st-ring-fg { stroke:var(--st-gold); stroke-dashoffset:0 !important; opacity:1 !important; transition:stroke-dashoffset .5s cubic-bezier(.16,1,.3,1), stroke .4s .2s; }
+body.st-finished .pl-time { color:var(--st-gold); }
+body.st-finished .pl-ringwrap::after { content:''; position:absolute; inset:-6px; border-radius:50%; border:2px solid var(--st-gold);
+                                        animation:stShock .85s .35s ease-out both; }
+@keyframes stShock { from { transform:scale(.9); opacity:.9; } to { transform:scale(1.35); opacity:0; } }
+.fin-title { font-family:Kanit, var(--font-sans, Inter); font-weight:600; font-size:24px; color:var(--text-strong); display:flex; align-items:center; gap:10px; }
+.fin-title .ck { width:30px; height:30px; border-radius:50%; background:var(--st-gold); color:#121212; display:inline-flex; align-items:center; justify-content:center;
+                 font-size:16px; animation:stPop .55s .1s cubic-bezier(.34,1.7,.5,1) both; }
+@keyframes stPop { from { transform:scale(0); } }
+.fin-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:14px 0 4px; }
+.fin-stats span { background:var(--panel-soft); border:1px solid var(--border); border-radius:10px; padding:10px; font-family:var(--font-mono); font-size:9px;
+                  letter-spacing:.1em; color:var(--dim); text-transform:uppercase; display:flex; flex-direction:column; gap:4px; }
+.fin-stats b { font-size:17px; color:var(--text-strong); letter-spacing:0; font-weight:600; }
+#fin-notes { width:100%; min-height:60px; background:var(--panel-soft); border:1px solid var(--border); border-radius:10px; color:var(--text);
+             padding:10px; font:14px var(--font-sans, Inter); resize:vertical; }
+@media (prefers-reduced-motion: reduce) { body.st-finished .pl-ringwrap::after, .fin-title .ck, .pl-sheet .in { animation:none; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="pl">
+  <div class="pl-top">
+    <button class="pl-x" id="st-x" type="button" aria-label="Exit">✕</button>
+    <span class="pl-title">{{ s.snapshot.name }}</span>
+    <span class="pl-count" id="st-count"></span>
+  </div>
+  <div class="pl-prog" id="st-prog"></div>
+
+  <div class="pl-stage">
+    <div class="pl-3d" id="st-stage3d"></div>
+    <div class="pl-svgc"><span class="cap">Plate</span><svg id="st-svg" role="img" aria-label="Stretch pose"></svg></div>
+    <div class="pl-ringwrap">
+      <button class="pl-ringbtn" id="st-ringbtn" type="button" aria-label="Pause or resume · long-press for hold length">
+        <svg viewBox="0 0 100 100"><circle id="st-ring-bg" cx="50" cy="50" r="46" fill="none" stroke-width="3"/>
+          <circle id="st-ring-fg" cx="50" cy="50" r="46" fill="none" stroke-width="4" stroke-dasharray="289.03" stroke-dashoffset="0"/></svg>
+        <span class="pl-time" id="st-time">0:00</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="pl-info">
+    <div class="pl-eb" id="st-eyebrow"></div>
+    <div class="pl-name"><span id="st-name"></span><span class="pl-sp" id="st-sidepill" hidden></span></div>
+    <div class="pl-area" id="st-area"></div>
+    <p class="pl-cue" id="st-cue"></p>
+    <div class="pl-flags"><button class="st-chip" id="st-flag-tight" type="button">tight</button><button class="st-chip" id="st-flag-pain" type="button">pain</button></div>
+  </div>
+
+  <div class="pl-ctl">
+    <button id="st-back" type="button">⟲ back</button>
+    <button id="st-pp" type="button" aria-label="Pause"></button>
+    <button id="st-skip" type="button">skip ⟶</button>
+  </div>
+  <div class="pl-plus"><button id="st-plus" type="button">+10 s</button></div>
+  <div class="pl-next" id="st-next"><b>NEXT</b><span id="st-next-n"></span><em id="st-next-t"></em></div>
+</div>
+
+<div class="pl-sheet" id="exit"><div class="in">
+  <h3>Leave the session?</h3><p class="st-sub" style="margin:0">Paused. Your progress so far is saved.</p>
+  <div class="stack">
+    <button class="st-btn wide" id="ex-keep" type="button">Keep going</button>
+    <button class="st-btn ghost wide" id="ex-finish" type="button">Finish now</button>
+    <button class="st-btn ghost wide" id="ex-discard" type="button" style="color:var(--red);border-color:rgba(201,112,100,.4)">Discard</button>
+  </div>
+</div></div>
+
+<div class="pl-sheet" id="nudge"><div class="in">
+  <h3>Hold length</h3><p class="st-sub" style="margin:0">For the rest of this session.</p>
+  <div class="stack">{% for l, v in [('Short', 0.75), ('Standard', 1.0), ('Long', 1.25), ('Longer', 1.5)] %}<button class="st-btn ghost wide" type="button" data-m="{{ v }}">{{ l }}</button>{% endfor %}</div>
+</div></div>
+
+<div class="pl-sheet" id="fin"><div class="in">
+  <div class="fin-title"><span class="ck">✓</span>{{ {'warmup':'Warm-up','cooldown':'Cooldown','recovery':'Recovery'}.get(s.snapshot.type, s.snapshot.name) }} done</div>
+  <div class="fin-stats" id="fin-stats"></div>
+  <div class="st-sect">How loose now?<span class="r">1 TIGHT · 5 LOOSE</span></div>
+  <div id="fin-rate">
+    {% set amap = {} %}{% for a in areas %}{% set _ = amap.update({a.slug: a.label}) %}{% endfor %}
+    {% for a in s.snapshot.target_areas %}<div class="st-rate" data-area="{{ a }}"><span class="l">{{ amap[a] }}</span>
+      <div class="st-dots">{% for i in range(1,6) %}<button type="button" data-v="{{ i }}">{{ i }}</button>{% endfor %}</div></div>{% endfor %}
+  </div>
+  <div class="st-sect">Context</div>
+  <div class="st-chips" id="fin-ctx">{% for c in ['pre-training', 'post-training', 'rest day'] %}<button class="st-chip{{ ' on' if s.context.context == c }}" type="button" data-v="{{ c }}">{{ c }}</button>{% endfor %}</div>
+  <div class="st-sect">Feel</div>
+  <div class="st-chips" id="fin-feel">{% for c in ['fresh', 'sore', 'beat up'] %}<button class="st-chip" type="button" data-v="{{ c }}">{{ c }}</button>{% endfor %}</div>
+  <details style="margin-top:14px"><summary class="st-eyebrow" style="cursor:pointer">Notes</summary><textarea id="fin-notes" maxlength="1000" style="margin-top:8px"></textarea></details>
+  <div class="st-actions"><button class="st-btn ghost" id="fin-discard" type="button">Discard</button><button class="st-btn" id="fin-save" type="button" autofocus>Save</button></div>
+</div></div>
+
+<div class="st-toast" id="toast"></div>
+<video id="st-awake" src="{{ url_for('static', filename='mt/awake.mp4') }}" muted playsinline loop style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+{% endblock %}
+{% block extra_js %}
+<script>
+window.STRETCH_BOOT = {
+  session: {{ {'id': s.id, 'snapshot': s.snapshot} | tojson }},
+  cfg: {{ cfg | tojson }},
+  areas: {}
+};
+window.STRETCH_BOOT.areas = Object.fromEntries({{ areas | tojson }}.map(a => [a.slug, a.label]));
+</script>
+<script src="{{ url_for('static', filename='mt/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='stretch/poses.js') }}"></script>
+<script src="{{ url_for('static', filename='stretch/pose_svg.js') }}"></script>
+<script src="{{ url_for('static', filename='mt/mannequin.js') }}"></script>
+<script src="{{ url_for('static', filename='stretch/rig3d.js') }}"></script>
+<script src="{{ url_for('static', filename='stretch/player.js') }}"></script>
+{% endblock %}

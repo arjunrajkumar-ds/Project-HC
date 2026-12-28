@@ -39,13 +39,22 @@
     'elbow': 'RE', 'rear elbow': 'RE', 'lead elbow': 'LE', 'el': 'RE',
     'check': 'CHK', 'ch': 'CHK', 'block': 'CHK', 'slip': 'SLP', 'sl': 'SLP'
   };
+  // B102: every strike's own name and short label parse too, so names the app writes ("Jab · R kick",
+  // "Lead roundhouse") read back. Hand-written aliases above win where they overlap.
+  Object.values(S).forEach(st => [st.name, st.short].forEach(n => { const k = n.toLowerCase(); if(!(k in ALIAS)) ALIAS[k] = st.code; }));
+  const MAXW = Math.max(...Object.keys(ALIAS).map(k => k.split(' ').length));
   function parse(txt){
     const codes = [], bad = [], toks = [];
-    // split on separators first, then greedily join two-word aliases ("rear kick")
-    const words = String(txt || '').toLowerCase().replace(/[›>,;+\-–—/|]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    // split on separators first (incl. the · the app puts in names, B102), then greedily join the
+    // longest multi-word alias ("rear low kick" before "rear low" before "rear")
+    const words = String(txt || '').toLowerCase().replace(/[›>,;+\-–—/|·•∙]+/g, ' ').trim().split(/\s+/).filter(Boolean);
     for(let i = 0; i < words.length; i++){
-      const two = words[i] + ' ' + (words[i + 1] || ''), w = words[i];
-      if(words[i + 1] && ALIAS[two]){ toks.push({raw: two, code: ALIAS[two]}); i++; continue; }
+      const w = words[i]; let joined = false;
+      for(let n = Math.min(MAXW, words.length - i); n >= 2 && !joined; n--){
+        const ph = words.slice(i, i + n).join(' ');
+        if(ALIAS[ph]){ toks.push({raw: ph, code: ALIAS[ph]}); i += n - 1; joined = true; }
+      }
+      if(joined) continue;
       const up = w.toUpperCase();
       if(S[up]) toks.push({raw: w, code: up});
       else if(ALIAS[w]) toks.push({raw: w, code: ALIAS[w]});

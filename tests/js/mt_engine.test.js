@@ -12,6 +12,9 @@
 //   B89 "skip this half" skipped the whole round
 //   B90 halves with 2:00 or 5:00 rounds: dead last 30 s, or three "halves"
 //   B93 an exception during catch-up left the engine silent (_quiet stuck true) and could kill the loop
+//   B102 combos named in the app's own style ("Jab · rear kick") didn't parse — '·' wasn't a separator, short
+//        labels ("R kick") weren't aliases, three-word aliases ("rear low kick") never matched — so a combo
+//        added in the databank was silently left off the practice page
 // Server-side bugs (B86 B95 B97) are in tests/test_mt_regressions.py.
 const assert = require('assert');
 const path = require('path');
@@ -300,6 +303,22 @@ test('B93 a throwing handler inside advance() still resets _quiet (finally)', ()
   try { s.advance(300); } catch(e){}
   assert.strictEqual(M._quiet, false, '_quiet stuck true');
 });
+
+// ── parser (B102) ──
+test('B102 names written with · parse (databank-style names)', () => {
+  const cases = {'Jab · rear kick': ['1', 'RK'], 'Jab · cross · hook · low kick': ['1', '2', '3', 'RLK'], 'Check · rear kick': ['CHK', 'RK'],
+    'Slip · cross · hook': ['SLP', '2', '3'], 'Teep · jab · cross': ['LT', '1', '2'], '1 2 rear roundhouse': ['1', '2', 'RK']};
+  for(const [t, want] of Object.entries(cases)){ const r = M.parse(t); assert.deepStrictEqual(r.bad, [], t + ' bad ' + r.bad); assert.deepStrictEqual(r.codes, want, t); }
+});
+test('B102 three-word aliases match whole ("rear low kick", "lead low kick")', () => {
+  assert.deepStrictEqual(M.parse('rear low kick').codes, ['RLK']); assert.deepStrictEqual(M.parse('lead low kick, 2').codes, ['LLK', '2']);
+});
+test('B102 every generated name parses back to its strikes (nameOf ∘ parse round-trip)', () => {
+  const codes = Object.keys(M.STRIKES); let fails = [];
+  for(const a of codes) for(const b of codes){ const r = M.parse(M.nameOf([a, b])); if(r.bad.length || r.codes.join() !== a + ',' + b) fails.push(M.nameOf([a, b])); }
+  assert.strictEqual(fails.length, 0, fails.slice(0, 4).join(' | '));
+});
+test('B102 unknown words are still reported', () => { const r = M.parse('jab bogus cross'); assert.deepStrictEqual(r.bad, ['bogus']); assert.deepStrictEqual(r.codes, ['1', '2']); });
 
 // ── report ──
 results.forEach(r => console.log(r[0], '-', r[1], r[2] ? '\n     ' + r[2] : ''));

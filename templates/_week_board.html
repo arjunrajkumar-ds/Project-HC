@@ -93,7 +93,7 @@
 .wbc-counts b{font-family:var(--font-display);font-size:16px;color:var(--text-strong);font-weight:700;margin-right:4px}
 .wbc-counts .rec b{color:var(--green)}
 .wbc-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.wbc-d{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 4px;border-radius:var(--radius-sm)}
+.wbc-d{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 4px;border-radius:var(--radius-sm)}
 .wbc-d.today{background:rgba(212,165,116,.07);box-shadow:inset 0 0 0 1px rgba(212,165,116,.35)}
 .wbc-g{height:22px;display:flex;align-items:center;justify-content:center}
 .wbc-l{font-family:var(--font-mono);font-size:7px;letter-spacing:.06em;color:var(--dim);height:9px}
@@ -140,6 +140,7 @@
             <div class="wbc-d{% if d.is_today %} today{% endif %}">
                 <span class="wb-day-name{% if d.is_today %} today{% endif %}">{{ d.day_short[:1] }}</span>
                 <span class="wb-day-num{% if not d.is_today and not cyc and not other %} muted{% endif %}">{{ d.day_num }}</span>
+                {% if d.stretch %}<svg width="10" height="10" style="color:#cdd6e0;position:absolute;right:2px;top:2px" aria-label="Stretch"><use href="#ico-stretch"/></svg>{% endif %}{# STRETCH-MODULE board #}
                 {% if cyc and cyc.kind == 'training' %}
                     <span class="wbc-g">{{ cyc.svg | safe }}</span><span class="wbc-l">{{ cyc.label }}</span>
                 {% elif cyc and cyc.kind == 'recovery' %}
